@@ -1,0 +1,119 @@
+/**
+ * Tests for fallback commentary templates.
+ *
+ * Verifies template selection, coverage, and randomization.
+ */
+
+import { describe, it, expect } from "vitest";
+import {
+  getFallbackCommentary,
+  getFallbackMoveCommentary,
+  classifyMoveType,
+  TOTAL_TEMPLATE_COUNT,
+} from "../fallback-commentary";
+import type { FallbackContext } from "../types";
+
+describe("getFallbackCommentary", () => {
+  it("returns a string for capture context", () => {
+    const context: FallbackContext = { moveType: "capture", player: "red" };
+    const result = getFallbackCommentary(context);
+    expect(typeof result).toBe("string");
+    expect(result.length).toBeGreaterThan(0);
+  });
+
+  it("returns a string for check context", () => {
+    const context: FallbackContext = { moveType: "check", player: "black" };
+    const result = getFallbackCommentary(context);
+    expect(typeof result).toBe("string");
+    expect(result.length).toBeGreaterThan(0);
+  });
+
+  it("returns a string for cannon capture context", () => {
+    const context: FallbackContext = { moveType: "cannon_capture", player: "red" };
+    const result = getFallbackCommentary(context);
+    expect(typeof result).toBe("string");
+    expect(result.length).toBeGreaterThan(0);
+  });
+
+  it("returns a string for advance context", () => {
+    const context: FallbackContext = { moveType: "advance", player: "red" };
+    const result = getFallbackCommentary(context);
+    expect(typeof result).toBe("string");
+  });
+
+  it("returns a string for retreat context", () => {
+    const context: FallbackContext = { moveType: "retreat", player: "black" };
+    const result = getFallbackCommentary(context);
+    expect(typeof result).toBe("string");
+  });
+
+  it("returns a string for quiet context", () => {
+    const context: FallbackContext = { moveType: "quiet", player: "red" };
+    const result = getFallbackCommentary(context);
+    expect(typeof result).toBe("string");
+  });
+
+  it("falls back to quiet templates for unknown move type", () => {
+    const context = { moveType: "unknown" as FallbackContext["moveType"], player: "red" as const };
+    const result = getFallbackCommentary(context);
+    expect(typeof result).toBe("string");
+    expect(result.length).toBeGreaterThan(0);
+  });
+
+  it("provides variety (not always the same result)", () => {
+    const context: FallbackContext = { moveType: "capture", player: "red" };
+    const results = new Set<string>();
+    for (let i = 0; i < 50; i++) {
+      results.add(getFallbackCommentary(context));
+    }
+    expect(results.size).toBeGreaterThan(1);
+  });
+});
+
+describe("getFallbackMoveCommentary", () => {
+  it("returns a non-empty string", () => {
+    const result = getFallbackMoveCommentary();
+    expect(typeof result).toBe("string");
+    expect(result.length).toBeGreaterThan(0);
+  });
+
+  it("provides variety", () => {
+    const results = new Set<string>();
+    for (let i = 0; i < 50; i++) {
+      results.add(getFallbackMoveCommentary());
+    }
+    expect(results.size).toBeGreaterThan(1);
+  });
+});
+
+describe("classifyMoveType", () => {
+  it("returns cannon_capture for cannon + capture", () => {
+    expect(classifyMoveType(true, false, true)).toBe("cannon_capture");
+  });
+
+  it("returns check for check moves", () => {
+    expect(classifyMoveType(false, true, false)).toBe("check");
+  });
+
+  it("returns capture for non-cannon captures", () => {
+    expect(classifyMoveType(true, false, false)).toBe("capture");
+  });
+
+  it("returns quiet for non-capture, non-check moves", () => {
+    expect(classifyMoveType(false, false, false)).toBe("quiet");
+  });
+
+  it("prioritizes cannon_capture over check", () => {
+    expect(classifyMoveType(true, true, true)).toBe("cannon_capture");
+  });
+
+  it("prioritizes check over regular capture", () => {
+    expect(classifyMoveType(true, true, false)).toBe("check");
+  });
+});
+
+describe("TOTAL_TEMPLATE_COUNT", () => {
+  it("has at least 30 templates total", () => {
+    expect(TOTAL_TEMPLATE_COUNT).toBeGreaterThanOrEqual(30);
+  });
+});

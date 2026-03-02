@@ -1,8 +1,10 @@
 /**
- * UCI/UCCI protocol command builder, response parser, and board utilities.
+ * Board position utilities and UCCI move notation helpers.
  *
- * Handles communication with Pikafish engine via UCI protocol.
- * Also provides FEN parsing and UCCI move notation helpers.
+ * Core utilities for FEN parsing and UCCI move notation used by both
+ * frontend (board rendering) and backend (move validation).
+ * Also includes legacy UCI protocol functions for compatibility with
+ * pikafish-worker.ts (deprecated, pending cleanup).
  */
 
 import type { PikafishCandidate } from "../types";

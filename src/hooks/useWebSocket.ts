@@ -1,0 +1,191 @@
+/**
+ * WebSocket hook for communicating with the backend.
+ *
+ * Manages a persistent WebSocket connection to the Fastify server.
+ * Handles reconnection, message dispatch, and typed message callbacks.
+ * Game state lives in React — this hook is a communication layer only.
+ */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type {
+  WSClientMessage,
+  WSServerMessage,
+  Side,
+  PieceType,
+} from "../types";
+
+export interface UseWebSocketOptions {
+  /** WebSocket server URL. Defaults to auto-detect from window.location. */
+  url?: string;
+  /** Called when any server message is received */
+  onMessage?: (message: WSServerMessage) => void;
+  /** Called when connection state changes */
+  onConnectionChange?: (connected: boolean) => void;
+}
+
+export interface UseWebSocketReturn {
+  /** Whether the WebSocket is currently connected */
+  isConnected: boolean;
+  /** Send a typed message to the server */
+  send: (message: WSClientMessage) => void;
+  /** Request a move from the LLM */
+  requestMove: (params: {
+    player: Side;
+    fen: string;
+    legalMoves: string[];
+    moveNumber: number;
+    gameHistory: string[];
+  }) => void;
+  /** Request commentary from the LLM */
+  requestCommentary: (params: {
+    player: Side;
+    fen: string;
+    move: string;
+    moveNumber: number;
+    isCapture: boolean;
+    isCheck: boolean;
+    capturedPiece?: PieceType;
+  }) => void;
+  /** Request a rival motto generation */
+  generateRival: (userMotto: string, userSide: Side) => void;
+  /** Set player mottos on the server */
+  setMottos: (red: string, black: string) => void;
+}
+
+function getDefaultWsUrl(): string {
+  if (typeof window === "undefined") return "ws://localhost:3001/ws";
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.hostname}:3001/ws`;
+}
+
+export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketReturn {
+  const { url, onMessage, onConnectionChange } = options;
+  const [isConnected, setIsConnected] = useState(false);
+  const wsRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onMessageRef = useRef(onMessage);
+  const onConnectionChangeRef = useRef(onConnectionChange);
+
+  // Keep refs up to date without re-running effects
+  onMessageRef.current = onMessage;
+  onConnectionChangeRef.current = onConnectionChange;
+
+  const connect = useCallback(() => {
+    const wsUrl = url ?? getDefaultWsUrl();
+
+    try {
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        setIsConnected(true);
+        onConnectionChangeRef.current?.(true);
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data) as WSServerMessage;
+          onMessageRef.current?.(data);
+        } catch {
+          // Ignore unparseable messages
+        }
+      };
+
+      ws.onclose = () => {
+        setIsConnected(false);
+        onConnectionChangeRef.current?.(false);
+        wsRef.current = null;
+
+        // Auto-reconnect after 3 seconds
+        reconnectTimerRef.current = setTimeout(() => {
+          connect();
+        }, 3000);
+      };
+
+      ws.onerror = () => {
+        // onclose will fire after this
+      };
+    } catch {
+      // Connection failed — retry
+      reconnectTimerRef.current = setTimeout(() => {
+        connect();
+      }, 3000);
+    }
+  }, [url]);
+
+  useEffect(() => {
+    connect();
+
+    return () => {
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+      }
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+    };
+  }, [connect]);
+
+  const send = useCallback((message: WSClientMessage) => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify(message));
+    }
+  }, []);
+
+  const requestMove = useCallback(
+    (params: {
+      player: Side;
+      fen: string;
+      legalMoves: string[];
+      moveNumber: number;
+      gameHistory: string[];
+    }) => {
+      send({ type: "REQUEST_MOVE", ...params });
+    },
+    [send],
+  );
+
+  const requestCommentary = useCallback(
+    (params: {
+      player: Side;
+      fen: string;
+      move: string;
+      moveNumber: number;
+      isCapture: boolean;
+      isCheck: boolean;
+      capturedPiece?: PieceType;
+    }) => {
+      send({ type: "REQUEST_COMMENTARY", ...params });
+    },
+    [send],
+  );
+
+  const generateRival = useCallback(
+    (userMotto: string, userSide: Side) => {
+      send({ type: "GENERATE_RIVAL", userMotto, userSide });
+    },
+    [send],
+  );
+
+  const setMottos = useCallback(
+    (red: string, black: string) => {
+      // Send as a generic message (SET_MOTTOS is handled by server)
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(
+          JSON.stringify({ type: "SET_MOTTOS", red, black }),
+        );
+      }
+    },
+    [],
+  );
+
+  return {
+    isConnected,
+    send,
+    requestMove,
+    requestCommentary,
+    generateRival,
+    setMottos,
+  };
+}

@@ -1,0 +1,108 @@
+/**
+ * Tests for ACP bridge — JSON parsing and move validation.
+ *
+ * Tests the parseJSONResponse function which is the critical parsing layer
+ * between raw LLM output and typed game data. Tests cover:
+ * - Valid JSON (direct parse)
+ * - Markdown-wrapped JSON (code fences)
+ * - JSON embedded in prose text
+ * - Malformed/unparseable responses
+ * - Different response schemas (move, commentary, rival motto)
+ */
+
+import { describe, it, expect } from "vitest";
+import { parseJSONResponse } from "../acp-bridge";
+
+describe("parseJSONResponse", () => {
+  it("parses valid JSON directly", () => {
+    const raw = '{"move":"h2e2","reasoning":"A bold opening","confidence":0.8,"commentary":"Let the battle begin!"}';
+    const result = parseJSONResponse<{ move: string; reasoning: string; confidence: number; commentary: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("h2e2");
+    expect(result!.reasoning).toBe("A bold opening");
+    expect(result!.confidence).toBe(0.8);
+    expect(result!.commentary).toBe("Let the battle begin!");
+  });
+
+  it("handles JSON wrapped in markdown json fences", () => {
+    const raw = '```json\n{"move":"b0c2","confidence":0.6,"reasoning":"test","commentary":"ok"}\n```';
+    const result = parseJSONResponse<{ move: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("b0c2");
+  });
+
+  it("handles JSON wrapped in plain code fences", () => {
+    const raw = '```\n{"move":"b0c2","reasoning":"x","confidence":0.5,"commentary":"y"}\n```';
+    const result = parseJSONResponse<{ move: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("b0c2");
+  });
+
+  it("extracts JSON from surrounding text", () => {
+    const raw = 'Here is my response:\n{"move":"e3e4","reasoning":"solid","confidence":0.7,"commentary":"steady"}\nHope that helps!';
+    const result = parseJSONResponse<{ move: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("e3e4");
+  });
+
+  it("returns null for completely unparseable text", () => {
+    const result = parseJSONResponse<{ move: string }>("I choose to move my horse forward");
+    expect(result).toBeNull();
+  });
+
+  it("returns null for empty string", () => {
+    expect(parseJSONResponse("")).toBeNull();
+  });
+
+  it("returns null for malformed JSON", () => {
+    expect(parseJSONResponse("{move: h2e2}")).toBeNull();
+  });
+
+  it("handles JSON with unicode characters", () => {
+    const raw = '{"move":"h2e2","reasoning":"車走直線","confidence":0.9,"commentary":"大好棋！"}';
+    const result = parseJSONResponse<{ move: string; commentary: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.commentary).toBe("大好棋！");
+  });
+
+  it("handles extra whitespace in JSON", () => {
+    const raw = `{
+      "move": "h2e2",
+      "reasoning": "thinking...",
+      "confidence": 0.75,
+      "commentary": "done"
+    }`;
+    const result = parseJSONResponse<{ move: string; confidence: number }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.confidence).toBe(0.75);
+  });
+
+  it("handles rival motto response format", () => {
+    const raw = '{"motto":"The patient river wears away stone","name":"Iron Sage"}';
+    const result = parseJSONResponse<{ motto: string; name: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.motto).toBe("The patient river wears away stone");
+    expect(result!.name).toBe("Iron Sage");
+  });
+
+  it("handles commentary response format", () => {
+    const raw = '{"commentary":"An interesting position develops.","confidence":0.5}';
+    const result = parseJSONResponse<{ commentary: string; confidence: number }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.commentary).toBe("An interesting position develops.");
+  });
+
+  it("handles JSON with escaped quotes", () => {
+    const raw = '{"move":"h2e2","reasoning":"He said \\"attack!\\"","confidence":0.5,"commentary":"ok"}';
+    const result = parseJSONResponse<{ reasoning: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.reasoning).toContain("attack!");
+  });
+
+  it("handles numeric strings for confidence", () => {
+    const raw = '{"move":"h2e2","reasoning":"test","confidence":0.0,"commentary":"ok"}';
+    const result = parseJSONResponse<{ confidence: number }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.confidence).toBe(0);
+  });
+});
