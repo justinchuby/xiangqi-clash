@@ -10,7 +10,7 @@
  * pause/resume, speed control, and state updates.
  */
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   Side,
   MoveRecord,
@@ -20,8 +20,14 @@ import type {
   WSServerMessage,
 } from "../types";
 import { STARTING_FEN } from "../types";
-import { parseFen } from "../engine/uci-protocol";
 import { evaluatePosition, detectCapture } from "../engine/heuristic-eval";
+import {
+  getLegalMoves,
+  makeMove,
+  isGameOver,
+  getGameResult,
+  getTurn,
+} from "../engine/xiangqi-rules";
 
 /** Speed → delay between moves in ms */
 const SPEED_DELAY: Record<SpeedSetting, number> = {
@@ -35,6 +41,14 @@ const MAX_MOVES = 200;
 
 interface UseXiangqiGameOptions {
   speed?: SpeedSetting;
+  /** Called when the game loop needs the next move from the server */
+  onRequestMove?: (params: {
+    player: Side;
+    fen: string;
+    legalMoves: string[];
+    moveNumber: number;
+    gameHistory: string[];
+  }) => void;
 }
 
 interface UseXiangqiGameReturn {
@@ -66,7 +80,7 @@ interface UseXiangqiGameReturn {
 export function useXiangqiGame(
   options: UseXiangqiGameOptions = {},
 ): UseXiangqiGameReturn {
-  const { speed: initialSpeed = "medium" } = options;
+  const { speed: initialSpeed = "medium", onRequestMove } = options;
 
   // Game state
   const [fen, setFen] = useState(STARTING_FEN);
@@ -95,6 +109,8 @@ export function useXiangqiGame(
   const moveCountRef = useRef(moveCount);
   const currentTurnRef = useRef(currentTurn);
   const gameLoopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onRequestMoveRef = useRef(onRequestMove);
+  const moveHistoryRef = useRef(moveHistory);
 
   fenRef.current = fen;
   statusRef.current = status;
@@ -102,51 +118,126 @@ export function useXiangqiGame(
   speedRef.current = speed;
   moveCountRef.current = moveCount;
   currentTurnRef.current = currentTurn;
+  onRequestMoveRef.current = onRequestMove;
+  moveHistoryRef.current = moveHistory;
+
+  // === Request Move Helper ===
+
+  const triggerMoveRequest = useCallback(() => {
+    if (statusRef.current !== "playing" || isPausedRef.current) return;
+
+    const currentFen = fenRef.current;
+    const player = currentTurnRef.current;
+
+    // Check game over before requesting
+    if (isGameOver(currentFen)) {
+      const result = getGameResult(currentFen);
+      if (result) {
+        setGameResult(result);
+        setStatus("game_over");
+      }
+      return;
+    }
+
+    const legal = getLegalMoves(currentFen);
+    if (legal.length === 0) {
+      // No legal moves = stalemate (loss in Xiangqi)
+      setGameResult({
+        winner: player === "red" ? "black" : "red",
+        reason: "stalemate",
+      });
+      setStatus("game_over");
+      return;
+    }
+
+    setThinking({ player, phase: "deliberation" });
+    setDeliberation("");
+
+    const gameHistoryMoves = moveHistoryRef.current.map((r) => r.ucci);
+    onRequestMoveRef.current?.({
+      player,
+      fen: currentFen,
+      legalMoves: legal,
+      moveNumber: moveCountRef.current + 1,
+      gameHistory: gameHistoryMoves,
+    });
+  }, []);
 
   // === Move Application ===
 
-  const applyMove = useCallback(
+  const applyMoveToState = useCallback(
     (
-      move: string,
+      ucciMove: string,
       side: Side,
       commentary: string | null,
-      reasoning: string | null,
+      _reasoning: string | null,
       confidence: number | null,
       thinkingTime: number,
     ) => {
       const prevFen = fenRef.current;
-      const newFen = constructNewFen(prevFen, move);
-      const capture = detectCapture(prevFen, newFen);
+
+      // Use xiangqi-rules for validated move application + game state
+      let moveResult;
+      try {
+        moveResult = makeMove(prevFen, ucciMove);
+      } catch {
+        // If makeMove fails (illegal move from server), skip
+        console.error(`Illegal move from server: ${ucciMove} — skipping`);
+        return;
+      }
+
+      const newFen = moveResult.fen;
       const eval_ = evaluatePosition(newFen);
-      const { turn: newTurn } = parseFen(newFen);
+      const capture = detectCapture(prevFen, newFen);
+      const newTurn = getTurn(newFen);
 
       const record: MoveRecord = {
         moveNumber: moveCountRef.current + 1,
-        ucci: move,
+        ucci: ucciMove,
         fen: newFen,
         evaluation: eval_,
         player: side,
-        isCapture: capture.isCapture,
-        isCheck: false, // TODO: detect check
-        capturedPiece: capture.capturedPiece ?? undefined,
+        isCapture: moveResult.isCapture,
+        isCheck: moveResult.isCheck,
+        capturedPiece: (moveResult.capturedPiece ?? capture.capturedPiece) ?? undefined,
         commentary,
-        reasoning,
+        reasoning: _reasoning,
         thinkingTime,
         confidence,
       };
 
       setFen(newFen);
-      setCurrentTurn(newTurn === "w" ? "red" : "black");
+      setCurrentTurn(newTurn);
       setMoveHistory((prev) => [...prev, record]);
       setEvaluation(eval_);
       setEvalHistory((prev) => [...prev, eval_]);
-      setLastMove(move);
+      setLastMove(ucciMove);
       setMoveCount((prev) => prev + 1);
-      setIsCheck(false);
+      setIsCheck(moveResult.isCheck);
       setThinking(null);
       setDeliberation("");
+
+      // Check game-over conditions
+      if (moveResult.isGameOver || moveCountRef.current + 1 >= MAX_MOVES) {
+        const result = moveResult.isGameOver
+          ? getGameResult(newFen)
+          : { winner: "draw" as const, reason: "timeout" as const };
+        if (result) {
+          setGameResult(result);
+          setStatus("game_over");
+        }
+        return;
+      }
+
+      // Schedule next move request after speed delay
+      if (!isPausedRef.current) {
+        const delay = SPEED_DELAY[speedRef.current];
+        gameLoopTimerRef.current = setTimeout(() => {
+          triggerMoveRequest();
+        }, delay);
+      }
     },
-    [],
+    [triggerMoveRequest],
   );
 
   // === Server Message Handler ===
@@ -166,7 +257,7 @@ export function useXiangqiGame(
 
           // Apply move after brief reveal delay
           setTimeout(() => {
-            applyMove(
+            applyMoveToState(
               msg.move,
               msg.player,
               msg.commentary,
@@ -174,22 +265,6 @@ export function useXiangqiGame(
               msg.confidence,
               msg.thinkingTime,
             );
-
-            // Check game-over conditions
-            if (moveCountRef.current + 1 >= MAX_MOVES) {
-              setGameResult({ winner: "draw", reason: "timeout" });
-              setStatus("game_over");
-              return;
-            }
-
-            // Schedule next move request
-            if (!isPausedRef.current) {
-              const delay = SPEED_DELAY[speedRef.current];
-              gameLoopTimerRef.current = setTimeout(() => {
-                // Parent should call requestNextMove when this fires
-                // We signal readiness by clearing thinking state
-              }, delay);
-            }
           }, 300);
           break;
         }
@@ -199,15 +274,12 @@ export function useXiangqiGame(
           break;
       }
     },
-    [applyMove],
+    [applyMoveToState],
   );
 
-  // === Dummy requestNextMove for parent to wire ===
   const requestNextMove = useCallback(() => {
-    if (statusRef.current !== "playing" || isPausedRef.current) return;
-    setThinking({ player: currentTurnRef.current, phase: "deliberation" });
-    setDeliberation("");
-  }, []);
+    triggerMoveRequest();
+  }, [triggerMoveRequest]);
 
   // === Public API ===
 
@@ -225,6 +297,7 @@ export function useXiangqiGame(
     setThinking(null);
     setDeliberation("");
     setStatus("playing");
+    // First move request is triggered by the useEffect watching status
   }, []);
 
   const pauseGame = useCallback(() => {
@@ -237,7 +310,14 @@ export function useXiangqiGame(
 
   const resumeGame = useCallback(() => {
     setIsPaused(false);
-  }, []);
+    // Re-trigger move request if we're not currently thinking
+    if (!thinking) {
+      const delay = SPEED_DELAY[speedRef.current];
+      gameLoopTimerRef.current = setTimeout(() => {
+        triggerMoveRequest();
+      }, delay);
+    }
+  }, [thinking, triggerMoveRequest]);
 
   const resetGame = useCallback(() => {
     setStatus("landing");
@@ -252,6 +332,17 @@ export function useXiangqiGame(
       clearTimeout(gameLoopTimerRef.current);
     }
   }, []);
+
+  // === Auto-start effect: trigger first move when game starts ===
+  useEffect(() => {
+    if (status === "playing" && moveCount === 0 && !thinking) {
+      // Small delay so state is settled before first move request
+      const timer = setTimeout(() => {
+        triggerMoveRequest();
+      }, 200);
+      return () => clearTimeout(timer);
+    }
+  }, [status, moveCount, thinking, triggerMoveRequest]);
 
   return {
     fen,
@@ -283,8 +374,8 @@ export function useXiangqiGame(
 /**
  * Construct a new FEN after applying a UCCI move.
  *
- * Moves pieces on the board without legality validation
- * (the server ensures legal moves).
+ * @deprecated Use makeMove() from xiangqi-rules.ts instead.
+ * Kept for backward compatibility — does not validate legality.
  */
 export function constructNewFen(fen: string, ucciMove: string): string {
   const parts = fen.split(" ");

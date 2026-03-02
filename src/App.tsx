@@ -1,19 +1,39 @@
-import { useAppMode } from "./hooks/useAppMode";
+import { useCallback, useRef } from "react";
 import { useXiangqiGame } from "./hooks/useXiangqiGame";
+import { useWebSocket } from "./hooks/useWebSocket";
 import { XiangqiBoard } from "./components/XiangqiBoard";
-import type { SpeedSetting } from "./types";
+import type { SpeedSetting, WSServerMessage } from "./types";
 
 function App() {
-  const { mode, isDetecting } = useAppMode();
-  const game = useXiangqiGame();
+  // Use a ref to break the circular dependency: ws → onMessage → game → ws
+  const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
 
-  if (isDetecting) {
-    return (
-      <div className="flex items-center justify-center min-h-screen text-[var(--text-secondary)] text-lg">
-        Summoning the ancient strategists...
-      </div>
-    );
-  }
+  // WebSocket connection — sends messages to server, receives responses
+  const ws = useWebSocket({
+    onMessage: useCallback((msg: WSServerMessage) => {
+      if (msg.type === "HELLO_ACK") {
+        console.log(`Server mode: ${msg.acpAvailable ? "Full (LLM)" : "Engine-only"}`);
+        return;
+      }
+      gameHandlerRef.current?.(msg);
+    }, []),
+    onConnectionChange: useCallback((connected: boolean) => {
+      console.log(`WebSocket ${connected ? "connected" : "disconnected"}`);
+    }, []),
+  });
+
+  // Game loop — orchestrates turns, applies moves, detects game over
+  const game = useXiangqiGame({
+    onRequestMove: useCallback(
+      (params: Parameters<typeof ws.requestMove>[0]) => {
+        ws.requestMove(params);
+      },
+      [ws.requestMove],
+    ),
+  });
+
+  // Keep ref in sync
+  gameHandlerRef.current = game.handleServerMessage;
 
   return (
     <div className="flex flex-col items-center min-h-screen py-8 gap-6">
@@ -23,7 +43,7 @@ function App() {
           🏯 Xiangqi Clash
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          {mode === "full" ? "⚡ Full Mode (LLM + Engine)" : "🎯 Engine Only"}
+          {ws.isConnected ? "⚡ Connected" : "⏳ Connecting..."}
         </p>
       </div>
 
