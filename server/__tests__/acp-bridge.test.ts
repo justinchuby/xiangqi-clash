@@ -190,3 +190,43 @@ describe("parseJSONResponse", () => {
     expect(result!.move).toBe("h2e2");
   });
 });
+
+describe("ACP protocol format", () => {
+  it("handleAgentRequest is defined (agent request handler)", async () => {
+    // The handleAgentRequest function is module-internal, but we verify
+    // the module loads correctly with the ACP protocol support
+    const mod = await import("../acp-bridge");
+    expect(mod.parseJSONResponse).toBeDefined();
+    expect(mod.isACPAvailable).toBeDefined();
+    expect(mod.initACPBridge).toBeDefined();
+    expect(mod.shutdownACPBridge).toBeDefined();
+  });
+
+  it("parseJSONResponse handles ACP session/update chunk format", () => {
+    // The agent sends text chunks via session/update notifications.
+    // The collected responseBuffer is then parsed by parseJSONResponse.
+    // This test verifies parsing of typical ACP agent response text.
+    const agentResponse = '{"move":"h2e2","reasoning":"strategic opening","confidence":0.85,"commentary":"A classical start"}';
+    const result = parseJSONResponse<{ move: string; confidence: number }>(agentResponse);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("h2e2");
+    expect(result!.confidence).toBe(0.85);
+  });
+
+  it("parseJSONResponse handles markdown-wrapped agent response", () => {
+    // Copilot CLI agent may wrap JSON in markdown code fences
+    const agentResponse = "Here's my move:\n```json\n{\"move\":\"b0c2\",\"reasoning\":\"knight development\",\"confidence\":0.7,\"commentary\":\"Developing the knight\"}\n```";
+    const result = parseJSONResponse<{ move: string }>(agentResponse);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("b0c2");
+  });
+
+  it("parseJSONResponse handles agent response with tool-call preamble", () => {
+    // If the agent tries to use tools (denied) and falls back to text,
+    // the response may have non-JSON preamble
+    const agentResponse = "I'll analyze the position directly.\n\n{\"move\":\"e3e4\",\"reasoning\":\"central pawn push\",\"confidence\":0.6,\"commentary\":\"Advancing to control the center\"}";
+    const result = parseJSONResponse<{ move: string }>(agentResponse);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("e3e4");
+  });
+});

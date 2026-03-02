@@ -49,6 +49,8 @@ const pendingRequests = new Map<
   { resolve: (value: string) => void; reject: (reason: Error) => void; timer: ReturnType<typeof setTimeout> }
 >();
 let messageBuffer = "";
+let sessionId: string | null = null;
+let responseBuffer = "";
 
 /**
  * Detect if Copilot CLI is available on the system.
@@ -118,6 +120,23 @@ export async function initACPBridge(): Promise<boolean> {
         if (!trimmed) continue;
         try {
           const response = JSON.parse(trimmed);
+
+          // Notification from agent: session/update (no id, has method)
+          if (response.method === "session/update" && response.id === undefined) {
+            const update = response.params?.update;
+            if (update?.sessionUpdate === "agent_message_chunk") {
+              responseBuffer += update.content?.text ?? "";
+            }
+            continue;
+          }
+
+          // Request from agent (has both id and method — e.g. session/request_permission)
+          if (response.id !== undefined && response.method) {
+            handleAgentRequest(response);
+            continue;
+          }
+
+          // Response to our request (has id, no method)
           if (response.id !== undefined && pendingRequests.has(response.id)) {
             const pending = pendingRequests.get(response.id)!;
             clearTimeout(pending.timer);
@@ -143,14 +162,70 @@ export async function initACPBridge(): Promise<boolean> {
       if (msg) console.error("ACP stderr:", msg);
     });
 
+    // === ACP Protocol Handshake ===
+
+    // Step 1: Initialize the connection
+    await sendACPRequest(
+      "initialize",
+      {
+        protocolVersion: 1,
+        clientCapabilities: {},
+        clientInfo: {
+          name: "xiangqi-clash",
+          title: "Xiangqi Clash",
+          version: "1.0.0",
+        },
+      },
+      10_000,
+    );
+
+    // Step 2: Create a session
+    const sessionResult = await sendACPRequest(
+      "session/new",
+      {
+        cwd: process.cwd(),
+        mcpServers: [],
+      },
+      10_000,
+    );
+    const sessionData = JSON.parse(sessionResult);
+    sessionId = sessionData.sessionId ?? null;
+    if (!sessionId) {
+      throw new Error("session/new did not return a sessionId");
+    }
+
     acpAvailable = true;
-    console.log("✅ ACP bridge initialized — Copilot CLI connected");
+    console.log("✅ ACP bridge initialized — Copilot CLI connected (session:", sessionId, ")");
     return true;
   } catch (err) {
     console.error("Failed to spawn Copilot CLI:", err);
     acpAvailable = false;
     return false;
   }
+}
+
+/**
+ * Handle a JSON-RPC request from the agent (e.g. session/request_permission).
+ * We deny tool permissions to keep the agent focused on text generation.
+ */
+function handleAgentRequest(msg: { id: number; method: string; params?: unknown }): void {
+  if (!acpProcess?.stdin?.writable) return;
+
+  let responseObj: { jsonrpc: string; id: number; result?: unknown; error?: unknown };
+
+  if (msg.method === "session/request_permission") {
+    // Deny tool permissions — we only want text responses
+    responseObj = { jsonrpc: "2.0", id: msg.id, result: { outcome: "denied" } };
+  } else {
+    // Unknown method — return standard JSON-RPC "method not found" error
+    responseObj = {
+      jsonrpc: "2.0",
+      id: msg.id,
+      error: { code: -32601, message: `Method not supported: ${msg.method}` },
+    };
+  }
+
+  acpProcess.stdin.write(JSON.stringify(responseObj) + "\n");
 }
 
 /**
@@ -188,25 +263,40 @@ function sendACPRequest(
 }
 
 /**
- * Send a chat completion request to the LLM via ACP.
+ * Send a prompt to the LLM via ACP session/prompt.
  *
- * Includes response_format: "json" to request structured JSON output.
- * ACP/Copilot CLI supports this in public preview — the LLM is instructed
- * to produce valid JSON. Our parseJSONResponse provides a 3-level fallback
- * in case the response isn't perfectly formatted.
+ * Combines messages into ACP content blocks and sends via session/prompt.
+ * The response text is collected from session/update notifications.
+ * Our parseJSONResponse provides a 3-level fallback for extracting
+ * structured JSON from the response.
  */
 async function chatCompletion(
   messages: ACPMessage[],
   timeoutMs: number = DEFAULT_CONFIG.timeoutMs,
 ): Promise<string> {
-  return sendACPRequest(
-    "chat/completions",
-    {
-      messages,
-      response_format: { type: "json" },
-    },
-    timeoutMs,
-  );
+  if (!sessionId) {
+    throw new Error("ACP session not initialized");
+  }
+
+  // Clear the response buffer — session/update notifications will populate it
+  responseBuffer = "";
+
+  // Convert messages to ACP content blocks
+  // ACP has no role-based message format — we embed roles as text structure
+  const prompt = messages.map((msg) => ({
+    type: "text" as const,
+    text:
+      msg.role === "system"
+        ? `<system_instructions>\n${msg.content}\n</system_instructions>`
+        : msg.role === "assistant"
+          ? `<previous_response>\n${msg.content}\n</previous_response>`
+          : msg.content,
+  }));
+
+  await sendACPRequest("session/prompt", { sessionId, prompt }, timeoutMs);
+
+  // Text was collected from session/update agent_message_chunk notifications
+  return responseBuffer;
 }
 
 // === Public API ===
@@ -423,6 +513,8 @@ export function shutdownACPBridge(): void {
     acpProcess = null;
   }
   acpAvailable = false;
+  sessionId = null;
+  responseBuffer = "";
   for (const [id, pending] of pendingRequests) {
     clearTimeout(pending.timer);
     pending.reject(new Error("ACP bridge shutting down"));
