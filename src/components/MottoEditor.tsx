@@ -1,0 +1,576 @@
+/**
+ * Motto configuration flow — 3 screens + Quick Start.
+ *
+ * Screen 1: Landing (Configure vs Quick Start)
+ * Screen 2: Configure YOUR Champion (side picker + motto + presets)
+ * Screen 3: Rival Reveal (typing animation + regenerate/edit)
+ * Then → Ready screen (fight card)
+ */
+
+import { useState, useCallback, useRef, useEffect } from "react";
+import { MOTTO_PRESETS, MOTTO_MAX_LENGTH } from "./MottoPresets";
+import type { Side, PlayerConfig, SpeedSetting } from "../types";
+
+export type ConfigScreen = "landing" | "configure" | "rival-reveal" | "ready";
+
+export interface MottoEditorProps {
+  onStartGame: (
+    red: PlayerConfig,
+    black: PlayerConfig,
+    speed: SpeedSetting,
+  ) => void;
+  /** Whether ACP is available for rival generation */
+  acpAvailable: boolean;
+  /** Send a GENERATE_RIVAL WS message */
+  onGenerateRival: (userMotto: string, userSide: Side) => void;
+  /** Streamed rival motto (tokens arrive incrementally) */
+  rivalMottoStream: string;
+  /** Whether rival generation is complete */
+  rivalReady: boolean;
+  /** Suggested rival name from LLM */
+  rivalName: string;
+}
+
+// TODO: Dev 3 — wire these into the config flow
+// const DEFAULT_RED: PlayerConfig = {
+//   name: "Red Champion",
+//   motto: "",
+//   side: "red",
+// };
+
+// const DEFAULT_BLACK: PlayerConfig = {
+//   name: "Black Champion",
+//   motto: "",
+//   side: "black",
+// };
+
+const QUICK_START_RED: PlayerConfig = {
+  name: "Red Champion",
+  motto: "Strike first, ask questions never",
+  side: "red",
+};
+
+const QUICK_START_BLACK: PlayerConfig = {
+  name: "Black Champion",
+  motto: "Every position has a truth",
+  side: "black",
+};
+
+export function MottoEditor({
+  onStartGame,
+  acpAvailable,
+  onGenerateRival,
+  rivalMottoStream,
+  rivalReady,
+  rivalName,
+}: MottoEditorProps) {
+  const [screen, setScreen] = useState<ConfigScreen>("landing");
+  const [userSide, setUserSide] = useState<Side>("red");
+  const [userMotto, setUserMotto] = useState("");
+  const [rivalMotto, setRivalMotto] = useState("");
+  const [isEditingRival, setIsEditingRival] = useState(false);
+  const [speed, setSpeed] = useState<SpeedSetting>("medium");
+  const [regenerateCount, setRegenerateCount] = useState(0);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const mottoInputRef = useRef<HTMLTextAreaElement>(null);
+
+  const rivalSide: Side = userSide === "red" ? "black" : "red";
+
+  // Sync streamed rival motto
+  useEffect(() => {
+    if (rivalMottoStream && !isEditingRival) {
+      setRivalMotto(rivalMottoStream);
+    }
+  }, [rivalMottoStream, isEditingRival]);
+
+  useEffect(() => {
+    if (rivalReady) {
+      setIsGenerating(false);
+    }
+  }, [rivalReady]);
+
+  const handleQuickStart = useCallback(() => {
+    onStartGame(QUICK_START_RED, QUICK_START_BLACK, speed);
+  }, [onStartGame, speed]);
+
+  const handleSummonRival = useCallback(() => {
+    if (!userMotto.trim()) return;
+    setIsGenerating(true);
+    setRivalMotto("");
+    setIsEditingRival(false);
+    setRegenerateCount((c) => c + 1);
+    onGenerateRival(userMotto.trim(), userSide);
+    setScreen("rival-reveal");
+  }, [userMotto, userSide, onGenerateRival]);
+
+  const handleRegenerate = useCallback(() => {
+    if (regenerateCount >= 3) return;
+    setIsGenerating(true);
+    setRivalMotto("");
+    setIsEditingRival(false);
+    onGenerateRival(userMotto.trim(), userSide);
+    setRegenerateCount((c) => c + 1);
+  }, [regenerateCount, userMotto, userSide, onGenerateRival]);
+
+  const handleBeginBattle = useCallback(() => {
+    const userConfig: PlayerConfig = {
+      name: userSide === "red" ? "Red Champion" : "Black Champion",
+      motto: userMotto.trim(),
+      side: userSide,
+    };
+    const rivalConfig: PlayerConfig = {
+      name:
+        rivalName ||
+        (rivalSide === "red" ? "Red Champion" : "Black Champion"),
+      motto: rivalMotto.trim() || "Every position has a truth",
+      side: rivalSide,
+    };
+    const red = userSide === "red" ? userConfig : rivalConfig;
+    const black = userSide === "black" ? userConfig : rivalConfig;
+    onStartGame(red, black, speed);
+  }, [
+    userSide,
+    userMotto,
+    rivalMotto,
+    rivalName,
+    rivalSide,
+    speed,
+    onStartGame,
+  ]);
+
+  const handlePresetClick = useCallback((text: string) => {
+    setUserMotto(text);
+    mottoInputRef.current?.focus();
+  }, []);
+
+  const charCountColor =
+    userMotto.length > 75
+      ? "text-red-400"
+      : userMotto.length > 60
+        ? "text-yellow-400"
+        : "text-[var(--text-tertiary)]";
+
+  // --- Screen 1: Landing ---
+  if (screen === "landing") {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+        <div
+          className="text-center"
+          style={{ animation: "slide-up 400ms ease-out" }}
+        >
+          <h1 className="text-4xl font-bold mb-2 text-[var(--text-primary)]">
+            ⚔ XIANGQI CLASH
+          </h1>
+          <p className="text-[var(--text-secondary)] mb-8">
+            Two Minds. One Board.
+          </p>
+
+          <button
+            onClick={() => setScreen("configure")}
+            className="block mx-auto mb-4 px-8 py-3 rounded-full text-white font-semibold text-lg cursor-pointer"
+            style={{
+              background:
+                "linear-gradient(135deg, var(--player-red-primary), var(--player-black-primary))",
+              width: 280,
+            }}
+          >
+            ▶ Configure Your Champions
+          </button>
+
+          <button
+            onClick={handleQuickStart}
+            className="text-sm text-[var(--text-secondary)] hover:underline cursor-pointer"
+          >
+            ⚡ Quick Start
+          </button>
+
+          <div className="mt-6 flex justify-center gap-2">
+            {(["slow", "medium", "fast"] as SpeedSetting[]).map((s) => (
+              <button
+                key={s}
+                onClick={() => setSpeed(s)}
+                className={`px-4 py-1.5 rounded text-sm capitalize cursor-pointer ${
+                  speed === s
+                    ? "bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--player-red-primary)]"
+                    : "bg-[var(--bg-secondary)] text-[var(--text-secondary)] border border-[var(--border-subtle)]"
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Screen 2: Configure YOUR Champion ---
+  if (screen === "configure") {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+        <div
+          className="w-full max-w-[480px] rounded-2xl p-8"
+          style={{
+            background: "var(--bg-secondary)",
+            border: "1px solid var(--border-subtle)",
+            borderTop: `4px solid var(--player-${userSide}-primary)`,
+            animation: "slide-up 300ms ease-out",
+          }}
+        >
+          <h2 className="text-xl font-bold mb-4 text-[var(--text-primary)]">
+            YOUR CHAMPION
+          </h2>
+
+          {/* Side Selector */}
+          <p className="text-sm text-[var(--text-secondary)] mb-2">
+            Pick your side:
+          </p>
+          <div className="flex gap-0 mb-6 rounded-lg overflow-hidden border border-[var(--border-subtle)]">
+            <button
+              onClick={() => setUserSide("red")}
+              className={`flex-1 py-2 text-sm font-medium cursor-pointer transition-colors ${
+                userSide === "red"
+                  ? "bg-[var(--player-red-primary)] text-white"
+                  : "bg-[var(--bg-tertiary)] text-[var(--text-secondary)]"
+              }`}
+            >
+              🔴 Red
+            </button>
+            <button
+              onClick={() => setUserSide("black")}
+              className={`flex-1 py-2 text-sm font-medium cursor-pointer transition-colors ${
+                userSide === "black"
+                  ? "bg-[var(--player-black-primary)] text-white"
+                  : "bg-[var(--bg-tertiary)] text-[var(--text-secondary)]"
+              }`}
+            >
+              🟣 Black
+            </button>
+          </div>
+
+          {/* Motto Input */}
+          <p className="text-sm text-[var(--text-secondary)] mb-2">
+            What is your champion's motto?
+          </p>
+          <div className="relative mb-1">
+            <textarea
+              ref={mottoInputRef}
+              value={userMotto}
+              onChange={(e) => {
+                if (e.target.value.length <= MOTTO_MAX_LENGTH) {
+                  setUserMotto(e.target.value);
+                }
+              }}
+              placeholder="Enter a motto that defines your champion's spirit..."
+              className="w-full h-[72px] p-3.5 rounded-xl text-lg resize-none"
+              style={{
+                background: "var(--bg-tertiary)",
+                border: `2px solid ${userMotto ? `var(--player-${userSide}-primary)` : "var(--border-subtle)"}`,
+                color: "var(--text-primary)",
+                outline: "none",
+              }}
+            />
+            <span className={`absolute bottom-2 right-3 text-xs ${charCountColor}`}>
+              {userMotto.length}/{MOTTO_MAX_LENGTH}
+            </span>
+          </div>
+
+          {/* Preset Pills */}
+          <p className="text-sm text-[var(--text-secondary)] mb-2 mt-4">
+            Or pick a famous motto:
+          </p>
+          <div className="grid grid-cols-2 gap-2 mb-6">
+            {MOTTO_PRESETS.map((preset) => (
+              <button
+                key={preset.text}
+                onClick={() => handlePresetClick(preset.text)}
+                className={`text-left text-[13px] p-2.5 rounded-lg border cursor-pointer transition-colors ${
+                  userMotto === preset.text
+                    ? `border-[var(--player-${userSide}-primary)] text-[var(--text-primary)]`
+                    : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--text-tertiary)]"
+                }`}
+                style={{
+                  background:
+                    userMotto === preset.text
+                      ? `color-mix(in srgb, var(--player-${userSide}-primary) 10%, var(--bg-tertiary))`
+                      : "var(--bg-tertiary)",
+                }}
+              >
+                {preset.emoji} {preset.text}
+              </button>
+            ))}
+          </div>
+
+          {/* Navigation */}
+          <div className="flex items-center justify-between">
+            <button
+              onClick={() => setScreen("landing")}
+              className="text-sm text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] cursor-pointer"
+            >
+              ← Back
+            </button>
+            {acpAvailable ? (
+              <button
+                onClick={handleSummonRival}
+                disabled={!userMotto.trim()}
+                className="px-6 py-2.5 rounded-full text-white font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{
+                  background: userMotto.trim()
+                    ? `var(--player-${userSide}-primary)`
+                    : undefined,
+                }}
+              >
+                ⚔ Summon Your Rival →
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  if (!userMotto.trim()) return;
+                  setRivalMotto("Every position has a truth");
+                  setScreen("ready");
+                }}
+                disabled={!userMotto.trim()}
+                className="px-6 py-2.5 rounded-full text-white font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{
+                  background: userMotto.trim()
+                    ? `var(--player-${userSide}-primary)`
+                    : undefined,
+                }}
+              >
+                Ready →
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Screen 3: Rival Reveal ---
+  if (screen === "rival-reveal") {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+        <div
+          className="w-full max-w-[480px] rounded-2xl p-8"
+          style={{
+            background: "var(--bg-secondary)",
+            border: "1px solid var(--border-subtle)",
+            borderTop: `4px solid var(--player-${rivalSide}-primary)`,
+            animation: "slide-up 300ms ease-out",
+          }}
+        >
+          <h2 className="text-xl font-bold mb-4 text-[var(--text-primary)]">
+            YOUR RIVAL
+          </h2>
+
+          {/* Rival Avatar */}
+          <div className="flex items-center gap-3 mb-4">
+            <div
+              className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl"
+              style={{
+                background: `var(--player-${rivalSide}-primary)`,
+                boxShadow: `0 0 20px var(--player-${rivalSide}-glow)`,
+                animation: "pulse-glow 2s ease-in-out infinite",
+              }}
+            >
+              {rivalSide === "red" ? "🔴" : "🟣"}
+            </div>
+            <div>
+              <p className="text-[var(--text-primary)] font-semibold">
+                {rivalName || (rivalSide === "red" ? "Red Rival" : "Black Rival")}
+              </p>
+              <p className="text-xs text-[var(--text-tertiary)]">
+                ✨ Auto-generated rival
+              </p>
+            </div>
+          </div>
+
+          {/* Rival Motto Display / Edit */}
+          <div
+            className="p-4 rounded-xl mb-4 min-h-[72px]"
+            style={{
+              background: "var(--bg-tertiary)",
+              border: `2px solid var(--player-${rivalSide}-primary)`,
+            }}
+          >
+            {isEditingRival ? (
+              <textarea
+                value={rivalMotto}
+                onChange={(e) => {
+                  if (e.target.value.length <= MOTTO_MAX_LENGTH) {
+                    setRivalMotto(e.target.value);
+                  }
+                }}
+                className="w-full bg-transparent text-lg italic resize-none outline-none"
+                style={{ color: `var(--player-${rivalSide}-primary)` }}
+                rows={2}
+                autoFocus
+              />
+            ) : (
+              <p
+                className="text-lg italic"
+                style={{ color: `var(--player-${rivalSide}-primary)` }}
+              >
+                {isGenerating && !rivalMotto ? (
+                  <span className="text-[var(--text-tertiary)]">
+                    Summoning your rival
+                    <span style={{ animation: "thinking-dots 1.5s infinite" }}>...</span>
+                  </span>
+                ) : (
+                  `"${rivalMotto}"`
+                )}
+              </p>
+            )}
+          </div>
+
+          {/* Controls */}
+          <div className="flex gap-3 mb-6">
+            <button
+              onClick={handleRegenerate}
+              disabled={isGenerating || regenerateCount >= 3}
+              className="text-sm px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{ background: "var(--bg-tertiary)" }}
+            >
+              🔀 Generate New
+              {regenerateCount >= 3 && (
+                <span className="ml-1 text-xs text-[var(--text-tertiary)]">
+                  (max reached)
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => setIsEditingRival(!isEditingRival)}
+              className="text-sm px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              style={{ background: "var(--bg-tertiary)" }}
+            >
+              ✏️ {isEditingRival ? "Done" : "Edit"}
+            </button>
+          </div>
+
+          {/* Navigation */}
+          <div className="flex items-center justify-between">
+            <button
+              onClick={() => setScreen("configure")}
+              className="text-sm text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] cursor-pointer"
+            >
+              ← Back
+            </button>
+            <button
+              onClick={() => setScreen("ready")}
+              disabled={isGenerating || !rivalMotto.trim()}
+              className="px-6 py-2.5 rounded-full text-white font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{
+                background:
+                  !isGenerating && rivalMotto.trim()
+                    ? `var(--player-${rivalSide}-primary)`
+                    : undefined,
+              }}
+            >
+              Ready →
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Screen 4: Ready / Fight Card ---
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+      <div className="text-center" style={{ animation: "slide-up 400ms ease-out" }}>
+        <h1 className="text-3xl font-bold mb-6 text-[var(--text-primary)]">
+          ⚔ XIANGQI CLASH
+        </h1>
+
+        <div className="flex items-center gap-6 mb-8">
+          {/* Red Card */}
+          <div
+            className="w-48 rounded-2xl p-5 text-center"
+            style={{
+              background: "var(--bg-secondary)",
+              border: "1px solid var(--border-subtle)",
+              borderTop: "4px solid var(--player-red-primary)",
+              animation: "slide-up 400ms ease-out",
+            }}
+          >
+            <div className="text-3xl mb-2">🔴</div>
+            <p className="font-semibold text-[var(--text-primary)] mb-1">
+              {userSide === "red" ? "Your Champion" : rivalName || "Rival"}
+            </p>
+            <p
+              className="text-sm italic line-clamp-3"
+              style={{ color: "var(--player-red-primary)" }}
+            >
+              "{userSide === "red" ? userMotto : rivalMotto}"
+            </p>
+          </div>
+
+          {/* VS */}
+          <div
+            className="text-3xl font-black text-[var(--text-tertiary)]"
+            style={{ animation: "pulse-glow 2s ease-in-out infinite" }}
+          >
+            VS
+          </div>
+
+          {/* Black Card */}
+          <div
+            className="w-48 rounded-2xl p-5 text-center"
+            style={{
+              background: "var(--bg-secondary)",
+              border: "1px solid var(--border-subtle)",
+              borderTop: "4px solid var(--player-black-primary)",
+              animation: "slide-up 400ms ease-out 100ms both",
+            }}
+          >
+            <div className="text-3xl mb-2">🟣</div>
+            <p className="font-semibold text-[var(--text-primary)] mb-1">
+              {userSide === "black" ? "Your Champion" : rivalName || "Rival"}
+            </p>
+            <p
+              className="text-sm italic line-clamp-3"
+              style={{ color: "var(--player-black-primary)" }}
+            >
+              "{userSide === "black" ? userMotto : rivalMotto}"
+            </p>
+          </div>
+        </div>
+
+        <button
+          onClick={handleBeginBattle}
+          className="block mx-auto mb-4 px-8 py-3 rounded-full text-white font-semibold text-lg cursor-pointer"
+          style={{
+            background:
+              "linear-gradient(135deg, var(--player-red-primary), var(--player-black-primary))",
+            width: 240,
+          }}
+        >
+          ▶ Begin Battle
+        </button>
+
+        <div className="flex justify-center gap-2 mb-4">
+          {(["slow", "medium", "fast"] as SpeedSetting[]).map((s) => (
+            <button
+              key={s}
+              onClick={() => setSpeed(s)}
+              className={`px-4 py-1.5 rounded text-sm capitalize cursor-pointer ${
+                speed === s
+                  ? "bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--player-red-primary)]"
+                  : "bg-[var(--bg-secondary)] text-[var(--text-secondary)] border border-[var(--border-subtle)]"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+
+        <button
+          onClick={() => setScreen("configure")}
+          className="text-sm text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] cursor-pointer"
+        >
+          ← Edit Champions
+        </button>
+      </div>
+    </div>
+  );
+}

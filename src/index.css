@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+:root {
+  /* Background */
+  --bg-primary: #0F1117;
+  --bg-secondary: #1A1D27;
+  --bg-tertiary: #252833;
+
+  /* Text */
+  --text-primary: #E4E4E7;
+  --text-secondary: #9499B3;
+  --text-tertiary: #6B7194;
+
+  /* Border */
+  --border-subtle: #2A2D3A;
+
+  /* Board & Grid */
+  --xq-board-bg: #1E1A14;
+  --xq-board-line: #C8A96E;
+  --xq-board-line-glow: #C8A96E40;
+  --xq-river-bg: #0C1A2E;
+  --xq-river-text: #4A7FAA;
+  --xq-palace-line: #C8A96E80;
+
+  /* Red Pieces */
+  --xq-red-fill: #DC2626;
+  --xq-red-text: #FECACA;
+  --xq-red-border: #991B1B;
+  --xq-red-glow: #DC262640;
+
+  /* Black Pieces (rendered as purple) */
+  --xq-black-fill: #1A1A2E;
+  --xq-black-text: #E5E5E5;
+  --xq-black-border: #374151;
+  --xq-black-glow: #6B728040;
+
+  /* Player Identity */
+  --player-red-primary: #EF4444;
+  --player-red-glow: #EF444433;
+  --player-black-primary: #A78BFA;
+  --player-black-glow: #A78BFA33;
+
+  /* Mood colors */
+  --mood-confident: #34D399;
+  --mood-focused: #60A5FA;
+  --mood-nervous: #FBBF24;
+  --mood-desperate: #EF4444;
+  --mood-dominant: #8B5CF6;
+  --mood-overconfident: #F97316;
+
+  /* Font */
+  font-family: "Noto Serif SC", "Noto Sans SC", system-ui, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color-scheme: dark;
+  color: var(--text-primary);
+  background-color: var(--bg-primary);
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-tertiary);
+}
+
+/* Animations */
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+@keyframes scale-fade {
+  0% { transform: scale(0.5); opacity: 0; }
+  50% { transform: scale(1.1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+@keyframes thinking-dots {
+  0%, 20% { content: "."; }
+  40% { content: ".."; }
+  60%, 100% { content: "..."; }
+}
+
+@keyframes cannon-lift {
+  0% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-20px) scale(1.15); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes river-ripple {
+  0% { transform: scale(0); opacity: 0.5; }
+  100% { transform: scale(2); opacity: 0; }
+}
+
+@keyframes overconfident-flicker {
+  0%, 100% { border-color: var(--mood-confident); }
+  50% { border-color: var(--mood-nervous); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
