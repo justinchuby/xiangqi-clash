@@ -143,6 +143,25 @@ describe("buildTurnPrompt", () => {
     expect(prompt).toContain("OPENING MOVE");
     expect(prompt).toContain("captured your Cannon");
   });
+
+  it("escapes angle brackets in lastCapturedPiece (injection hardening)", () => {
+    const prompt = buildTurnPrompt(fen, legalMoves, 5, [], {
+      lastCapturedPiece: "<script>alert(1)</script>",
+      lastCapturedBy: "black",
+    });
+    expect(prompt).not.toContain("<script>");
+    expect(prompt).toContain("captured your");
+  });
+
+  it("truncates oversized lastCapturedPiece to 20 chars", () => {
+    const prompt = buildTurnPrompt(fen, legalMoves, 5, [], {
+      lastCapturedPiece: "A".repeat(100),
+      lastCapturedBy: "black",
+    });
+    // Escaped + truncated to 20 chars
+    expect(prompt).toContain("captured your " + "A".repeat(20));
+    expect(prompt).not.toContain("A".repeat(21));
+  });
 });
 
 describe("buildRetryPrompt", () => {

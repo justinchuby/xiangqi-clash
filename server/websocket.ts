@@ -179,6 +179,12 @@ async function handleRequestMove(
   const mottos = connectionMottos.get(socket);
   const motto = mottos?.[player] ?? "Play with honor and strategy.";
 
+  // Validate lastCapturedPiece — only allow known piece names (prevent injection)
+  const VALID_PIECE_NAMES = new Set(["General", "Advisor", "Elephant", "Horse", "Chariot", "Cannon", "Soldier"]);
+  const rawCapturedPiece = typeof message.lastCapturedPiece === "string" ? message.lastCapturedPiece : undefined;
+  const lastCapturedPiece = rawCapturedPiece && VALID_PIECE_NAMES.has(rawCapturedPiece) ? rawCapturedPiece : undefined;
+  const lastCapturedBy = validatePlayer(message.lastCapturedBy) ? message.lastCapturedBy : undefined;
+
   const moveRequest: MoveRequest = {
     player,
     fen,
@@ -187,8 +193,8 @@ async function handleRequestMove(
     gameHistory,
     motto,
     isFirstMove: moveNumber === 1 || moveNumber === 2,
-    lastCapturedPiece: message.lastCapturedPiece as string | undefined,
-    lastCapturedBy: message.lastCapturedBy as "red" | "black" | undefined,
+    lastCapturedPiece,
+    lastCapturedBy,
   };
 
   const startTime = Date.now();

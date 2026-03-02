@@ -76,8 +76,9 @@ export function buildTurnPrompt(
 
   // Grudge Memory: losing a high-value piece triggers emotional continuity
   if (options?.lastCapturedPiece && options?.lastCapturedBy) {
+    const safePiece = escapePromptText(options.lastCapturedPiece).slice(0, 20);
     extras.push(
-      `Your opponent just captured your ${options.lastCapturedPiece}. React to this loss in your reasoning.`,
+      `Your opponent just captured your ${safePiece}. React to this loss in your reasoning.`,
     );
   }
 

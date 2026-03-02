@@ -12,7 +12,6 @@ import { GameOverlay } from "./components/GameOverlay";
 import { PlayerCard } from "./components/PlayerCard";
 import { Commentary, type CommentaryEntry } from "./components/Commentary";
 import { MoveHistory } from "./components/MoveHistory";
-import { MomentumAlert, type MomentumAlertData } from "./components/MomentumAlert";
 import type { PlayerConfig, Side, SpeedSetting, WSServerMessage } from "./types";
 
 const DEFAULT_PLAYERS: { red: PlayerConfig; black: PlayerConfig } = {
@@ -27,8 +26,6 @@ function App() {
   const [rivalReady, setRivalReady] = useState(false);
   const [rivalName, setRivalName] = useState("");
   const [players, setPlayers] = useState(DEFAULT_PLAYERS);
-  const [momentumAlert, setMomentumAlert] = useState<MomentumAlertData | null>(null);
-  const alertTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
 
@@ -156,43 +153,6 @@ function App() {
     return entries;
   }, [game.moveHistory]);
 
-  // MomentumAlert — detect material swings (≥45cp GREAT/BLUNDER, ≥90cp BRILLIANT/MISTAKE)
-  const prevMoveCountRef = useRef(0);
-  useEffect(() => {
-    if (game.moveCount <= prevMoveCountRef.current) {
-      prevMoveCountRef.current = game.moveCount;
-      return;
-    }
-    prevMoveCountRef.current = game.moveCount;
-
-    const history = game.evalHistory;
-    if (history.length < 2) return;
-    const delta = history[history.length - 1] - history[history.length - 2];
-    const absDelta = Math.abs(delta);
-    if (absDelta < 45) return;
-
-    const lastMove = game.moveHistory[game.moveHistory.length - 1];
-    if (!lastMove) return;
-
-    // Positive delta = Red gained, negative = Black gained
-    const beneficiary = delta > 0 ? "red" : "black";
-    let alertType: MomentumAlertData["type"];
-    if (absDelta >= 90) {
-      alertType = lastMove.player === beneficiary ? "brilliant" : "mistake";
-    } else {
-      alertType = lastMove.player === beneficiary ? "great" : "blunder";
-    }
-
-    setMomentumAlert({
-      type: alertType,
-      player: lastMove.player,
-      playerName: lastMove.player === "red" ? "Red" : "Black",
-    });
-
-    if (alertTimeoutRef.current) clearTimeout(alertTimeoutRef.current);
-    alertTimeoutRef.current = setTimeout(() => setMomentumAlert(null), 2000);
-  }, [game.moveCount, game.evalHistory, game.moveHistory]);
-
   // === Config callbacks ===
   const handleGenerateRival = useCallback(
     (userMotto: string, userSide: Side) => {
@@ -310,7 +270,6 @@ function App() {
                 : null
             }
           />
-          <MomentumAlert alert={momentumAlert} />
           {/* Pause / Game Over overlay */}
           {(game.status === "paused" || game.status === "game_over") && (
             <GameOverlay
