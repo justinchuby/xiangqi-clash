@@ -4,8 +4,8 @@
  * @vitest-environment jsdom
  */
 
-import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 import { StatsOverlay } from "../StatsOverlay";
@@ -519,7 +519,7 @@ describe("StatsOverlay — W/L/D bars", () => {
 describe("StatsOverlay — milestones display", () => {
   it("shows achieved milestones at full opacity", () => {
     const entries = [makeEntry({ winner: "red", humanSide: "red" })];
-    const { container } = render(
+    render(
       <StatsOverlay
         isOpen={true}
         onClose={() => {}}
