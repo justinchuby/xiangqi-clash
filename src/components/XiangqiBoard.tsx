@@ -50,6 +50,8 @@ interface XiangqiBoardProps {
   onHumanMove?: (ucciMove: string) => boolean;
   /** Flip board so Black is at bottom (for human playing Black) */
   flipped?: boolean;
+  /** Current momentum alert for visual effects (particles, shake, glow) */
+  momentumAlert?: { type: string; player: Side } | null;
 }
 
 /** Padding around the board for labels */
@@ -72,6 +74,7 @@ export function XiangqiBoard({
   legalMoves = [],
   onHumanMove,
   flipped = false,
+  momentumAlert,
 }: XiangqiBoardProps) {
   // Board aspect ratio: 9 files × 10 ranks → 8 gaps × 9 gaps
   const innerWidth = width - PADDING * 2;
@@ -276,6 +279,43 @@ export function XiangqiBoard({
     prevCheckmateRef.current = isCheckmate;
   }, [isCheckmate, loser, board, cellW, cellH]);
 
+  // --- Momentum visual effects ---
+  const [boardShake, setBoardShake] = useState(false);
+  const [greatGlowSquare, setGreatGlowSquare] = useState<{ file: number; rank: number } | null>(null);
+  const prevMomentumRef = useRef<typeof momentumAlert>(null);
+
+  useEffect(() => {
+    if (!momentumAlert || momentumAlert === prevMomentumRef.current) return;
+    prevMomentumRef.current = momentumAlert;
+
+    const df = (f: number) => flipped ? 8 - f : f;
+    const dr = (r: number) => flipped ? 9 - r : r;
+
+    if (momentumAlert.type === "brilliant" && particleRef.current && lastMove) {
+      const move = parseUcciMove(lastMove);
+      if (move) {
+        const px = PADDING + df(move.to.file) * cellW;
+        const py = PADDING + dr(9 - move.to.rank) * cellH;
+        particleRef.current.emitBrilliant(px, py);
+      }
+    }
+
+    if (momentumAlert.type === "blunder") {
+      setBoardShake(true);
+      const timer = setTimeout(() => setBoardShake(false), 400);
+      return () => clearTimeout(timer);
+    }
+
+    if (momentumAlert.type === "great" && lastMove) {
+      const move = parseUcciMove(lastMove);
+      if (move) {
+        setGreatGlowSquare({ file: move.to.file, rank: move.to.rank });
+        const timer = setTimeout(() => setGreatGlowSquare(null), 600);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [momentumAlert, lastMove, cellW, cellH, flipped]);
+
   // File labels (a-i) — reversed when flipped
   const fileLabels = flipped ? "ihgfedcba".split("") : "abcdefghi".split("");
   // Rank labels: 10 at top (row 0) to 1 at bottom (row 9) for Red perspective
@@ -394,6 +434,7 @@ export function XiangqiBoard({
           position: "absolute",
           left: PADDING,
           top: PADDING,
+          animation: boardShake ? "board-shake 400ms ease-out" : undefined,
         }}
       >
         {/* Grid lines, river, palace */}
@@ -439,6 +480,7 @@ export function XiangqiBoard({
             const isOwnPiece = isInteractive && piece.color === humanSide;
             const isHovered = hoveredSquare?.file === fileIdx && hoveredSquare?.rank === rank;
             const isShaking = shakeSquare?.file === fileIdx && shakeSquare?.rank === rank;
+            const isGreatGlow = greatGlowSquare?.file === fileIdx && greatGlowSquare?.rank === rank;
 
             return (
               <g key={`${rankIdx}-${fileIdx}`}>
@@ -466,6 +508,22 @@ export function XiangqiBoard({
                     strokeWidth={3}
                     opacity={0.8}
                     style={{ filter: `drop-shadow(0 0 8px ${playerColor})` }}
+                  />
+                )}
+
+                {/* GREAT move aura glow — archetype color, 600ms fade */}
+                {isGreatGlow && (
+                  <circle
+                    cx={dx}
+                    cy={dy}
+                    r={pieceRadius + 6}
+                    fill="none"
+                    stroke={piece.color === "red" ? (redAuraColor ?? playerColor) : (blackAuraColor ?? playerColor)}
+                    strokeWidth={3}
+                    style={{
+                      filter: `drop-shadow(0 0 16px ${piece.color === "red" ? (redAuraColor ?? playerColor) : (blackAuraColor ?? playerColor)})`,
+                      animation: "great-glow-fade 600ms ease-out forwards",
+                    }}
                   />
                 )}
 

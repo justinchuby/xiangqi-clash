@@ -6,13 +6,23 @@
  * Accessible: aria-label announces eval, reduced motion supported.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Side } from "../types";
+
+/** Compute glow intensity from eval delta magnitude */
+function glowIntensity(absDelta: number): number {
+  if (absDelta >= 400) return 0.7;
+  if (absDelta >= 200) return 0.5;
+  if (absDelta >= 100) return 0.3;
+  return 0;
+}
 
 export interface AdvantageBarProps {
   evaluation: number; // centipawns (positive = Red advantage)
   isGameOver?: boolean;
   winner?: Side | "draw";
+  /** Eval delta from last move (centipawns, signed: positive = Red gained) */
+  lastEvalDelta?: number;
 }
 
 /** Sigmoid mapping: compress eval into [0, 1] range */
@@ -26,12 +36,31 @@ function formatEval(evalCp: number): string {
   return evalCp >= 0 ? `+${val}` : val;
 }
 
-export function AdvantageBar({ evaluation, isGameOver, winner }: AdvantageBarProps) {
+export function AdvantageBar({ evaluation, isGameOver, winner, lastEvalDelta }: AdvantageBarProps) {
   // Game over: snap to definitive position (no animation)
   const redPercent = isGameOver
     ? winner === "red" ? 100 : winner === "black" ? 0 : 50
     : evalToPercent(evaluation);
   const [showTooltip, setShowTooltip] = useState(false);
+
+  // Momentum glow on significant eval swings (>100cp)
+  const [glowState, setGlowState] = useState<{ color: string; intensity: number } | null>(null);
+  const prevDeltaRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (lastEvalDelta === undefined || lastEvalDelta === prevDeltaRef.current) return;
+    prevDeltaRef.current = lastEvalDelta;
+    const absDelta = Math.abs(lastEvalDelta);
+    const intensity = glowIntensity(absDelta);
+    if (intensity === 0) return;
+    // Positive delta = Red benefited, negative = Black benefited
+    const color = lastEvalDelta > 0
+      ? "var(--player-red-primary)"
+      : "var(--player-black-primary)";
+    setGlowState({ color, intensity });
+    const timer = setTimeout(() => setGlowState(null), 1500);
+    return () => clearTimeout(timer);
+  }, [lastEvalDelta]);
 
   const evalLabel = isGameOver
     ? winner === "red"
@@ -62,6 +91,12 @@ export function AdvantageBar({ evaluation, isGameOver, winner }: AdvantageBarPro
           width: 12,
           borderRadius: 6,
           background: "var(--player-black-primary)",
+          boxShadow: glowState
+            ? `0 0 12px ${glowState.color}`
+            : undefined,
+          animation: glowState ? "advantage-glow 1500ms ease-out forwards" : undefined,
+          // @ts-expect-error CSS custom property for glow intensity
+          "--glow-intensity": glowState ? glowState.intensity : undefined,
         }}
       >
         {/* Red fills from bottom */}

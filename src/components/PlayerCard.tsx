@@ -185,11 +185,12 @@ export function PlayerCard({
   return (
     <div className="relative">
       {/* Thinking Bubble */}
-      {isActive && deliberation && (
+      {isActive && (deliberation || isDeliberationStreaming) && (
         <ThinkingBubble
           text={deliberation}
           isStreaming={isDeliberationStreaming}
           player={playerColor}
+          auraColor={archetype.auraColor}
         />
       )}
 

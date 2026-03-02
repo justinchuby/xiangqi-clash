@@ -28,6 +28,8 @@ interface Particle {
 
 export interface ParticleCanvasHandle {
   emitParticles: (x: number, y: number, count: number, color: string) => void;
+  /** Emit BRILLIANT-style particles: wider spread, higher velocity, larger */
+  emitBrilliant: (x: number, y: number) => void;
 }
 
 interface ParticleCanvasProps {
@@ -63,7 +65,29 @@ export const ParticleCanvas = forwardRef<
     [],
   );
 
-  useImperativeHandle(ref, () => ({ emitParticles }), [emitParticles]);
+  const emitBrilliant = useCallback(
+    (x: number, y: number) => {
+      const count = 16;
+      const color = "#FFD700";
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.8;
+        const speed = 2.5 + Math.random() * 1.5; // 2.5-4 px/frame
+        particlesRef.current.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.5,
+          life: 1,
+          maxLife: 1.0 + Math.random() * 0.2, // 1.0-1.2s (longer than capture)
+          size: 3 + Math.random() * 2, // 3-5px radius
+          color,
+        });
+      }
+    },
+    [],
+  );
+
+  useImperativeHandle(ref, () => ({ emitParticles, emitBrilliant }), [emitParticles, emitBrilliant]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

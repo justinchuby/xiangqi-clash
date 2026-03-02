@@ -463,6 +463,12 @@ function App() {
             evaluation={game.evaluation}
             isGameOver={game.status === "game_over"}
             winner={game.gameResult?.winner}
+            lastEvalDelta={
+              game.moveHistory.length >= 2
+                ? (game.moveHistory[game.moveHistory.length - 1]?.evaluation ?? 0) -
+                  (game.moveHistory[game.moveHistory.length - 2]?.evaluation ?? 0)
+                : undefined
+            }
           />
           <div className="relative">
           <XiangqiBoard
@@ -486,6 +492,7 @@ function App() {
             legalMoves={gameMode === "play" ? game.currentLegalMoves : undefined}
             onHumanMove={gameMode === "play" ? game.submitHumanMove : undefined}
             flipped={gameMode === "play" && humanSide === "black"}
+            momentumAlert={game.momentumAlert ? { type: game.momentumAlert.type, player: game.momentumAlert.player } : null}
           />
           {/* Momentum alert overlay — BRILLIANT!/BLUNDER! etc. */}
           <MomentumAlert
