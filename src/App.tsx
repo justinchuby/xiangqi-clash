@@ -164,17 +164,17 @@ function App() {
   );
 
   const handleStartGame = useCallback(
-    (red: PlayerConfig, black: PlayerConfig, speed: SpeedSetting) => {
+    async (red: PlayerConfig, black: PlayerConfig, speed: SpeedSetting) => {
       setPlayers({ red, black });
-      ws.setMottos(red.motto, black.motto);
+      await ws.setMottos(red.motto, black.motto);
       game.setSpeed(speed);
       game.startGame();
     },
     [ws.setMottos, game.setSpeed, game.startGame],
   );
 
-  const handleQuickRematch = useCallback(() => {
-    ws.setMottos(players.red.motto, players.black.motto);
+  const handleQuickRematch = useCallback(async () => {
+    await ws.setMottos(players.red.motto, players.black.motto);
     game.startGame();
   }, [ws.setMottos, players, game.startGame]);
 

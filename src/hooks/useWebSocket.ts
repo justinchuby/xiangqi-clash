@@ -50,8 +50,8 @@ export interface UseWebSocketReturn {
   }) => void;
   /** Request a rival motto generation */
   generateRival: (userMotto: string, userSide: Side) => void;
-  /** Set player mottos on the server */
-  setMottos: (red: string, black: string) => void;
+  /** Set player mottos on the server. Resolves when server acknowledges. */
+  setMottos: (red: string, black: string) => Promise<void>;
 }
 
 function getDefaultWsUrl(): string {
@@ -72,6 +72,10 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
   const hasConnectedBefore = useRef(false);
   /** Last mottos sent — re-sent on reconnect to restore server state */
   const lastMottosRef = useRef<{ red: string; black: string } | null>(null);
+  /** Pending resolve for SET_MOTTOS STATUS ack */
+  const mottoAckResolveRef = useRef<(() => void) | null>(null);
+  /** Timeout for SET_MOTTOS ack — prevents hanging forever */
+  const mottoAckTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Keep refs up to date without re-running effects
   onMessageRef.current = onMessage;
@@ -106,6 +110,16 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data) as WSServerMessage;
+          // Resolve pending SET_MOTTOS ack
+          if (data.type === "STATUS" && mottoAckResolveRef.current) {
+            if (mottoAckTimeoutRef.current) {
+              clearTimeout(mottoAckTimeoutRef.current);
+              mottoAckTimeoutRef.current = null;
+            }
+            const resolve = mottoAckResolveRef.current;
+            mottoAckResolveRef.current = null;
+            resolve();
+          }
           onMessageRef.current?.(data);
         } catch {
           // Ignore unparseable messages
@@ -190,10 +204,27 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
   );
 
   const setMottos = useCallback(
-    (red: string, black: string) => {
+    (red: string, black: string): Promise<void> => {
       // Cache mottos for re-send on reconnect (H2: motto loss prevention)
       lastMottosRef.current = { red, black };
       send({ type: "SET_MOTTOS", red, black });
+
+      // Wait for STATUS ack from server before resolving
+      return new Promise<void>((resolve) => {
+        // Clean up any prior pending ack
+        if (mottoAckTimeoutRef.current) {
+          clearTimeout(mottoAckTimeoutRef.current);
+        }
+        mottoAckResolveRef.current = resolve;
+        // Safety timeout — don't hang forever if ack never arrives
+        mottoAckTimeoutRef.current = setTimeout(() => {
+          mottoAckTimeoutRef.current = null;
+          if (mottoAckResolveRef.current) {
+            mottoAckResolveRef.current = null;
+            resolve(); // Proceed anyway after timeout
+          }
+        }, 5000);
+      });
     },
     [send],
   );
