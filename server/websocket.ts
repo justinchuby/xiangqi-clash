@@ -18,6 +18,7 @@ import {
   generateRivalMotto,
 } from "./acp-bridge.js";
 import { getFallbackCommentary, classifyMoveType } from "./fallback-commentary.js";
+import { analyzePosition, crossValidateLegalMoves } from "./move-validator.js";
 import type { MoveRequest, CommentaryRequest } from "./types.js";
 
 /** Player mottos keyed by connection — set during HELLO or config */
@@ -139,6 +140,28 @@ async function handleRequestMove(
     sendJSON(socket, { type: "ERROR", message: "No legal moves provided" });
     return;
   }
+
+  // Server-side position validation — don't trust client's legal moves blindly
+  const position = analyzePosition(fen);
+  if (!position.valid) {
+    sendJSON(socket, { type: "ERROR", message: `Invalid position: ${position.error}` });
+    return;
+  }
+  if (position.isGameOver) {
+    sendJSON(socket, { type: "ERROR", message: "Game is already over in this position" });
+    return;
+  }
+
+  // Cross-validate client legal moves against server computation
+  const crossCheck = crossValidateLegalMoves(fen, legalMoves);
+  if (!crossCheck.match) {
+    console.warn(
+      `Legal moves mismatch — client has ${crossCheck.extraMoves.length} extra, ` +
+      `${crossCheck.missingMoves.length} missing. Using server-computed moves.`,
+    );
+  }
+  // Always use server-computed legal moves for the LLM prompt
+  const serverLegalMoves = crossCheck.serverMoves.length > 0 ? crossCheck.serverMoves : legalMoves;
   if (message.gameHistory !== undefined && !validateStringArray(message.gameHistory, MAX_GAME_HISTORY)) {
     sendJSON(socket, { type: "ERROR", message: `Invalid gameHistory (max ${MAX_GAME_HISTORY} entries)` });
     return;
@@ -159,7 +182,7 @@ async function handleRequestMove(
   const moveRequest: MoveRequest = {
     player,
     fen,
-    legalMoves,
+    legalMoves: serverLegalMoves,
     moveNumber,
     gameHistory,
     motto,
