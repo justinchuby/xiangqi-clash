@@ -51,7 +51,7 @@ export interface UseWebSocketReturn {
   /** Request a rival motto generation */
   generateRival: (userMotto: string, userSide: Side) => void;
   /** Set player mottos on the server. Resolves when server acknowledges. */
-  setMottos: (red: string, black: string) => Promise<void>;
+  setMottos: (red: string, black: string, redArchetype?: string, blackArchetype?: string) => Promise<void>;
 }
 
 function getDefaultWsUrl(): string {
@@ -71,7 +71,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
   /** Track whether this is a reconnection (not the first connect) */
   const hasConnectedBefore = useRef(false);
   /** Last mottos sent — re-sent on reconnect to restore server state */
-  const lastMottosRef = useRef<{ red: string; black: string } | null>(null);
+  const lastMottosRef = useRef<{ red: string; black: string; redArchetype?: string; blackArchetype?: string } | null>(null);
   /** Pending resolve for SET_MOTTOS STATUS ack */
   const mottoAckResolveRef = useRef<(() => void) | null>(null);
   /** Timeout for SET_MOTTOS ack — prevents hanging forever */
@@ -100,6 +100,8 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
               type: "SET_MOTTOS",
               red: lastMottosRef.current.red,
               black: lastMottosRef.current.black,
+              redArchetype: lastMottosRef.current.redArchetype,
+              blackArchetype: lastMottosRef.current.blackArchetype,
             }));
           }
           onReconnectRef.current?.();
@@ -204,10 +206,13 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
   );
 
   const setMottos = useCallback(
-    (red: string, black: string): Promise<void> => {
-      // Cache mottos for re-send on reconnect (H2: motto loss prevention)
-      lastMottosRef.current = { red, black };
-      send({ type: "SET_MOTTOS", red, black });
+    (red: string, black: string, redArchetype?: string, blackArchetype?: string): Promise<void> => {
+      // Cache mottos + archetypes for re-send on reconnect (H2: motto loss prevention)
+      lastMottosRef.current = { red, black, redArchetype, blackArchetype };
+      // Send as raw object (not typed WSClientMessage) since SET_MOTTOS with archetypes is server-extended
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: "SET_MOTTOS", red, black, redArchetype, blackArchetype }));
+      }
 
       // Wait for STATUS ack from server before resolving
       return new Promise<void>((resolve) => {

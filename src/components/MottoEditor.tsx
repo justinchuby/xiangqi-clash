@@ -3,13 +3,16 @@
  *
  * Screen 1: Landing (Configure vs Quick Start)
  * Screen 2: Configure YOUR Champion (side picker + motto + presets)
- * Screen 3: Rival Reveal (typing animation + regenerate/edit)
+ * Screen 3: Rival Reveal (fade-in reveal + regenerate/edit)
  * Then → Ready screen (fight card)
  */
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { MOTTO_PRESETS, MOTTO_MAX_LENGTH } from "./MottoPresets";
+import { ArchetypePicker } from "./ArchetypePicker";
+import { DEFAULT_ARCHETYPE, getRandomArchetype, getContrastingArchetype, type ArchetypeId } from "../archetypes";
 import type { Side, PlayerConfig, SpeedSetting } from "../types";
+import type { ArchetypeWLD } from "../hooks/useArchetypeStats";
 
 export type ConfigScreen = "landing" | "configure" | "rival-reveal" | "ready";
 
@@ -33,6 +36,10 @@ export interface MottoEditorProps {
   initialMotto?: string;
   /** Pre-fill user side from previous game */
   initialSide?: Side;
+  /** Pre-fill archetype from previous game */
+  initialArchetype?: ArchetypeId;
+  /** Get W/L/D stats for an archetype */
+  getArchetypeRecord: (id: ArchetypeId) => ArchetypeWLD;
 }
 
 // TODO: Dev 3 — wire these into the config flow
@@ -54,12 +61,14 @@ const QUICK_START_RED: PlayerConfig = {
   name: "Red Champion",
   motto: "Strike first, ask questions never",
   side: "red",
+  archetypeId: "tactician",
 };
 
 const QUICK_START_BLACK: PlayerConfig = {
   name: "Black Champion",
   motto: "Every position has a truth",
   side: "black",
+  archetypeId: "philosopher",
 };
 
 export function MottoEditor({
@@ -71,11 +80,15 @@ export function MottoEditor({
   rivalName,
   initialMotto,
   initialSide,
+  initialArchetype,
+  getArchetypeRecord,
 }: MottoEditorProps) {
   const [screen, setScreen] = useState<ConfigScreen>(initialMotto ? "configure" : "landing");
   const [userSide, setUserSide] = useState<Side>(initialSide ?? "red");
   const [userMotto, setUserMotto] = useState(initialMotto ?? DEFAULT_MOTTO);
+  const [userArchetype, setUserArchetype] = useState<ArchetypeId>(initialArchetype ?? DEFAULT_ARCHETYPE);
   const [rivalMotto, setRivalMotto] = useState("");
+  const [rivalArchetypeId, setRivalArchetypeId] = useState<ArchetypeId | null>(null);
   const [isEditingRival, setIsEditingRival] = useState(false);
   const [speed, setSpeed] = useState<SpeedSetting>("medium");
   const [regenerateCount, setRegenerateCount] = useState(0);
@@ -98,7 +111,13 @@ export function MottoEditor({
   }, [rivalReady]);
 
   const handleQuickStart = useCallback(() => {
-    onStartGame(QUICK_START_RED, QUICK_START_BLACK, speed);
+    const redArch = getRandomArchetype();
+    const blackArch = getContrastingArchetype(redArch);
+    onStartGame(
+      { ...QUICK_START_RED, archetypeId: redArch },
+      { ...QUICK_START_BLACK, archetypeId: blackArch },
+      speed,
+    );
   }, [onStartGame, speed]);
 
   const handleSummonRival = useCallback(() => {
@@ -107,9 +126,10 @@ export function MottoEditor({
     setRivalMotto("");
     setIsEditingRival(false);
     setRegenerateCount((c) => c + 1);
+    setRivalArchetypeId(getContrastingArchetype(userArchetype));
     onGenerateRival(userMotto.trim(), userSide);
     setScreen("rival-reveal");
-  }, [userMotto, userSide, onGenerateRival]);
+  }, [userMotto, userSide, userArchetype, onGenerateRival]);
 
   const handleRegenerate = useCallback(() => {
     if (regenerateCount >= 3) return;
@@ -125,6 +145,7 @@ export function MottoEditor({
       name: userSide === "red" ? "Red Champion" : "Black Champion",
       motto: userMotto.trim(),
       side: userSide,
+      archetypeId: userArchetype,
     };
     const rivalConfig: PlayerConfig = {
       name:
@@ -132,6 +153,7 @@ export function MottoEditor({
         (rivalSide === "red" ? "Red Champion" : "Black Champion"),
       motto: rivalMotto.trim() || "Every position has a truth",
       side: rivalSide,
+      archetypeId: rivalArchetypeId ?? getContrastingArchetype(userArchetype),
     };
     const red = userSide === "red" ? userConfig : rivalConfig;
     const black = userSide === "black" ? userConfig : rivalConfig;
@@ -139,9 +161,11 @@ export function MottoEditor({
   }, [
     userSide,
     userMotto,
+    userArchetype,
     rivalMotto,
     rivalName,
     rivalSide,
+    rivalArchetypeId,
     speed,
     onStartGame,
   ]);
@@ -256,6 +280,13 @@ export function MottoEditor({
             </button>
           </div>
 
+          {/* Archetype Picker */}
+          <ArchetypePicker
+            selected={userArchetype}
+            onSelect={setUserArchetype}
+            getRecord={getArchetypeRecord}
+          />
+
           {/* Motto Input */}
           <p className="text-sm text-[var(--text-secondary)] mb-2">
             What is your champion's motto?
@@ -335,6 +366,7 @@ export function MottoEditor({
                 onClick={() => {
                   if (!userMotto.trim()) return;
                   setRivalMotto("Every position has a truth");
+                  setRivalArchetypeId(getContrastingArchetype(userArchetype));
                   setScreen("ready");
                 }}
                 disabled={!userMotto.trim()}

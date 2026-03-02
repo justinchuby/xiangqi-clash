@@ -192,7 +192,7 @@ describe("PlayerCard archetype integration", () => {
     render(
       <PlayerCard
         {...BASE_PROPS}
-        player={{ name: "Red AI", motto: "Patience wins", archetypeId: "philosopher" }}
+        player={{ name: "Red AI", motto: "Patience wins", archetypeId: "philosopher", side: "red" }}
       />,
     );
     // ChineseSeal renders with role="img"
@@ -204,7 +204,7 @@ describe("PlayerCard archetype integration", () => {
     const { container } = render(
       <PlayerCard
         {...BASE_PROPS}
-        player={{ name: "Red AI", motto: "Strike fast", archetypeId: "tactician" }}
+        player={{ name: "Red AI", motto: "Strike fast", archetypeId: "tactician", side: "red" }}
       />,
     );
     // The archetype title "The Tactician" should appear
@@ -215,7 +215,7 @@ describe("PlayerCard archetype integration", () => {
     render(
       <PlayerCard
         {...BASE_PROPS}
-        player={{ name: "Red AI", motto: "Default" }}
+        player={{ name: "Red AI", motto: "Default", side: "red" }}
       />,
     );
     const seal = screen.getByRole("img", { name: /Seal: 將/ });
@@ -226,7 +226,7 @@ describe("PlayerCard archetype integration", () => {
     const { container } = render(
       <PlayerCard
         {...BASE_PROPS}
-        player={{ name: "Red AI", motto: "Hmm", archetypeId: "philosopher" }}
+        player={{ name: "Red AI", motto: "Hmm", archetypeId: "philosopher", side: "red" }}
       />,
     );
     // The card div has boxShadow with archetype color
@@ -244,7 +244,7 @@ describe("PlayerCard archetype integration", () => {
         isActive={true}
         isThinking={true}
         thinkingPhase="decision_glow"
-        player={{ name: "Red AI", motto: "Strike!", archetypeId: "tactician" }}
+        player={{ name: "Red AI", motto: "Strike!", archetypeId: "tactician", side: "red" }}
       />,
     );
     const card = container.querySelector("[class*='rounded-xl p-4']");
@@ -258,7 +258,7 @@ describe("PlayerCard archetype integration", () => {
     const { container } = render(
       <PlayerCard
         {...BASE_PROPS}
-        player={{ name: "Red", motto: "Know your enemy", archetypeId: "scholar" }}
+        player={{ name: "Red", motto: "Know your enemy", archetypeId: "scholar", side: "red" }}
       />,
     );
     expect(container.textContent).toContain('"Know your enemy"');
@@ -412,7 +412,7 @@ describe("All archetypes render in PlayerCard", () => {
       const { container } = render(
         <PlayerCard
           {...BASE_PROPS}
-          player={{ name: "AI", motto: "test", archetypeId }}
+          player={{ name: "AI", motto: "test", archetypeId, side: "red" }}
         />,
       );
 

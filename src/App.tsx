@@ -3,6 +3,9 @@ import { useXiangqiGame } from "./hooks/useXiangqiGame";
 import { useWebSocket } from "./hooks/useWebSocket";
 import { getMood } from "./hooks/useMoodState";
 import { useDeliberation } from "./hooks/useDeliberation";
+import { useArchetypeStats } from "./hooks/useArchetypeStats";
+import { getArchetype } from "./archetypes";
+import type { ArchetypeId } from "./archetypes";
 import { XiangqiBoard } from "./components/XiangqiBoard";
 import { Layout } from "./components/Layout";
 import { Header } from "./components/Header";
@@ -29,6 +32,10 @@ function App() {
 
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
   const lastUserSideRef = useRef<Side>("red");
+  const lastUserArchetypeRef = useRef<ArchetypeId | undefined>(undefined);
+
+  // === Archetype stats ===
+  const archetypeStats = useArchetypeStats();
 
   // === WebSocket ===
   const ws = useWebSocket({
@@ -155,6 +162,18 @@ function App() {
   }, [game.moveHistory]);
 
   // === Config callbacks ===
+
+  // Record archetype stats on game over
+  useEffect(() => {
+    if (game.status === "game_over" && game.gameResult) {
+      const redArch = players.red.archetypeId;
+      const blackArch = players.black.archetypeId;
+      if (redArch && blackArch) {
+        archetypeStats.recordResult(redArch, blackArch, game.gameResult.winner);
+      }
+    }
+  }, [game.status, game.gameResult, players, archetypeStats.recordResult]);
+
   const handleGenerateRival = useCallback(
     (userMotto: string, userSide: Side) => {
       setRivalMottoStream("");
@@ -168,7 +187,8 @@ function App() {
   const handleStartGame = useCallback(
     async (red: PlayerConfig, black: PlayerConfig, speed: SpeedSetting) => {
       setPlayers({ red, black });
-      await ws.setMottos(red.motto, black.motto);
+      lastUserArchetypeRef.current = red.archetypeId ?? black.archetypeId;
+      await ws.setMottos(red.motto, black.motto, red.archetypeId, black.archetypeId);
       game.setSpeed(speed);
       game.startGame();
     },
@@ -176,7 +196,7 @@ function App() {
   );
 
   const handleQuickRematch = useCallback(async () => {
-    await ws.setMottos(players.red.motto, players.black.motto);
+    await ws.setMottos(players.red.motto, players.black.motto, players.red.archetypeId, players.black.archetypeId);
     game.startGame();
   }, [ws.setMottos, players, game.startGame]);
 
@@ -199,6 +219,8 @@ function App() {
         rivalName={rivalName}
         initialMotto={players[lastUserSideRef.current].motto || undefined}
         initialSide={lastUserSideRef.current}
+        initialArchetype={lastUserArchetypeRef.current}
+        getArchetypeRecord={archetypeStats.getRecord}
       />
     );
   }
@@ -272,6 +294,8 @@ function App() {
                   : "red"
                 : null
             }
+            redAuraColor={getArchetype(players.red.archetypeId).auraColor}
+            blackAuraColor={getArchetype(players.black.archetypeId).auraColor}
           />
           {/* Pause / Game Over overlay */}
           {(game.status === "paused" || game.status === "game_over") && (
@@ -284,6 +308,11 @@ function App() {
               onResumeGame={game.resumeGame}
               onNewGame={handleNewChampions}
               onQuickRematch={handleQuickRematch}
+              winnerAuraColor={
+                game.gameResult?.winner && game.gameResult.winner !== "draw"
+                  ? getArchetype(players[game.gameResult.winner].archetypeId).auraColor
+                  : undefined
+              }
             />
           )}
         </div>
