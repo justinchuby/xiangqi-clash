@@ -1,13 +1,9 @@
 /**
- * Board position utilities and UCCI move notation helpers.
+ * Board position and UCCI move utilities.
  *
- * Core utilities for FEN parsing and UCCI move notation used by both
- * frontend (board rendering) and backend (move validation).
- * Also includes legacy UCI protocol functions for compatibility with
- * pikafish-worker.ts (deprecated, pending cleanup).
+ * Shared helpers for FEN parsing and UCCI move notation.
+ * Used by both frontend (board rendering) and backend (move validation).
  */
-
-import type { PikafishCandidate } from "../types";
 
 // === FEN Parsing ===
 
@@ -77,75 +73,4 @@ export function isValidUcciFormat(move: string): boolean {
     fileChars.includes(move[2]) &&
     rankChars.includes(move[3])
   );
-}
-
-// === UCI Protocol Commands ===
-
-export function buildPositionCommand(fen: string): string {
-  return `position fen ${fen}`;
-}
-
-export function buildGoCommand(movetime: number, multipv: number): string {
-  return `setoption name MultiPV value ${multipv}\ngo movetime ${movetime}`;
-}
-
-export function buildInitCommands(): string[] {
-  return ["uci", "isready"];
-}
-
-/**
- * Parse UCI "info" lines into candidate moves.
- * MultiPV lines look like:
- *   info depth 12 seldepth 18 multipv 1 score cp 45 nodes 123456 nps 456789 pv h2e2 h9g7 ...
- */
-export function parseInfoLines(lines: string[]): PikafishCandidate[] {
-  const candidateMap = new Map<number, PikafishCandidate>();
-
-  for (const line of lines) {
-    if (!line.startsWith("info")) continue;
-    const multipvMatch = line.match(/multipv\s+(\d+)/);
-    if (!multipvMatch) continue;
-
-    const multipvIndex = parseInt(multipvMatch[1], 10);
-    const depthMatch = line.match(/depth\s+(\d+)/);
-    const scoreMatch = line.match(/score\s+cp\s+(-?\d+)/);
-    const mateMatch = line.match(/score\s+mate\s+(-?\d+)/);
-    const pvMatch = line.match(/\bpv\s+(.+)/);
-    if (!pvMatch) continue;
-
-    const pv = pvMatch[1].trim().split(/\s+/);
-    const move = pv[0];
-    const depth = depthMatch ? parseInt(depthMatch[1], 10) : 0;
-
-    let evalScore: number;
-    if (mateMatch) {
-      const mateIn = parseInt(mateMatch[1], 10);
-      evalScore = mateIn > 0 ? 30000 - mateIn * 100 : -30000 - mateIn * 100;
-    } else if (scoreMatch) {
-      evalScore = parseInt(scoreMatch[1], 10);
-    } else {
-      evalScore = 0;
-    }
-
-    candidateMap.set(multipvIndex, { move, eval: evalScore, pv, depth });
-  }
-
-  const sortedKeys = [...candidateMap.keys()].sort((a, b) => a - b);
-  return sortedKeys.map((key) => candidateMap.get(key)!);
-}
-
-/** Parse UCI "bestmove" line. */
-export function parseBestMove(line: string): string | null {
-  const match = line.match(/^bestmove\s+(\S+)/);
-  return match ? match[1] : null;
-}
-
-/** Check if a line indicates UCI is ready. */
-export function isReadyOk(line: string): boolean {
-  return line.trim() === "readyok";
-}
-
-/** Check if a line indicates UCI identification is complete. */
-export function isUciOk(line: string): boolean {
-  return line.trim() === "uciok";
 }

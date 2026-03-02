@@ -27,16 +27,6 @@ export interface LLMMoveResponse {
   commentary: string; // post-move comment in character
 }
 
-// === Legacy Compatibility (used by pikafish-worker.ts until cleanup) ===
-
-/** @deprecated Pikafish removed in pure-LLM pivot. Will be deleted. */
-export interface PikafishCandidate {
-  move: string;
-  eval: number;
-  pv: string[];
-  depth: number;
-}
-
 /** Structured output schema for LLM commentary generation */
 export interface LLMCommentaryResponse {
   commentary: string; // post-move comment in character

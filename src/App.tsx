@@ -94,6 +94,13 @@ function App() {
       {/* Board */}
       <XiangqiBoard fen={game.fen} lastMove={game.lastMove} width={450} />
 
+      {/* Deliberation text */}
+      {game.thinking?.phase === "deliberation" && game.deliberation && (
+        <div className="text-sm text-[var(--text-secondary)] italic max-w-md text-center">
+          {game.deliberation}
+        </div>
+      )}
+
       {/* Move info */}
       {game.lastMove && (
         <div className="text-center text-sm">
@@ -116,11 +123,6 @@ function App() {
           </span>
         </div>
       )}
-
-      {/* Engine status (debug) */}
-      <div className="text-xs text-[var(--text-secondary)] opacity-50">
-        Red: {game.engineStatus.red} | Black: {game.engineStatus.black}
-      </div>
 
       {/* Game Over */}
       {game.status === "game_over" && game.gameResult && (

@@ -1,28 +1,27 @@
 /**
  * Game loop hook for Xiangqi Clash.
  *
- * Orchestrates two Pikafish engines playing against each other:
- * 1. Red engine analyzes → gets top 3 candidates
- * 2. Best move is applied to the board
- * 3. Black engine analyzes → repeat
+ * Orchestrates the game between two AI players via WebSocket:
+ * 1. Send REQUEST_MOVE to server with FEN + legal moves
+ * 2. Server (LLM or random fallback) returns MOVE_RESULT
+ * 3. Apply move to board, update state, schedule next turn
  *
  * Handles: turn management, move application, game-over detection,
  * pause/resume, speed control, and state updates.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type {
   Side,
   MoveRecord,
   GameStatus,
   GameResult,
   SpeedSetting,
-  PikafishCandidate,
+  WSServerMessage,
 } from "../types";
 import { STARTING_FEN } from "../types";
 import { parseFen } from "../engine/uci-protocol";
 import { evaluatePosition, detectCapture } from "../engine/heuristic-eval";
-import type { WorkerInMessage, WorkerOutMessage } from "../engine/worker-protocol";
 
 /** Speed → delay between moves in ms */
 const SPEED_DELAY: Record<SpeedSetting, number> = {
@@ -35,7 +34,6 @@ const SPEED_DELAY: Record<SpeedSetting, number> = {
 const MAX_MOVES = 200;
 
 interface UseXiangqiGameOptions {
-  wasmJsUrl?: string;
   speed?: SpeedSetting;
 }
 
@@ -50,22 +48,25 @@ interface UseXiangqiGameReturn {
   moveCount: number;
   isCheck: boolean;
   gameResult: GameResult | null;
-  engineStatus: { red: string; black: string };
   speed: SpeedSetting;
   isPaused: boolean;
-  thinking: { player: Side; phase: "engine" } | null;
-  candidates: PikafishCandidate[];
+  thinking: { player: Side; phase: "deliberation" | "revealing" } | null;
+  deliberation: string;
   startGame: () => void;
   pauseGame: () => void;
   resumeGame: () => void;
   setSpeed: (s: SpeedSetting) => void;
   resetGame: () => void;
+  /** Call this when a WSServerMessage arrives from the WebSocket */
+  handleServerMessage: (msg: WSServerMessage) => void;
+  /** Call this to request a move — parent wires to useWebSocket.requestMove */
+  requestNextMove: () => void;
 }
 
 export function useXiangqiGame(
   options: UseXiangqiGameOptions = {},
 ): UseXiangqiGameReturn {
-  const { wasmJsUrl, speed: initialSpeed = "medium" } = options;
+  const { speed: initialSpeed = "medium" } = options;
 
   // Game state
   const [fen, setFen] = useState(STARTING_FEN);
@@ -80,13 +81,11 @@ export function useXiangqiGame(
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [speed, setSpeed] = useState<SpeedSetting>(initialSpeed);
   const [isPaused, setIsPaused] = useState(false);
-  const [thinking, setThinking] = useState<{ player: Side; phase: "engine" } | null>(null);
-  const [candidates, setCandidates] = useState<PikafishCandidate[]>([]);
-
-  // Engine workers (one per side)
-  const redWorkerRef = useRef<Worker | null>(null);
-  const blackWorkerRef = useRef<Worker | null>(null);
-  const [engineStatus, setEngineStatus] = useState({ red: "idle", black: "idle" });
+  const [thinking, setThinking] = useState<{
+    player: Side;
+    phase: "deliberation" | "revealing";
+  } | null>(null);
+  const [deliberation, setDeliberation] = useState("");
 
   // Refs for latest state in callbacks
   const fenRef = useRef(fen);
@@ -95,8 +94,6 @@ export function useXiangqiGame(
   const speedRef = useRef(speed);
   const moveCountRef = useRef(moveCount);
   const currentTurnRef = useRef(currentTurn);
-  const moveHistoryRef = useRef(moveHistory);
-  const evalHistoryRef = useRef(evalHistory);
   const gameLoopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   fenRef.current = fen;
@@ -105,67 +102,20 @@ export function useXiangqiGame(
   speedRef.current = speed;
   moveCountRef.current = moveCount;
   currentTurnRef.current = currentTurn;
-  moveHistoryRef.current = moveHistory;
-  evalHistoryRef.current = evalHistory;
-
-  // === Engine Management ===
-
-  const createEngine = useCallback((side: Side): Worker => {
-    const worker = new Worker(
-      new URL("../engine/pikafish-worker.ts", import.meta.url),
-      { type: "module" },
-    );
-
-    worker.onmessage = (event: MessageEvent<WorkerOutMessage>) => {
-      const msg = event.data;
-      switch (msg.type) {
-        case "READY":
-          setEngineStatus((prev) => ({
-            ...prev,
-            [side]: `ready (${msg.engineName})`,
-          }));
-          break;
-        case "ERROR":
-          setEngineStatus((prev) => ({ ...prev, [side]: `error: ${msg.message}` }));
-          break;
-      }
-    };
-
-    worker.onerror = () => {
-      setEngineStatus((prev) => ({ ...prev, [side]: "crashed" }));
-    };
-
-    return worker;
-  }, []);
-
-  const initEngines = useCallback(() => {
-    // Clean up existing workers
-    redWorkerRef.current?.terminate();
-    blackWorkerRef.current?.terminate();
-
-    const redWorker = createEngine("red");
-    const blackWorker = createEngine("black");
-
-    redWorkerRef.current = redWorker;
-    blackWorkerRef.current = blackWorker;
-
-    const initMsg: WorkerInMessage = { type: "INIT", wasmJsUrl };
-    redWorker.postMessage(initMsg);
-    blackWorker.postMessage(initMsg);
-
-    setEngineStatus({ red: "loading", black: "loading" });
-  }, [createEngine, wasmJsUrl]);
 
   // === Move Application ===
 
   const applyMove = useCallback(
     (
       move: string,
-      newFen: string,
       side: Side,
-      engineCandidates: PikafishCandidate[],
+      commentary: string | null,
+      reasoning: string | null,
+      confidence: number | null,
+      thinkingTime: number,
     ) => {
       const prevFen = fenRef.current;
+      const newFen = constructNewFen(prevFen, move);
       const capture = detectCapture(prevFen, newFen);
       const eval_ = evaluatePosition(newFen);
       const { turn: newTurn } = parseFen(newFen);
@@ -177,12 +127,12 @@ export function useXiangqiGame(
         evaluation: eval_,
         player: side,
         isCapture: capture.isCapture,
-        isCheck: false, // TODO: detect check from engine output
+        isCheck: false, // TODO: detect check
         capturedPiece: capture.capturedPiece ?? undefined,
-        commentary: null,
-        reasoning: null,
-        thinkingTime: 500,
-        confidence: null,
+        commentary,
+        reasoning,
+        thinkingTime,
+        confidence,
       };
 
       setFen(newFen);
@@ -192,79 +142,72 @@ export function useXiangqiGame(
       setEvalHistory((prev) => [...prev, eval_]);
       setLastMove(move);
       setMoveCount((prev) => prev + 1);
-      setIsCheck(false); // TODO
-      setCandidates(engineCandidates);
+      setIsCheck(false);
       setThinking(null);
+      setDeliberation("");
     },
     [],
   );
 
-  // === Game Loop ===
+  // === Server Message Handler ===
 
-  const requestMove = useCallback(
-    (side: Side) => {
-      if (statusRef.current !== "playing" || isPausedRef.current) return;
+  const handleServerMessage = useCallback(
+    (msg: WSServerMessage) => {
+      if (statusRef.current !== "playing") return;
 
-      const worker = side === "red" ? redWorkerRef.current : blackWorkerRef.current;
-      if (!worker) return;
+      switch (msg.type) {
+        case "PRE_MOVE_COMMENTARY":
+          setThinking({ player: msg.player, phase: "deliberation" });
+          setDeliberation((prev) => prev + msg.reasoning);
+          break;
 
-      setThinking({ player: side, phase: "engine" });
+        case "MOVE_RESULT": {
+          setThinking({ player: msg.player, phase: "revealing" });
 
-      // One-time handler for this analysis
-      const handler = (event: MessageEvent<WorkerOutMessage>) => {
-        const msg = event.data;
-        if (msg.type !== "RESULT") return;
+          // Apply move after brief reveal delay
+          setTimeout(() => {
+            applyMove(
+              msg.move,
+              msg.player,
+              msg.commentary,
+              null, // reasoning was streamed via PRE_MOVE_COMMENTARY
+              msg.confidence,
+              msg.thinkingTime,
+            );
 
-        worker.removeEventListener("message", handler);
+            // Check game-over conditions
+            if (moveCountRef.current + 1 >= MAX_MOVES) {
+              setGameResult({ winner: "draw", reason: "timeout" });
+              setStatus("game_over");
+              return;
+            }
 
-        if (statusRef.current !== "playing") return;
-
-        // For now, the engine's best move is the move we play.
-        // In full mode (Phase 2), the LLM picks from candidates.
-        const bestMove = msg.bestMove;
-
-        if (!bestMove) {
-          // No legal moves — game over
-          setGameResult({
-            winner: side === "red" ? "black" : "red",
-            reason: "stalemate",
-          });
-          setStatus("game_over");
-          return;
+            // Schedule next move request
+            if (!isPausedRef.current) {
+              const delay = SPEED_DELAY[speedRef.current];
+              gameLoopTimerRef.current = setTimeout(() => {
+                // Parent should call requestNextMove when this fires
+                // We signal readiness by clearing thinking state
+              }, delay);
+            }
+          }, 300);
+          break;
         }
 
-        // Apply the move — construct new FEN from candidates
-        // In a real implementation, we'd have the engine output the resulting FEN.
-        // For now, we use the eval from the candidate.
-        applyMove(bestMove, constructNewFen(fenRef.current, bestMove), side, msg.candidates);
-
-        // Check game-over conditions
-        if (moveCountRef.current + 1 >= MAX_MOVES) {
-          setGameResult({ winner: "draw", reason: "timeout" });
-          setStatus("game_over");
-          return;
-        }
-
-        // Schedule next move
-        const delay = SPEED_DELAY[speedRef.current];
-        gameLoopTimerRef.current = setTimeout(() => {
-          const nextSide = side === "red" ? "black" : "red";
-          requestMove(nextSide);
-        }, delay);
-      };
-
-      worker.addEventListener("message", handler);
-
-      const analyzeMsg: WorkerInMessage = {
-        type: "ANALYZE",
-        fen: fenRef.current,
-        movetime: 500,
-        multipv: 3,
-      };
-      worker.postMessage(analyzeMsg);
+        case "ERROR":
+          console.error("Server error:", msg.message);
+          break;
+      }
     },
     [applyMove],
   );
+
+  // === Dummy requestNextMove for parent to wire ===
+  const requestNextMove = useCallback(() => {
+    if (statusRef.current !== "playing" || isPausedRef.current) return;
+    setThinking({ player: currentTurnRef.current, phase: "deliberation" });
+    setDeliberation("");
+  }, []);
 
   // === Public API ===
 
@@ -279,17 +222,10 @@ export function useXiangqiGame(
     setIsCheck(false);
     setGameResult(null);
     setIsPaused(false);
-    setCandidates([]);
     setThinking(null);
+    setDeliberation("");
     setStatus("playing");
-
-    initEngines();
-
-    // Wait for engines to init, then start
-    setTimeout(() => {
-      requestMove("red");
-    }, 1000);
-  }, [initEngines, requestMove]);
+  }, []);
 
   const pauseGame = useCallback(() => {
     setIsPaused(true);
@@ -301,8 +237,7 @@ export function useXiangqiGame(
 
   const resumeGame = useCallback(() => {
     setIsPaused(false);
-    requestMove(currentTurnRef.current);
-  }, [requestMove]);
+  }, []);
 
   const resetGame = useCallback(() => {
     setStatus("landing");
@@ -311,20 +246,11 @@ export function useXiangqiGame(
     setMoveHistory([]);
     setEvalHistory([0]);
     setMoveCount(0);
+    setThinking(null);
+    setDeliberation("");
     if (gameLoopTimerRef.current) {
       clearTimeout(gameLoopTimerRef.current);
     }
-    redWorkerRef.current?.terminate();
-    blackWorkerRef.current?.terminate();
-  }, []);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (gameLoopTimerRef.current) clearTimeout(gameLoopTimerRef.current);
-      redWorkerRef.current?.terminate();
-      blackWorkerRef.current?.terminate();
-    };
   }, []);
 
   return {
@@ -338,16 +264,17 @@ export function useXiangqiGame(
     moveCount,
     isCheck,
     gameResult,
-    engineStatus,
     speed,
     isPaused,
     thinking,
-    candidates,
+    deliberation,
     startGame,
     pauseGame,
     resumeGame,
     setSpeed,
     resetGame,
+    handleServerMessage,
+    requestNextMove,
   };
 }
 
@@ -356,10 +283,10 @@ export function useXiangqiGame(
 /**
  * Construct a new FEN after applying a UCCI move.
  *
- * This is a simplified implementation that moves pieces on the board.
- * It doesn't validate legality (the engine ensures legal moves).
+ * Moves pieces on the board without legality validation
+ * (the server ensures legal moves).
  */
-function constructNewFen(fen: string, ucciMove: string): string {
+export function constructNewFen(fen: string, ucciMove: string): string {
   const parts = fen.split(" ");
   const boardStr = parts[0];
   const currentTurn = parts[1] || "w";
