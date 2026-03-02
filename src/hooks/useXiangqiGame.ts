@@ -17,6 +17,7 @@ import type {
   GameStatus,
   GameResult,
   SpeedSetting,
+  ThinkingPhase,
   WSServerMessage,
 } from "../types";
 import { STARTING_FEN } from "../types";
@@ -67,7 +68,7 @@ interface UseXiangqiGameReturn {
   gameResult: GameResult | null;
   speed: SpeedSetting;
   isPaused: boolean;
-  thinking: { player: Side; phase: "deliberation" | "revealing" } | null;
+  thinking: { player: Side; phase: ThinkingPhase } | null;
   deliberation: string;
   startGame: () => void;
   pauseGame: () => void;
@@ -100,7 +101,7 @@ export function useXiangqiGame(
   const [isPaused, setIsPaused] = useState(false);
   const [thinking, setThinking] = useState<{
     player: Side;
-    phase: "deliberation" | "revealing";
+    phase: ThinkingPhase;
   } | null>(null);
   const [deliberation, setDeliberation] = useState("");
 
@@ -333,19 +334,27 @@ export function useXiangqiGame(
             moveTimeoutRef.current = null;
           }
 
-          setThinking({ player: msg.player, phase: "revealing" });
+          // Phase 2a: Decision glow (300ms) — mood-colored glow on PlayerCard
+          setThinking({ player: msg.player, phase: "decision_glow" });
 
-          // Apply move after brief reveal delay
           setTimeout(() => {
-            applyMoveToStateSafe(
-              msg.move,
-              msg.player,
-              msg.commentary,
-              null, // reasoning was streamed via PRE_MOVE_COMMENTARY
-              msg.confidence,
-              msg.thinkingTime,
-            );
-          }, 300);
+            // Phase 2b: Sacred beat (200ms) — NOTHING happens. No animation,
+            // no spinner. ThinkingBubble freezes. The audience holds its breath.
+            setThinking({ player: msg.player, phase: "sacred_beat" });
+
+            setTimeout(() => {
+              // Phase 3: Piece moves
+              setThinking({ player: msg.player, phase: "revealing" });
+              applyMoveToStateSafe(
+                msg.move,
+                msg.player,
+                msg.commentary,
+                null, // reasoning was streamed via PRE_MOVE_COMMENTARY
+                msg.confidence,
+                msg.thinkingTime,
+              );
+            }, 200); // sacred beat duration
+          }, 300); // decision glow duration
           break;
         }
 
