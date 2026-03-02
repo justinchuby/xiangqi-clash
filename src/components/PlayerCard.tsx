@@ -1,11 +1,14 @@
 /**
  * Player card — AI identity, mood, thinking indicator, captured pieces.
  *
- * Extended from Chess Clash with motto display, confidence-based mood,
- * overconfident state (border flicker), and ThinkingBubble integration.
+ * Extended with archetype visual identity: persistent aura glow,
+ * Chinese seal avatar, and "Powered by [Archetype]" label.
+ * Mood glow is transient (300ms decision), archetype aura is persistent.
  */
 
+import { ChineseSeal } from "./ChineseSeal";
 import { ThinkingBubble } from "./ThinkingBubble";
+import { getArchetype } from "../archetypes";
 import type { Side, PlayerConfig, Mood, PieceType, ThinkingPhase } from "../types";
 import { RED_CHARS, BLACK_CHARS } from "../types";
 
@@ -63,16 +66,19 @@ export function PlayerCard({
   const barPercent = MOOD_BAR[mood];
   const charMap = playerColor === "red" ? RED_CHARS : BLACK_CHARS;
 
+  const archetype = getArchetype(player.archetypeId);
+
   const isOverconfident = mood === "overconfident";
   const isDecisionPhase =
     thinkingPhase === "decision_glow" || thinkingPhase === "sacred_beat";
 
-  // During decision_glow/sacred_beat, use mood-colored glow instead of player color
+  // Layered glow: archetype aura (persistent 20%) + mood glow (transient decision phase)
+  const archetypeAura = `0 0 24px ${archetype.auraColor}33`;
   const glowShadow = isDecisionPhase
-    ? `0 0 32px color-mix(in srgb, ${moodColor} 50%, transparent), 0 0 8px color-mix(in srgb, ${moodColor} 30%, transparent)`
+    ? `0 0 32px color-mix(in srgb, ${moodColor} 50%, transparent), 0 0 8px color-mix(in srgb, ${moodColor} 30%, transparent), ${archetypeAura}`
     : isActive
-      ? `0 0 20px color-mix(in srgb, ${playerPrimary} 20%, transparent)`
-      : undefined;
+      ? `0 0 20px color-mix(in srgb, ${playerPrimary} 20%, transparent), ${archetypeAura}`
+      : archetypeAura;
 
   return (
     <div className="relative">
@@ -98,12 +104,11 @@ export function PlayerCard({
       >
         {/* Header */}
         <div className="flex items-center gap-3 mb-2">
-          <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-lg"
-            style={{ background: playerPrimary }}
-          >
-            {playerColor === "red" ? "🔴" : "🟣"}
-          </div>
+          <ChineseSeal
+            character={archetype.seal}
+            color={archetype.auraColor}
+            size={32}
+          />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-[var(--text-primary)] truncate">
@@ -118,6 +123,13 @@ export function PlayerCard({
               title={player.motto}
             >
               "{player.motto}"
+            </p>
+            {/* Archetype identity */}
+            <p
+              className="text-[10px] truncate"
+              style={{ color: archetype.auraColor, opacity: 0.7 }}
+            >
+              {archetype.title}
             </p>
           </div>
         </div>

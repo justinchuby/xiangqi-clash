@@ -130,6 +130,11 @@ body {
   50% { border-color: var(--mood-nervous); }
 }
 
+@keyframes victory-aura {
+  from { opacity: 0; }
+  to { opacity: 0.2; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

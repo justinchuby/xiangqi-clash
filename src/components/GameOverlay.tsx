@@ -20,6 +20,8 @@ export interface GameOverlayProps {
   onNewGame: () => void;
   /** Restart with same mottos */
   onQuickRematch?: () => void;
+  /** Winning archetype's aura color for victory effect */
+  winnerAuraColor?: string;
 }
 
 function formatDuration(seconds: number): string {
@@ -54,6 +56,7 @@ export function GameOverlay({
   onResumeGame,
   onNewGame,
   onQuickRematch,
+  winnerAuraColor,
 }: GameOverlayProps) {
   // Paused overlay
   if (status === "paused") {
@@ -84,6 +87,16 @@ export function GameOverlay({
 
     return (
       <div className="absolute inset-0 flex items-center justify-center bg-black/70 backdrop-blur-sm z-30 rounded-xl">
+        {/* Victory aura — winning archetype color consumes the board */}
+        {winnerAuraColor && (
+          <div
+            className="absolute inset-0 rounded-xl pointer-events-none"
+            style={{
+              background: `radial-gradient(ellipse at center, ${winnerAuraColor}33, transparent 70%)`,
+              animation: "victory-aura 2s ease-out forwards",
+            }}
+          />
+        )}
         <div
           className="text-center max-w-sm"
           style={{ animation: "slide-up 400ms ease-out" }}

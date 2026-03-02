@@ -35,6 +35,10 @@ interface XiangqiBoardProps {
   isCheckmate?: boolean;
   /** Losing side (for checkmate General pulse) */
   loser?: "red" | "black" | null;
+  /** Red side archetype aura color */
+  redAuraColor?: string;
+  /** Black side archetype aura color */
+  blackAuraColor?: string;
 }
 
 /** Padding around the board for labels */
@@ -50,6 +54,8 @@ export function XiangqiBoard({
   isCheck = false,
   isCheckmate = false,
   loser = null,
+  redAuraColor,
+  blackAuraColor,
 }: XiangqiBoardProps) {
   // Board aspect ratio: 9 files × 10 ranks → 8 gaps × 9 gaps
   const innerWidth = width - PADDING * 2;
@@ -165,6 +171,30 @@ export function XiangqiBoard({
     >
       {/* Vignette overlay */}
       <div className="board-vignette" />
+
+      {/* Archetype side tinting — 4% opacity on each half */}
+      {blackAuraColor && (
+        <div
+          className="absolute left-0 right-0 pointer-events-none"
+          style={{
+            top: 0,
+            height: "50%",
+            background: `linear-gradient(to bottom, ${blackAuraColor}0A, transparent)`,
+            borderRadius: "12px 12px 0 0",
+          }}
+        />
+      )}
+      {redAuraColor && (
+        <div
+          className="absolute left-0 right-0 pointer-events-none"
+          style={{
+            bottom: 0,
+            height: "50%",
+            background: `linear-gradient(to top, ${redAuraColor}0A, transparent)`,
+            borderRadius: "0 0 12px 12px",
+          }}
+        />
+      )}
 
       {/* Atmosphere glow overlay */}
       <div className="board-atmosphere-glow" />

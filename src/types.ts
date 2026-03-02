@@ -15,6 +15,7 @@ export interface PlayerConfig {
   name: string;
   motto: string; // max 80 chars
   side: Side;
+  archetypeId?: import("./archetypes").ArchetypeId;
 }
 
 // === LLM Response Schemas ===
@@ -81,6 +82,8 @@ export interface WSSetMottos {
   type: "SET_MOTTOS";
   red: string;
   black: string;
+  redArchetype?: string;
+  blackArchetype?: string;
 }
 
 export type WSClientMessage = WSHello | WSRequestMove | WSRequestCommentary | WSGenerateRival | WSSetMottos;
