@@ -71,7 +71,13 @@ export interface WSGenerateRival {
   userSide: Side;
 }
 
-export type WSClientMessage = WSHello | WSRequestMove | WSRequestCommentary | WSGenerateRival;
+export interface WSSetMottos {
+  type: "SET_MOTTOS";
+  red: string;
+  black: string;
+}
+
+export type WSClientMessage = WSHello | WSRequestMove | WSRequestCommentary | WSGenerateRival | WSSetMottos;
 
 // === WebSocket Messages (Server → Client) ===
 
@@ -123,10 +129,18 @@ export interface WSError {
   message: string;
 }
 
+export interface WSCommentaryResult {
+  type: "COMMENTARY_RESULT";
+  player: Side;
+  commentary: string;
+  confidence: number;
+}
+
 export type WSServerMessage =
   | WSHelloAck
   | WSPreMoveCommentary
   | WSMoveResult
+  | WSCommentaryResult
   | WSRivalMottoToken
   | WSRivalMottoComplete
   | WSStatus

@@ -33,6 +33,12 @@ const DEFAULT_CONFIG: ACPBridgeConfig = {
   maxRetries: 3,
 };
 
+/** Decreasing timeout per retry attempt — limits worst case to ~20s instead of 40s */
+function getRetryTimeout(baseTimeout: number, attempt: number): number {
+  const timeouts = [baseTimeout, 5_000, 3_000, 2_000];
+  return timeouts[attempt] ?? 2_000;
+}
+
 // === ACP Process Management ===
 
 let acpProcess: ChildProcess | null = null;
@@ -95,6 +101,14 @@ export async function initACPBridge(): Promise<boolean> {
     // Parse newline-delimited JSON responses from stdout
     acpProcess.stdout?.on("data", (data: Buffer) => {
       messageBuffer += data.toString();
+
+      // M4: Prevent unbounded buffer growth from malformed output
+      if (messageBuffer.length > 1_000_000) {
+        console.error("ACP message buffer exceeded 1MB — cleared");
+        messageBuffer = "";
+        return;
+      }
+
       const lines = messageBuffer.split("\n");
       // Keep the last incomplete line in the buffer
       messageBuffer = lines.pop() ?? "";
@@ -235,9 +249,11 @@ export async function requestMove(
   ];
 
   // Try up to maxRetries + 1 times (initial attempt + retries)
+  // Timeout decreases per attempt: 10s → 5s → 3s → 2s (worst case ~20s)
   for (let attempt = 0; attempt <= config.maxRetries; attempt++) {
     try {
-      const raw = await chatCompletion(messages, config.timeoutMs);
+      const timeout = getRetryTimeout(config.timeoutMs, attempt);
+      const raw = await chatCompletion(messages, timeout);
       const parsed = parseJSONResponse<{
         move: string;
         reasoning: string;
@@ -461,8 +477,8 @@ export function parseJSONResponse<T>(raw: string): T | null {
     }
   }
 
-  // Try to find a JSON object in the text
-  const jsonMatch = raw.match(/\{[\s\S]*\}/);
+  // Try to find a JSON object in the text (non-greedy to avoid over-matching)
+  const jsonMatch = raw.match(/\{[\s\S]*?\}/);
   if (jsonMatch) {
     try {
       const parsed = JSON.parse(jsonMatch[0]);

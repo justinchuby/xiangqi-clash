@@ -21,6 +21,8 @@ export interface UseWebSocketOptions {
   onMessage?: (message: WSServerMessage) => void;
   /** Called when connection state changes */
   onConnectionChange?: (connected: boolean) => void;
+  /** Called after a reconnection — use to restore server-side state (e.g. mottos) */
+  onReconnect?: () => void;
 }
 
 export interface UseWebSocketReturn {
@@ -59,16 +61,22 @@ function getDefaultWsUrl(): string {
 }
 
 export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketReturn {
-  const { url, onMessage, onConnectionChange } = options;
+  const { url, onMessage, onConnectionChange, onReconnect } = options;
   const [isConnected, setIsConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onMessageRef = useRef(onMessage);
   const onConnectionChangeRef = useRef(onConnectionChange);
+  const onReconnectRef = useRef(onReconnect);
+  /** Track whether this is a reconnection (not the first connect) */
+  const hasConnectedBefore = useRef(false);
+  /** Last mottos sent — re-sent on reconnect to restore server state */
+  const lastMottosRef = useRef<{ red: string; black: string } | null>(null);
 
   // Keep refs up to date without re-running effects
   onMessageRef.current = onMessage;
   onConnectionChangeRef.current = onConnectionChange;
+  onReconnectRef.current = onReconnect;
 
   const connect = useCallback(() => {
     const wsUrl = url ?? getDefaultWsUrl();
@@ -80,6 +88,19 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
       ws.onopen = () => {
         setIsConnected(true);
         onConnectionChangeRef.current?.(true);
+
+        // Re-send mottos on reconnect to restore server-side state (H2)
+        if (hasConnectedBefore.current) {
+          if (lastMottosRef.current) {
+            ws.send(JSON.stringify({
+              type: "SET_MOTTOS",
+              red: lastMottosRef.current.red,
+              black: lastMottosRef.current.black,
+            }));
+          }
+          onReconnectRef.current?.();
+        }
+        hasConnectedBefore.current = true;
       };
 
       ws.onmessage = (event) => {
@@ -170,14 +191,11 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
 
   const setMottos = useCallback(
     (red: string, black: string) => {
-      // Send as a generic message (SET_MOTTOS is handled by server)
-      if (wsRef.current?.readyState === WebSocket.OPEN) {
-        wsRef.current.send(
-          JSON.stringify({ type: "SET_MOTTOS", red, black }),
-        );
-      }
+      // Cache mottos for re-send on reconnect (H2: motto loss prevention)
+      lastMottosRef.current = { red, black };
+      send({ type: "SET_MOTTOS", red, black });
     },
-    [],
+    [send],
   );
 
   return {

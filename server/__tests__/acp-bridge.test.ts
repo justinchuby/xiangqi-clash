@@ -180,4 +180,13 @@ describe("parseJSONResponse", () => {
     expect(result!.reasoning).toBeUndefined();
     expect(result!.confidence).toBeUndefined();
   });
+
+  it("non-greedy regex extracts first JSON object when multiple are present (M3)", () => {
+    // Before fix: greedy regex captured everything between first { and last }, failing JSON.parse
+    // After fix: non-greedy captures just the first {...} block
+    const raw = '{"move":"h2e2"} some text {"extra":"ignore"}';
+    const result = parseJSONResponse<{ move: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("h2e2");
+  });
 });

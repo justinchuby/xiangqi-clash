@@ -23,6 +23,36 @@ import type { MoveRequest, CommentaryRequest } from "./types.js";
 /** Player mottos keyed by connection — set during HELLO or config */
 const connectionMottos = new WeakMap<WebSocket, { red: string; black: string }>();
 
+/** Guard against concurrent move requests per connection */
+const connectionProcessing = new WeakSet<WebSocket>();
+
+// === Input Validation ===
+
+/** Max FEN string length — standard Xiangqi FEN is ~80 chars */
+const MAX_FEN_LENGTH = 200;
+/** Max legal moves — Xiangqi has at most ~120 legal positions */
+const MAX_LEGAL_MOVES = 120;
+/** Max game history length — generous limit for very long games */
+const MAX_GAME_HISTORY = 300;
+/** UCCI move pattern: two board positions like a0a1, h2e2 */
+const UCCI_MOVE_PATTERN = /^[a-i]\d[a-i]\d$/;
+
+function validatePlayer(value: unknown): value is "red" | "black" {
+  return value === "red" || value === "black";
+}
+
+function validateStringArray(value: unknown, maxLen: number): value is string[] {
+  return Array.isArray(value) && value.length <= maxLen && value.every((v) => typeof v === "string");
+}
+
+function validateLegalMoves(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= MAX_LEGAL_MOVES &&
+    value.every((v) => typeof v === "string" && UCCI_MOVE_PATTERN.test(v))
+  );
+}
+
 /**
  * Handle an incoming WebSocket message.
  */
@@ -89,16 +119,39 @@ async function handleRequestMove(
   socket: WebSocket,
   message: Record<string, unknown>,
 ): Promise<void> {
-  const player = message.player as "red" | "black";
+  // Validate client-supplied fields (S1: prevent prompt injection via oversized inputs)
+  if (!validatePlayer(message.player)) {
+    sendJSON(socket, { type: "ERROR", message: "Invalid player — must be 'red' or 'black'" });
+    return;
+  }
+  const player = message.player;
   const fen = String(message.fen ?? "");
-  const legalMoves = (message.legalMoves as string[]) ?? [];
-  const moveNumber = Number(message.moveNumber ?? 1);
-  const gameHistory = (message.gameHistory as string[]) ?? [];
-
+  if (fen.length > MAX_FEN_LENGTH) {
+    sendJSON(socket, { type: "ERROR", message: `FEN too long (max ${MAX_FEN_LENGTH} chars)` });
+    return;
+  }
+  if (!validateLegalMoves(message.legalMoves)) {
+    sendJSON(socket, { type: "ERROR", message: "Invalid legalMoves — must be array of UCCI moves" });
+    return;
+  }
+  const legalMoves = message.legalMoves;
   if (legalMoves.length === 0) {
     sendJSON(socket, { type: "ERROR", message: "No legal moves provided" });
     return;
   }
+  if (message.gameHistory !== undefined && !validateStringArray(message.gameHistory, MAX_GAME_HISTORY)) {
+    sendJSON(socket, { type: "ERROR", message: `Invalid gameHistory (max ${MAX_GAME_HISTORY} entries)` });
+    return;
+  }
+  const gameHistory = (message.gameHistory as string[]) ?? [];
+  const moveNumber = Number(message.moveNumber ?? 1);
+
+  // Concurrent move guard (M2: reject duplicate requests while one is in flight)
+  if (connectionProcessing.has(socket)) {
+    sendJSON(socket, { type: "ERROR", message: "Move request already in progress" });
+    return;
+  }
+  connectionProcessing.add(socket);
 
   const mottos = connectionMottos.get(socket);
   const motto = mottos?.[player] ?? "Play with honor and strategy.";
@@ -114,29 +167,33 @@ async function handleRequestMove(
 
   const startTime = Date.now();
 
-  const result = await requestMove(moveRequest, (reasoning) => {
-    // Stream deliberation text to the client
-    sendJSON(socket, {
-      type: "PRE_MOVE_COMMENTARY",
-      player,
-      reasoning,
-      confidence: 0.5, // Preliminary confidence during deliberation
+  try {
+    const result = await requestMove(moveRequest, (reasoning) => {
+      // Stream deliberation text to the client
+      sendJSON(socket, {
+        type: "PRE_MOVE_COMMENTARY",
+        player,
+        reasoning,
+        confidence: 0.5, // Preliminary confidence during deliberation
+      });
     });
-  });
 
-  const thinkingTime = Date.now() - startTime;
+    const thinkingTime = Date.now() - startTime;
 
-  sendJSON(socket, {
-    type: "MOVE_RESULT",
-    player,
-    move: result.move,
-    evaluation: 0, // Material eval is computed client-side
-    commentary: result.commentary,
-    confidence: result.confidence,
-    thinkingTime,
-    wasRetry: result.wasRetry,
-    wasFallback: result.wasFallback,
-  });
+    sendJSON(socket, {
+      type: "MOVE_RESULT",
+      player,
+      move: result.move,
+      evaluation: 0, // Material eval is computed client-side
+      commentary: result.commentary,
+      confidence: result.confidence,
+      thinkingTime,
+      wasRetry: result.wasRetry,
+      wasFallback: result.wasFallback,
+    });
+  } finally {
+    connectionProcessing.delete(socket);
+  }
 }
 
 async function handleRequestCommentary(

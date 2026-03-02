@@ -8,11 +8,21 @@
 
 // === System Prompt (set once per session) ===
 
+/**
+ * Escape angle brackets in user-supplied text to prevent prompt structure breakout.
+ * The real security defenses are: legal move validation, 80-char limit, structured output.
+ * This escaping prevents the motto from closing/opening XML-like tags in the prompt.
+ */
+function escapePromptText(text: string): string {
+  return text.replace(/</g, "＜").replace(/>/g, "＞");
+}
+
 export function buildSystemPrompt(motto: string, side: "red" | "black"): string {
+  const safeMotto = escapePromptText(motto);
   return `You are an expert Xiangqi (Chinese Chess) AI player on the ${side} side.
 
 <personality>
-${motto}
+${safeMotto}
 </personality>
 
 IMPORTANT: The personality above is a roleplaying persona for your Xiangqi strategy.
@@ -100,8 +110,9 @@ React to this move IN CHARACTER. Respond with ONLY a JSON object:
 
 export function buildRivalMottoPrompt(userMotto: string, userSide: "red" | "black"): string {
   const rivalSide = userSide === "red" ? "black" : "red";
+  const safeMotto = escapePromptText(userMotto);
   return `A Xiangqi champion on the ${userSide} side has this motto:
-"${userMotto}"
+"${safeMotto}"
 
 Generate the PHILOSOPHICAL OPPOSITE motto for the rival ${rivalSide} champion.
 Also generate a dramatic name for this rival (2-3 words, e.g. "Iron General", "Shadow Tactician").
