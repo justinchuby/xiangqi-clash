@@ -9,6 +9,9 @@
 
 export type AppMode = "full" | "engine-only";
 
+/** Game play mode */
+export type GameMode = "watch" | "play";
+
 // === Player Config ===
 
 export interface PlayerConfig {
@@ -16,6 +19,8 @@ export interface PlayerConfig {
   motto: string; // max 80 chars
   side: Side;
   archetypeId?: import("./archetypes").ArchetypeId;
+  /** True when this player is a human (not AI) */
+  isHuman?: boolean;
 }
 
 // === LLM Response Schemas ===
@@ -268,6 +273,12 @@ export interface XiangqiGameState {
 }
 
 export type SpeedSetting = "slow" | "medium" | "fast";
+
+/** Board square coordinates (file 0-8, rank 0-9) */
+export interface BoardSquare {
+  file: number;
+  rank: number;
+}
 
 // === Piece Character Mappings ===
 

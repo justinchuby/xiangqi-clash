@@ -17,6 +17,7 @@ import type {
   GameStatus,
   GameResult,
   SpeedSetting,
+  GameMode,
   ThinkingPhase,
   WSServerMessage,
 } from "../types";
@@ -46,6 +47,10 @@ const MOVE_RESPONSE_TIMEOUT = 30_000;
 
 interface UseXiangqiGameOptions {
   speed?: SpeedSetting;
+  /** Game mode: spectator (AI vs AI) or play (Human vs AI) */
+  gameMode?: GameMode;
+  /** Which side the human plays (only used in 'play' mode) */
+  humanSide?: Side;
   /** Called when the game loop needs the next move from the server */
   onRequestMove?: (params: {
     player: Side;
@@ -75,6 +80,10 @@ interface UseXiangqiGameReturn {
   deliberation: string;
   /** Active momentum alert (auto-clears after 2s) */
   momentumAlert: { type: MoveQuality; player: Side; playerName?: string } | null;
+  /** True when it's the human's turn and we're waiting for board click */
+  awaitingHumanMove: boolean;
+  /** Legal moves for the current position (exposed for board interaction) */
+  currentLegalMoves: string[];
   startGame: () => void;
   pauseGame: () => void;
   resumeGame: () => void;
@@ -84,12 +93,19 @@ interface UseXiangqiGameReturn {
   handleServerMessage: (msg: WSServerMessage) => void;
   /** Call this to request a move — parent wires to useWebSocket.requestMove */
   requestNextMove: () => void;
+  /** Submit a human move (UCCI format). Only valid when awaitingHumanMove is true. */
+  submitHumanMove: (ucciMove: string) => boolean;
 }
 
 export function useXiangqiGame(
   options: UseXiangqiGameOptions = {},
 ): UseXiangqiGameReturn {
-  const { speed: initialSpeed = "medium", onRequestMove } = options;
+  const {
+    speed: initialSpeed = "medium",
+    gameMode = "spectator",
+    humanSide,
+    onRequestMove,
+  } = options;
 
   // Game state
   const [fen, setFen] = useState(STARTING_FEN);
@@ -114,6 +130,7 @@ export function useXiangqiGame(
     player: Side;
     playerName?: string;
   } | null>(null);
+  const [awaitingHumanMove, setAwaitingHumanMove] = useState(false);
 
   // Refs for latest state in callbacks
   const fenRef = useRef(fen);
@@ -126,6 +143,8 @@ export function useXiangqiGame(
   const onRequestMoveRef = useRef(onRequestMove);
   const moveHistoryRef = useRef(moveHistory);
   const evalHistoryRef = useRef(evalHistory);
+  const gameModeRef = useRef(gameMode);
+  const humanSideRef = useRef(humanSide);
   /** Legal moves for the current position — used for client-side fallback */
   const currentLegalMovesRef = useRef<string[]>([]);
   /** Timer for detecting missing MOVE_RESULT from server */
@@ -144,6 +163,8 @@ export function useXiangqiGame(
   onRequestMoveRef.current = onRequestMove;
   moveHistoryRef.current = moveHistory;
   evalHistoryRef.current = evalHistory;
+  gameModeRef.current = gameMode;
+  humanSideRef.current = humanSide;
 
   // === Request Move Helper ===
 
@@ -289,13 +310,20 @@ export function useXiangqiGame(
         return;
       }
 
-      // Schedule next move request with adaptive delay
+      // Schedule next turn
       if (!isPausedRef.current) {
-        const baseDelay = SPEED_DELAY[speedRef.current];
-        const delay = computeAdaptiveDelay(baseDelay, moverDelta);
-        gameLoopTimerRef.current = setTimeout(() => {
-          triggerMoveRequestRef.current();
-        }, delay);
+        const isNextTurnHuman = gameModeRef.current === "play" && newTurn === humanSideRef.current;
+        if (isNextTurnHuman) {
+          // Human's turn — wait for board click
+          setAwaitingHumanMove(true);
+        } else {
+          // AI's turn — schedule move request with adaptive delay
+          const baseDelay = SPEED_DELAY[speedRef.current];
+          const delay = computeAdaptiveDelay(baseDelay, moverDelta);
+          gameLoopTimerRef.current = setTimeout(() => {
+            triggerMoveRequestRef.current();
+          }, delay);
+        }
       }
     },
     [],
@@ -424,6 +452,33 @@ export function useXiangqiGame(
     triggerMoveRequest();
   }, [triggerMoveRequest]);
 
+  /**
+   * Submit a human move. Only valid when awaitingHumanMove is true.
+   * Returns true if the move was accepted, false if rejected.
+   */
+  const submitHumanMove = useCallback(
+    (ucciMove: string): boolean => {
+      if (statusRef.current !== "playing") return false;
+      if (!awaitingHumanMove) return false;
+
+      // Validate the move is legal
+      const legal = currentLegalMovesRef.current;
+      if (!legal.includes(ucciMove)) return false;
+
+      setAwaitingHumanMove(false);
+      applyMoveToStateSafe(
+        ucciMove,
+        currentTurnRef.current,
+        null, // no commentary for human moves
+        null, // no reasoning
+        null, // no confidence
+        0,    // no thinking time
+      );
+      return true;
+    },
+    [awaitingHumanMove, applyMoveToStateSafe],
+  );
+
   // === Public API ===
 
   const startGame = useCallback(() => {
@@ -440,6 +495,7 @@ export function useXiangqiGame(
     setThinking(null);
     setDeliberation("");
     setMomentumAlert(null);
+    setAwaitingHumanMove(false);
     if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
     setStatus("playing");
     // First move request is triggered by the useEffect watching status
@@ -478,6 +534,7 @@ export function useXiangqiGame(
     setThinking(null);
     setDeliberation("");
     setMomentumAlert(null);
+    setAwaitingHumanMove(false);
     currentLegalMovesRef.current = [];
     if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
     if (gameLoopTimerRef.current) {
@@ -493,13 +550,23 @@ export function useXiangqiGame(
   // === Auto-start effect: trigger first move when game starts ===
   useEffect(() => {
     if (status === "playing" && moveCount === 0 && !thinking) {
-      // Small delay so state is settled before first move request
-      const timer = setTimeout(() => {
-        triggerMoveRequest();
-      }, 200);
-      return () => clearTimeout(timer);
+      // Compute legal moves for the starting position
+      const legal = getLegalMoves(STARTING_FEN);
+      currentLegalMovesRef.current = legal;
+
+      const isHumanFirst = gameMode === "play" && humanSide === "red";
+      if (isHumanFirst) {
+        // Human plays first — wait for board click
+        setAwaitingHumanMove(true);
+      } else {
+        // AI plays first — small delay so state is settled
+        const timer = setTimeout(() => {
+          triggerMoveRequest();
+        }, 200);
+        return () => clearTimeout(timer);
+      }
     }
-  }, [status, moveCount, thinking, triggerMoveRequest]);
+  }, [status, moveCount, thinking, triggerMoveRequest, gameMode, humanSide]);
 
   // Cleanup all timer refs on unmount to prevent memory leaks
   useEffect(() => {
@@ -526,6 +593,8 @@ export function useXiangqiGame(
     thinking,
     deliberation,
     momentumAlert,
+    awaitingHumanMove,
+    currentLegalMoves: currentLegalMovesRef.current,
     startGame,
     pauseGame,
     resumeGame,
@@ -533,6 +602,7 @@ export function useXiangqiGame(
     resetGame,
     handleServerMessage,
     requestNextMove,
+    submitHumanMove,
   };
 }
 

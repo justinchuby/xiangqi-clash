@@ -74,3 +74,15 @@ export function isValidUcciFormat(move: string): boolean {
     rankChars.includes(move[3])
   );
 }
+
+/**
+ * Convert file + rank coordinates to UCCI move string.
+ * E.g. (7, 2, 4, 2) → "h2e2"
+ */
+export function toUcci(
+  fromFile: number, fromRank: number,
+  toFile: number, toRank: number,
+): string {
+  return String.fromCharCode("a".charCodeAt(0) + fromFile) + fromRank +
+    String.fromCharCode("a".charCodeAt(0) + toFile) + toRank;
+}

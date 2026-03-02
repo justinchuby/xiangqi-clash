@@ -12,11 +12,12 @@
  * - Opening ceremony entrance animation
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BoardLines } from "./BoardLines";
 import { XiangqiPiece } from "./XiangqiPiece";
 import { ParticleCanvas, type ParticleCanvasHandle } from "./ParticleCanvas";
 import { FEN_TO_PIECE, STARTING_FEN } from "../types";
+import type { Side, BoardSquare } from "../types";
 import { parseFen, parseUcciMove } from "../engine/uci-protocol";
 import "../styles/atmosphere.css";
 
@@ -39,6 +40,14 @@ interface XiangqiBoardProps {
   redAuraColor?: string;
   /** Black side archetype aura color */
   blackAuraColor?: string;
+  /** Whether board is interactive (human's turn in play mode) */
+  isInteractive?: boolean;
+  /** Which side the human plays */
+  humanSide?: Side;
+  /** Legal moves in UCCI format (for destination highlighting) */
+  legalMoves?: string[];
+  /** Called when human clicks a legal destination */
+  onHumanMove?: (ucciMove: string) => boolean;
 }
 
 /** Padding around the board for labels */
@@ -56,6 +65,10 @@ export function XiangqiBoard({
   loser = null,
   redAuraColor,
   blackAuraColor,
+  isInteractive = false,
+  humanSide,
+  legalMoves = [],
+  onHumanMove,
 }: XiangqiBoardProps) {
   // Board aspect ratio: 9 files × 10 ranks → 8 gaps × 9 gaps
   const innerWidth = width - PADDING * 2;
@@ -84,6 +97,108 @@ export function XiangqiBoard({
     : isCheck
       ? "check"
       : "calm";
+
+  // --- Piece selection + interaction state ---
+  const [selectedSquare, setSelectedSquare] = useState<BoardSquare | null>(null);
+  const [hoveredSquare, setHoveredSquare] = useState<BoardSquare | null>(null);
+  const [shakeSquare, setShakeSquare] = useState<BoardSquare | null>(null);
+  const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Clear selection when FEN changes (new move applied) or interactivity changes
+  useEffect(() => {
+    setSelectedSquare(null);
+    setHoveredSquare(null);
+  }, [fen, isInteractive]);
+
+  // Parse legal moves from selected piece into destination squares
+  const selectedLegalDestinations = useMemo(() => {
+    if (!selectedSquare || !isInteractive) return new Map<string, string>();
+    const fromStr = String.fromCharCode("a".charCodeAt(0) + selectedSquare.file) + selectedSquare.rank;
+    const destinations = new Map<string, string>();
+    for (const move of legalMoves) {
+      if (move.startsWith(fromStr)) {
+        const parsed = parseUcciMove(move);
+        destinations.set(`${parsed.to.file},${parsed.to.rank}`, move);
+      }
+    }
+    return destinations;
+  }, [selectedSquare, isInteractive, legalMoves]);
+
+  const playerColor = humanSide === "red"
+    ? "var(--player-red-primary)"
+    : "var(--player-black-primary)";
+
+  // Handle square click
+  const handleSquareClick = useCallback((file: number, rank: number) => {
+    if (!isInteractive || !onHumanMove) return;
+
+    const fenChar = board[9 - rank]?.[file];
+    const piece = fenChar ? FEN_TO_PIECE[fenChar] : null;
+    const isOwnPiece = piece && piece.color === humanSide;
+
+    // If a piece is already selected...
+    if (selectedSquare) {
+      // Click same piece → deselect
+      if (selectedSquare.file === file && selectedSquare.rank === rank) {
+        setSelectedSquare(null);
+        return;
+      }
+
+      // Click another own piece → switch selection
+      if (isOwnPiece) {
+        setSelectedSquare({ file, rank });
+        return;
+      }
+
+      // Click a legal destination → execute move
+      const destKey = `${file},${rank}`;
+      const ucciMove = selectedLegalDestinations.get(destKey);
+      if (ucciMove) {
+        const accepted = onHumanMove(ucciMove);
+        if (accepted) {
+          setSelectedSquare(null);
+        }
+        return;
+      }
+
+      // Click illegal square → deselect + shake
+      triggerShake(selectedSquare);
+      setSelectedSquare(null);
+      return;
+    }
+
+    // No selection yet — click own piece → select
+    if (isOwnPiece) {
+      setSelectedSquare({ file, rank });
+    }
+  }, [isInteractive, onHumanMove, board, humanSide, selectedSquare, selectedLegalDestinations]);
+
+  const triggerShake = useCallback((square: BoardSquare) => {
+    // Respect prefers-reduced-motion
+    if (typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setShakeSquare(square);
+    if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    shakeTimerRef.current = setTimeout(() => {
+      setShakeSquare(null);
+      shakeTimerRef.current = null;
+    }, 200);
+  }, []);
+
+  // Cleanup shake timer on unmount
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    };
+  }, []);
+
+  // Right-click to deselect
+  const handleContextMenu = useCallback((e: React.MouseEvent) => {
+    if (isInteractive && selectedSquare) {
+      e.preventDefault();
+      setSelectedSquare(null);
+    }
+  }, [isInteractive, selectedSquare]);
 
   // --- Particle system ref ---
   const particleRef = useRef<ParticleCanvasHandle>(null);
@@ -156,6 +271,7 @@ export function XiangqiBoard({
     <div
       className="relative inline-block"
       data-atmosphere={atmosphere}
+      onContextMenu={handleContextMenu}
       style={{
         width,
         height,
@@ -167,6 +283,7 @@ export function XiangqiBoard({
         // Slight dim on checkmate
         filter: isCheckmate ? "brightness(0.85)" : undefined,
         transition: "filter 0.6s ease",
+        cursor: isInteractive ? "default" : undefined,
       }}
     >
       {/* Vignette overlay */}
@@ -284,20 +401,147 @@ export function XiangqiBoard({
             const delay = entranceComplete ? undefined : pieceIndex * 20;
             pieceIndex++;
 
+            // Selection state
+            const rank = 9 - rankIdx;
+            const isSelected = selectedSquare?.file === fileIdx && selectedSquare?.rank === rank;
+            const isOwnPiece = isInteractive && piece.color === humanSide;
+            const isHovered = hoveredSquare?.file === fileIdx && hoveredSquare?.rank === rank;
+            const isShaking = shakeSquare?.file === fileIdx && shakeSquare?.rank === rank;
+
             return (
-              <XiangqiPiece
-                key={`${rankIdx}-${fileIdx}`}
-                type={piece.type}
-                color={piece.color}
-                cx={fileIdx * cellW}
-                cy={rankIdx * cellH}
-                radius={pieceRadius}
-                highlighted={isHighlighted}
-                entranceDelay={delay}
-                checkmated={isCheckmatedGeneral}
-              />
+              <g key={`${rankIdx}-${fileIdx}`}>
+                {/* Hover affordance glow for own pieces */}
+                {isOwnPiece && isHovered && !isSelected && (
+                  <circle
+                    cx={fileIdx * cellW}
+                    cy={rankIdx * cellH}
+                    r={pieceRadius + 4}
+                    fill="none"
+                    stroke={playerColor}
+                    strokeWidth={2}
+                    opacity={0.3}
+                  />
+                )}
+
+                {/* Selection glow ring */}
+                {isSelected && (
+                  <circle
+                    cx={fileIdx * cellW}
+                    cy={rankIdx * cellH}
+                    r={pieceRadius + 5}
+                    fill="none"
+                    stroke={playerColor}
+                    strokeWidth={3}
+                    opacity={0.8}
+                    style={{ filter: `drop-shadow(0 0 8px ${playerColor})` }}
+                  />
+                )}
+
+                <g
+                  style={{
+                    // Selection: scale up 1.12
+                    transform: isSelected
+                      ? `translate(${fileIdx * cellW}px, ${rankIdx * cellH}px) scale(1.12) translate(${-fileIdx * cellW}px, ${-rankIdx * cellH}px)`
+                      : isOwnPiece && isHovered
+                        ? `translate(${fileIdx * cellW}px, ${rankIdx * cellH}px) scale(1.08) translate(${-fileIdx * cellW}px, ${-rankIdx * cellH}px)`
+                        : isShaking
+                          ? undefined // shake handled by CSS animation
+                          : undefined,
+                    transition: "transform 150ms ease",
+                    cursor: isOwnPiece ? "pointer" : undefined,
+                    // Shake animation via CSS class
+                    animation: isShaking ? "piece-shake 200ms ease" : undefined,
+                  }}
+                  onMouseEnter={() => {
+                    if (isOwnPiece) setHoveredSquare({ file: fileIdx, rank });
+                  }}
+                  onMouseLeave={() => {
+                    if (isOwnPiece) setHoveredSquare(null);
+                  }}
+                  onClick={() => handleSquareClick(fileIdx, rank)}
+                >
+                  <XiangqiPiece
+                    type={piece.type}
+                    color={piece.color}
+                    cx={fileIdx * cellW}
+                    cy={rankIdx * cellH}
+                    radius={pieceRadius}
+                    highlighted={isHighlighted}
+                    entranceDelay={delay}
+                    checkmated={isCheckmatedGeneral}
+                  />
+                </g>
+              </g>
             );
           }),
+        )}
+
+        {/* Legal move destinations — dots for empty, rings for captures */}
+        {isInteractive && selectedSquare && Array.from(selectedLegalDestinations.entries()).map(
+          ([key, _move]) => {
+            const [file, rank] = key.split(",").map(Number);
+            const rankIdx = 9 - rank;
+            const cx = file * cellW;
+            const cy = rankIdx * cellH;
+            const targetFenChar = board[rankIdx]?.[file];
+            const isCapture = targetFenChar != null && FEN_TO_PIECE[targetFenChar] != null;
+            const isHoveredDest = hoveredSquare?.file === file && hoveredSquare?.rank === rank;
+            const pieceRadius = Math.min(cellW, cellH) * 0.4;
+
+            return (
+              <g
+                key={`dest-${key}`}
+                style={{ cursor: "pointer" }}
+                onClick={() => handleSquareClick(file, rank)}
+                onMouseEnter={() => setHoveredSquare({ file, rank })}
+                onMouseLeave={() => setHoveredSquare(null)}
+              >
+                {/* Hover tint background */}
+                {isHoveredDest && (
+                  <rect
+                    x={cx - cellW / 2}
+                    y={cy - cellH / 2}
+                    width={cellW}
+                    height={cellH}
+                    fill={playerColor}
+                    opacity={0.08}
+                    rx={4}
+                  />
+                )}
+
+                {isCapture ? (
+                  // Capture ring: pulsing solid ring around enemy piece
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={pieceRadius + 3}
+                    fill="none"
+                    stroke={playerColor}
+                    strokeWidth={2}
+                    opacity={0.6}
+                    style={{ animation: "capture-pulse 800ms ease-in-out infinite" }}
+                  />
+                ) : (
+                  // Empty destination: dot (12px diameter = r=6)
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={6}
+                    fill={playerColor}
+                    opacity={0.4}
+                  />
+                )}
+
+                {/* Invisible click target for easier clicking */}
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={cellW / 2}
+                  fill="transparent"
+                />
+              </g>
+            );
+          },
         )}
       </svg>
 
