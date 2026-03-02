@@ -51,6 +51,8 @@ const pendingRequests = new Map<
 let messageBuffer = "";
 let sessionId: string | null = null;
 let responseBuffer = "";
+/** Callback for real-time streaming — invoked on each agent_message_chunk */
+let activeChunkCallback: ((chunk: string) => void) | null = null;
 
 /**
  * Detect if Copilot CLI is available on the system.
@@ -125,7 +127,10 @@ export async function initACPBridge(): Promise<boolean> {
           if (response.method === "session/update" && response.id === undefined) {
             const update = response.params?.update;
             if (update?.sessionUpdate === "agent_message_chunk") {
-              responseBuffer += update.content?.text ?? "";
+              const chunk = update.content?.text ?? "";
+              responseBuffer += chunk;
+              // Pipe chunk to caller in real-time (for streaming deliberation)
+              activeChunkCallback?.(chunk);
             }
             continue;
           }
@@ -271,13 +276,14 @@ function sendACPRequest(
  * Send a prompt to the LLM via ACP session/prompt.
  *
  * Combines messages into ACP content blocks and sends via session/prompt.
- * The response text is collected from session/update notifications.
- * Our parseJSONResponse provides a 3-level fallback for extracting
- * structured JSON from the response.
+ * Response text arrives as streaming `session/update` notifications.
+ * If `onChunk` is provided, each chunk is piped in real-time.
+ * The full response is returned after the prompt completes.
  */
 async function chatCompletion(
   messages: ACPMessage[],
   timeoutMs: number = DEFAULT_CONFIG.timeoutMs,
+  onChunk?: (chunk: string) => void,
 ): Promise<string> {
   if (!sessionId) {
     throw new Error("ACP session not initialized");
@@ -285,6 +291,8 @@ async function chatCompletion(
 
   // Clear the response buffer — session/update notifications will populate it
   responseBuffer = "";
+  // Register chunk callback for real-time streaming
+  activeChunkCallback = onChunk ?? null;
 
   // Convert messages to ACP content blocks
   // ACP has no role-based message format — we embed roles as text structure
@@ -299,6 +307,9 @@ async function chatCompletion(
   }));
 
   await sendACPRequest("session/prompt", { sessionId, prompt }, timeoutMs);
+
+  // Clear chunk callback — streaming is complete
+  activeChunkCallback = null;
 
   // Text was collected from session/update agent_message_chunk notifications
   return responseBuffer;
@@ -353,7 +364,10 @@ export async function requestMove(
   for (let attempt = 0; attempt <= config.maxRetries; attempt++) {
     try {
       const timeout = getRetryTimeout(config.timeoutMs, attempt);
-      const raw = await chatCompletion(messages, timeout);
+      const raw = await chatCompletion(messages, timeout, (chunk) => {
+        // Stream raw chunks to client in real-time (deliberation)
+        onReasoning?.(chunk);
+      });
       const parsed = parseJSONResponse<{
         move: string;
         reasoning: string;
@@ -370,10 +384,7 @@ export async function requestMove(
         continue;
       }
 
-      // Stream reasoning to frontend
-      if (onReasoning && parsed.reasoning) {
-        onReasoning(parsed.reasoning);
-      }
+      // Reasoning was already streamed via onChunk → onReasoning in real-time
 
       // Validate move is in legal moves list
       if (request.legalMoves.includes(parsed.move)) {
@@ -525,6 +536,7 @@ export function shutdownACPBridge(): void {
   acpAvailable = false;
   sessionId = null;
   responseBuffer = "";
+  activeChunkCallback = null;
   for (const [id, pending] of pendingRequests) {
     clearTimeout(pending.timer);
     pending.reject(new Error("ACP bridge shutting down"));

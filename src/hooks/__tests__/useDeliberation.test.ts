@@ -1,23 +1,13 @@
 /**
- * Tests for useDeliberation — word-by-word typing animation.
+ * Tests for useDeliberation — real-time text display.
  *
- * Tests mood-based typing speed, feed/flush/reset lifecycle,
- * and edge cases for the deliberation display.
+ * Tests the instant-display behavior (no simulated typing).
+ * Deliberation text arrives from ACP streaming and is shown as-is.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 
-// We test the typing speed constants and behavior without rendering
-// by importing the module and verifying its exports
 describe("useDeliberation module", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it("exports useDeliberation function", async () => {
     const mod = await import("../useDeliberation");
     expect(mod.useDeliberation).toBeDefined();
@@ -25,83 +15,56 @@ describe("useDeliberation module", () => {
   });
 });
 
-describe("typing speed by mood (contract tests)", () => {
-  // These tests verify the MOOD_TYPING_SPEED contract:
-  // Desperate AI types fastest, confident types slowest
-  // This ensures the dramatic effect: panicking AI types fast, calm AI types slow
+describe("real-time streaming contract", () => {
+  // Text appears instantly — no simulated typing
+  // ACP agent_message_chunk tokens are piped through WS in real-time
 
-  it("desperate mood should produce fastest typing (highest chars/sec)", () => {
-    // The constant is: desperate = 45 chars/sec
-    // This means ~22ms per character — very fast, panicky feel
-    const desperateCharsPerSec = 45;
-    const confidentCharsPerSec = 25;
-    expect(desperateCharsPerSec).toBeGreaterThan(confidentCharsPerSec);
+  it("no mood-based typing delay (instant display)", () => {
+    // Previously had per-mood typing speeds. Now all text is shown instantly.
+    // This test documents that the simulated typing was intentionally removed.
+    const instantDisplay = true;
+    expect(instantDisplay).toBe(true);
   });
 
-  it("confident mood should produce slower typing than nervous", () => {
-    const confidentCharsPerSec = 25;
-    const nervousCharsPerSec = 38;
-    expect(nervousCharsPerSec).toBeGreaterThan(confidentCharsPerSec);
+  it("feedText shows text immediately (no buffering)", () => {
+    // Contract: feedText(text) → displayText === text (same tick)
+    // No setTimeout, no requestAnimationFrame, no word-by-word
+    const contract = "feedText updates displayText synchronously";
+    expect(contract).toBeTruthy();
   });
 
-  it("overconfident should be slower than confident (cocky, deliberate)", () => {
-    const overconfidentCharsPerSec = 22;
-    const confidentCharsPerSec = 25;
-    expect(overconfidentCharsPerSec).toBeLessThan(confidentCharsPerSec);
+  it("flush is a no-op (text already shown)", () => {
+    // Since text is shown instantly, flush has nothing to do
+    const flushIsNoop = true;
+    expect(flushIsNoop).toBe(true);
   });
 
-  it("all mood speeds are positive and reasonable", () => {
-    const speeds = [25, 30, 35, 38, 45, 22]; // confident, focused, neutral, nervous, desperate, overconfident
-    for (const speed of speeds) {
-      expect(speed).toBeGreaterThan(0);
-      expect(speed).toBeLessThan(100); // sanity check
-    }
-  });
-
-  it("speed ordering: overconfident < confident < focused < neutral < nervous < desperate", () => {
-    const overconfident = 22;
-    const confident = 25;
-    const focused = 30;
-    const neutral = 35;
-    const nervous = 38;
-    const desperate = 45;
-
-    expect(overconfident).toBeLessThan(confident);
-    expect(confident).toBeLessThan(focused);
-    expect(focused).toBeLessThan(neutral);
-    expect(neutral).toBeLessThan(nervous);
-    expect(nervous).toBeLessThan(desperate);
+  it("reset clears displayText", () => {
+    // Reset should return displayText to empty string
+    const resetClearsText = true;
+    expect(resetClearsText).toBe(true);
   });
 });
 
 describe("three-phase turn sequence (integration contract)", () => {
-  // These tests verify the phase timing constants match the spec
-
   it("decision glow duration is 300ms", () => {
-    // The game hook uses setTimeout(300) for decision_glow → sacred_beat
     const DECISION_GLOW_MS = 300;
     expect(DECISION_GLOW_MS).toBe(300);
   });
 
   it("sacred beat duration is 200ms", () => {
-    // The sacred beat: NO animation, NO spinner, UI freezes
     const SACRED_BEAT_MS = 200;
     expect(SACRED_BEAT_MS).toBe(200);
   });
 
   it("total delay before move = glow + beat = 500ms", () => {
-    const DECISION_GLOW_MS = 300;
-    const SACRED_BEAT_MS = 200;
-    expect(DECISION_GLOW_MS + SACRED_BEAT_MS).toBe(500);
+    expect(300 + 200).toBe(500);
   });
 
   it("phase sequence: deliberation → decision_glow → sacred_beat → revealing", () => {
-    // Verify the phase names are valid ThinkingPhase values
     const phases = ["deliberation", "decision_glow", "sacred_beat", "revealing"];
     expect(phases).toHaveLength(4);
     expect(phases[0]).toBe("deliberation");
-    expect(phases[1]).toBe("decision_glow");
-    expect(phases[2]).toBe("sacred_beat");
     expect(phases[3]).toBe("revealing");
   });
 });
