@@ -153,6 +153,8 @@ export function useXiangqiGame(
   const triggerMoveRequestRef = useRef<() => void>(() => {});
   /** Timer for auto-clearing momentum alert after 2s */
   const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Guard: true while a human move is being processed (prevents double-submit) */
+  const isSubmittingRef = useRef(false);
 
   fenRef.current = fen;
   statusRef.current = status;
@@ -314,7 +316,9 @@ export function useXiangqiGame(
       if (!isPausedRef.current) {
         const isNextTurnHuman = gameModeRef.current === "play" && newTurn === humanSideRef.current;
         if (isNextTurnHuman) {
-          // Human's turn — wait for board click
+          // Refresh legal moves for the NEW position before awaiting human input
+          currentLegalMovesRef.current = getLegalMoves(newFen);
+          isSubmittingRef.current = false;
           setAwaitingHumanMove(true);
         } else {
           // AI's turn — schedule move request with adaptive delay
@@ -460,11 +464,13 @@ export function useXiangqiGame(
     (ucciMove: string): boolean => {
       if (statusRef.current !== "playing") return false;
       if (!awaitingHumanMove) return false;
+      if (isSubmittingRef.current) return false;
 
       // Validate the move is legal
       const legal = currentLegalMovesRef.current;
       if (!legal.includes(ucciMove)) return false;
 
+      isSubmittingRef.current = true;
       setAwaitingHumanMove(false);
       applyMoveToStateSafe(
         ucciMove,
@@ -496,6 +502,7 @@ export function useXiangqiGame(
     setDeliberation("");
     setMomentumAlert(null);
     setAwaitingHumanMove(false);
+    isSubmittingRef.current = false;
     if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
     setStatus("playing");
     // First move request is triggered by the useEffect watching status
@@ -535,6 +542,7 @@ export function useXiangqiGame(
     setDeliberation("");
     setMomentumAlert(null);
     setAwaitingHumanMove(false);
+    isSubmittingRef.current = false;
     currentLegalMovesRef.current = [];
     if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
     if (gameLoopTimerRef.current) {

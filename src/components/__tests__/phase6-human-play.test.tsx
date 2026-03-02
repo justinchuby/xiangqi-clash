@@ -154,6 +154,19 @@ describe("MottoEditor human-setup screen", () => {
     expect(speed).toBeDefined();
   });
 
+  it("AI motto uses archetype playStyle, not hardcoded string", () => {
+    const onStart = vi.fn();
+    render(<MottoEditor {...baseProps} onStartGame={onStart} />);
+    fireEvent.click(screen.getByText("🎮 Play"));
+    fireEvent.click(screen.getByText(/begin battle/i));
+    const [red, black] = onStart.mock.calls[0];
+    const aiConfig = red.isHuman ? black : red;
+    // AI motto should NOT be the old hardcoded string
+    expect(aiConfig.motto).not.toBe("Every position has a truth");
+    // It should be a non-empty string (the archetype's playStyle)
+    expect(aiConfig.motto.length).toBeGreaterThan(0);
+  });
+
   it("switching to black side produces correct config", () => {
     const onStart = vi.fn();
     render(<MottoEditor {...baseProps} onStartGame={onStart} />);
@@ -369,7 +382,7 @@ describe("GameOverlay — personalized game-over", () => {
     expect(screen.getByText("The Tactician Wins!")).toBeInTheDocument();
   });
 
-  it("shows 'Draw — A Battle of Equals' for draws", () => {
+  it("shows 'Draw — A Battle of Equals' AND reason for draws with players", () => {
     const result: GameResult = { winner: "draw", reason: "stalemate" };
     render(
       <GameOverlay
@@ -382,7 +395,21 @@ describe("GameOverlay — personalized game-over", () => {
         }}
       />,
     );
+    // Heading shows reason-specific text
+    expect(screen.getByText(/stalemate/i)).toBeInTheDocument();
+    // Subtitle shows personalized draw copy
     expect(screen.getByText(/draw.*battle of equals/i)).toBeInTheDocument();
+  });
+
+  it("shows only reason-specific text for draws without players (spectator)", () => {
+    const result: GameResult = { winner: "draw", reason: "repetition" };
+    render(
+      <GameOverlay {...baseProps} status="game_over" result={result} />,
+    );
+    // Heading shows reason-specific text
+    expect(screen.getByText(/draw by repetition/i)).toBeInTheDocument();
+    // No personalized subtitle
+    expect(screen.queryByText(/battle of equals/i)).not.toBeInTheDocument();
   });
 
   it("falls back to 'Red Wins!' without players prop", () => {

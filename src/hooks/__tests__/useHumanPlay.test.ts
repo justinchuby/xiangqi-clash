@@ -198,6 +198,59 @@ describe("useXiangqiGame — human play mode", () => {
     expect(result.current.awaitingHumanMove).toBe(false);
     expect(result.current.status).toBe("landing");
   });
+
+  it("refreshes legal moves after human move so subsequent turns work", () => {
+    const onRequestMove = vi.fn();
+    const { result } = renderHook(() =>
+      useXiangqiGame({
+        gameMode: "play",
+        humanSide: "red",
+        onRequestMove,
+      }),
+    );
+
+    act(() => {
+      result.current.startGame();
+    });
+
+    // Capture initial legal moves
+    const initialMoves = [...result.current.currentLegalMoves];
+    expect(initialMoves.length).toBeGreaterThan(0);
+
+    // Make a human move
+    const move1 = result.current.currentLegalMoves[0];
+    act(() => {
+      result.current.submitHumanMove(move1);
+    });
+
+    // After human move, it's AI's turn → onRequestMove should be called eventually
+    // But first: FEN should have changed
+    expect(result.current.fen).not.toBe("rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1");
+    expect(result.current.moveCount).toBe(1);
+  });
+
+  it("rejects double-submit of the same move (isSubmitting guard)", () => {
+    const { result } = renderHook(() =>
+      useXiangqiGame({ gameMode: "play", humanSide: "red" }),
+    );
+
+    act(() => {
+      result.current.startGame();
+    });
+
+    const move = result.current.currentLegalMoves[0];
+    let first: boolean;
+    let second: boolean;
+    act(() => {
+      first = result.current.submitHumanMove(move);
+      // Second submit in the same synchronous batch — should be rejected
+      second = result.current.submitHumanMove(move);
+    });
+    expect(first!).toBe(true);
+    expect(second!).toBe(false);
+    // Only one move should have been applied
+    expect(result.current.moveCount).toBe(1);
+  });
 });
 
 describe("useXiangqiGame — toUcci helper", () => {

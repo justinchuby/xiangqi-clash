@@ -124,7 +124,7 @@ export function GameOverlay({
             </p>
           )}
 
-          {!winnerSide && (
+          {!winnerSide && result && players && (
             <p className="text-sm text-[var(--text-secondary)] mb-4">
               Draw — A Battle of Equals
             </p>

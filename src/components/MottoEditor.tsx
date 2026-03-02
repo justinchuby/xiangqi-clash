@@ -125,8 +125,7 @@ export function MottoEditor({
     };
     const aiConfig: PlayerConfig = {
       name: getArchetype(aiArchetype).name,
-      motto: "Every position has a truth",
-      side: userSide === "red" ? "black" : "red",
+      motto: getArchetype(aiArchetype).playStyle,      side: userSide === "red" ? "black" : "red",
       archetypeId: aiArchetype,
     };
     const red = userSide === "red" ? humanConfig : aiConfig;
