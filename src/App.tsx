@@ -9,6 +9,7 @@ import { usePlayerProfile } from "./hooks/usePlayerProfile";
 import { getArchetype } from "./archetypes";
 import type { ArchetypeId } from "./archetypes";
 import { getNextChallenge } from "./engine/next-challenge";
+import { extractMatchHighlights } from "./data/match-types";
 import { XiangqiBoard } from "./components/XiangqiBoard";
 import { Layout } from "./components/Layout";
 import { StatsOverlay } from "./components/StatsOverlay";
@@ -41,6 +42,7 @@ function App() {
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
   const lastUserSideRef = useRef<Side>("red");
   const lastUserArchetypeRef = useRef<ArchetypeId | undefined>(undefined);
+  const gameStartTimeRef = useRef<number>(Date.now());
 
   // === Archetype stats ===
   const archetypeStats = useArchetypeStats();
@@ -187,6 +189,12 @@ function App() {
       const blackArch = players.black.archetypeId;
       if (redArch && blackArch) {
         archetypeStats.recordResult(redArch, blackArch, game.gameResult.winner);
+        // Extract highlights from move history
+        const hl = extractMatchHighlights(
+          game.moveHistory,
+          gameStartTimeRef.current,
+          Date.now(),
+        );
         // Record to match history (both Watch and Play modes — P0-B)
         const humanPlayer = players.red.isHuman ? players.red : players.black.isHuman ? players.black : null;
         matchHistory.recordMatch({
@@ -196,10 +204,20 @@ function App() {
           humanSide: humanPlayer?.side,
           winner: game.gameResult.winner,
           moveCount: game.moveCount,
+          duration: hl.duration,
+          avgMoveQuality: hl.averageMoveQuality,
+          highlights: {
+            brilliantMoves: hl.brilliantMoves,
+            blunders: hl.blunders,
+            captureCount: hl.captureCount,
+            biggestSwing: hl.biggestSwing,
+            longestCombo: hl.longestCombo,
+            averageMoveQuality: hl.averageMoveQuality,
+          },
         });
       }
     }
-  }, [game.status, game.gameResult, players, archetypeStats.recordResult, matchHistory.recordMatch, gameMode, game.moveCount]);
+  }, [game.status, game.gameResult, players, archetypeStats.recordResult, matchHistory.recordMatch, gameMode, game.moveCount, game.moveHistory]);
 
   const handleGenerateRival = useCallback(
     (userMotto: string, userSide: Side) => {
@@ -232,6 +250,7 @@ function App() {
 
       await ws.setMottos(red.motto, black.motto, red.archetypeId, black.archetypeId);
       game.setSpeed(speed);
+      gameStartTimeRef.current = Date.now();
       game.startGame();
     },
     [ws.setMottos, ws.setGameConfig, game.setSpeed, game.startGame],
@@ -248,6 +267,7 @@ function App() {
       });
     }
     await ws.setMottos(players.red.motto, players.black.motto, players.red.archetypeId, players.black.archetypeId);
+    gameStartTimeRef.current = Date.now();
     game.startGame();
   }, [ws.setMottos, ws.setGameConfig, players, game.startGame]);
 
@@ -296,6 +316,16 @@ function App() {
     () => getNextChallenge(matchHistory.entries),
     [matchHistory.entries],
   );
+
+  // === Match highlights for game-over bridge card ===
+  const matchHighlightsForOverlay = useMemo(() => {
+    if (game.status !== "game_over" || game.moveHistory.length === 0) return null;
+    return extractMatchHighlights(
+      game.moveHistory,
+      gameStartTimeRef.current,
+      Date.now(),
+    );
+  }, [game.status, game.moveHistory]);
 
   // === Full 3-column layout for active game ===
   return (
@@ -420,7 +450,7 @@ function App() {
               status={game.status === "game_over" ? "game_over" : "paused"}
               result={game.gameResult}
               capturedPieces={capturedPieces}
-              gameDuration={null}
+              gameDuration={matchHighlightsForOverlay?.duration ?? null}
               moveCount={game.moveCount}
               onResumeGame={game.resumeGame}
               onNewGame={handleNewChampions}
@@ -436,6 +466,7 @@ function App() {
               }}
               nextChallenge={nextChallenge}
               onOpenStats={handleOpenStats}
+              matchHighlights={matchHighlightsForOverlay}
             />
           )}
           </div>
