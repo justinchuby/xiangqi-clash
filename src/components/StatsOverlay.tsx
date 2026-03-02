@@ -20,6 +20,7 @@ import type { PlayerProfile } from "../hooks/usePlayerProfile";
 import { computeMilestones } from "../engine/milestones";
 import { DIFFICULTY_LEVELS, DIFFICULTY_META } from "../types";
 import type { Difficulty } from "../types";
+import { getDifficultyInfo } from "../difficulty";
 import { getNemesisInsight } from "../engine/nemesis-insights";
 import { getNemesis } from "../hooks/useMatchHistory";
 import { MatchupGrid } from "./MatchupGrid";
@@ -415,6 +416,17 @@ function MatchTimeline({ entries }: { entries: MatchEntry[] }) {
             <span className="text-xs" title={entry.mode === "watch" ? "Watched" : "Played"}>
               {entry.mode === "watch" ? "👁" : "⚔"}
             </span>
+
+            {/* Difficulty badge — SC12 */}
+            {entry.difficulty && entry.difficulty !== "standard" && (
+              <span
+                className="text-[10px]"
+                title={getDifficultyInfo(entry.difficulty).label}
+                data-testid="timeline-difficulty"
+              >
+                {getDifficultyInfo(entry.difficulty).emoji}
+              </span>
+            )}
 
             {/* Streak badge */}
             {isStreak && <span className="text-xs" title="Win streak!">🔥</span>}
