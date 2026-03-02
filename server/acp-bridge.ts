@@ -24,6 +24,7 @@ import {
   buildCommentaryPrompt,
   buildRivalMottoPrompt,
 } from "./prompt-templates.js";
+import type { ArchetypeId } from "./archetype-roster.js";
 import { getFallbackMoveCommentary } from "./fallback-commentary.js";
 
 // === Constants ===
@@ -367,10 +368,12 @@ async function chatCompletion(
           : msg.content,
   }));
 
-  await sendACPRequest("session/prompt", { sessionId, prompt }, timeoutMs);
-
-  // Clear chunk callback — streaming is complete
-  activeChunkCallback = null;
+  try {
+    await sendACPRequest("session/prompt", { sessionId, prompt }, timeoutMs);
+  } finally {
+    // Always clear chunk callback — even on timeout/error
+    activeChunkCallback = null;
+  }
 
   // Text was collected from session/update agent_message_chunk notifications
   return responseBuffer;
@@ -402,7 +405,7 @@ export async function requestMove(
     return pickRandomMove(request.legalMoves);
   }
 
-  const systemPrompt = buildSystemPrompt(request.motto, request.player);
+  const systemPrompt = buildSystemPrompt(request.motto, request.player, request.archetypeId as ArchetypeId | undefined);
   const turnPrompt = buildTurnPrompt(
     request.fen,
     request.legalMoves,
@@ -507,7 +510,7 @@ export async function requestCommentary(
     return { commentary: "An interesting position develops.", confidence: 0.5 };
   }
 
-  const systemPrompt = buildSystemPrompt(request.motto, request.player);
+  const systemPrompt = buildSystemPrompt(request.motto, request.player, request.archetypeId as ArchetypeId | undefined);
   const commentaryPrompt = buildCommentaryPrompt(
     request.move,
     request.fen,

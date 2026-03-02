@@ -9,6 +9,7 @@
 export interface ACPSession {
   side: "red" | "black";
   motto: string;
+  archetypeId?: string;
   conversationHistory: ACPMessage[];
 }
 
@@ -49,6 +50,7 @@ export interface MoveRequest {
   moveNumber: number;
   gameHistory: string[];
   motto: string;
+  archetypeId?: string;
   /** True for the first move of the game — triggers Opening Statement prompt */
   isFirstMove?: boolean;
   /** Name of a high-value piece the opponent captured last turn */
@@ -67,6 +69,7 @@ export interface CommentaryRequest {
   isCheck: boolean;
   capturedPiece?: string;
   motto: string;
+  archetypeId?: string;
 }
 
 /** Rival motto request passed to the ACP bridge */

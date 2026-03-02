@@ -19,10 +19,14 @@ import {
 } from "./acp-bridge.js";
 import { getFallbackCommentary, classifyMoveType } from "./fallback-commentary.js";
 import { analyzePosition, crossValidateLegalMoves } from "./move-validator.js";
+import { isValidArchetypeId, type ArchetypeId } from "./archetype-roster.js";
 import type { MoveRequest, CommentaryRequest } from "./types.js";
 
 /** Player mottos keyed by connection — set during HELLO or config */
 const connectionMottos = new WeakMap<WebSocket, { red: string; black: string }>();
+
+/** Player archetypes keyed by connection */
+const connectionArchetypes = new WeakMap<WebSocket, { red?: ArchetypeId; black?: ArchetypeId }>();
 
 /** Guard against concurrent move requests per connection */
 const connectionProcessing = new WeakSet<WebSocket>();
@@ -113,6 +117,14 @@ function handleSetMottos(socket: WebSocket, message: Record<string, unknown>): v
   const red = String(message.red ?? "").slice(0, MOTTO_MAX_LENGTH);
   const black = String(message.black ?? "").slice(0, MOTTO_MAX_LENGTH);
   connectionMottos.set(socket, { red, black });
+
+  // Store archetypes if provided (Phase 3)
+  const redArchetype = isValidArchetypeId(message.redArchetype) ? message.redArchetype : undefined;
+  const blackArchetype = isValidArchetypeId(message.blackArchetype) ? message.blackArchetype : undefined;
+  if (redArchetype || blackArchetype) {
+    connectionArchetypes.set(socket, { red: redArchetype, black: blackArchetype });
+  }
+
   sendJSON(socket, { type: "STATUS", message: "Mottos set", acpAvailable: isACPAvailable() });
 }
 
@@ -178,6 +190,8 @@ async function handleRequestMove(
 
   const mottos = connectionMottos.get(socket);
   const motto = mottos?.[player] ?? "Play with honor and strategy.";
+  const archetypes = connectionArchetypes.get(socket);
+  const archetypeId = archetypes?.[player];
 
   // Validate lastCapturedPiece — only allow known piece names (prevent injection)
   const VALID_PIECE_NAMES = new Set(["General", "Advisor", "Elephant", "Horse", "Chariot", "Cannon", "Soldier"]);
@@ -192,6 +206,7 @@ async function handleRequestMove(
     moveNumber,
     gameHistory,
     motto,
+    archetypeId,
     isFirstMove: moveNumber === 1 || moveNumber === 2,
     lastCapturedPiece,
     lastCapturedBy,
@@ -255,6 +270,8 @@ async function handleRequestCommentary(
 
   const mottos = connectionMottos.get(socket);
   const motto = mottos?.[player] ?? "Play with honor and strategy.";
+  const archetypes = connectionArchetypes.get(socket);
+  const archetypeId = archetypes?.[player];
 
   if (isACPAvailable()) {
     const commentaryReq: CommentaryRequest = {
@@ -266,6 +283,7 @@ async function handleRequestCommentary(
       isCheck,
       capturedPiece,
       motto,
+      archetypeId,
     };
 
     const result = await requestCommentary(commentaryReq);
