@@ -15,11 +15,12 @@ import { useEffect, useRef, useCallback, useMemo } from "react";
 import { ARCHETYPES, ARCHETYPE_IDS, getArchetype, type ArchetypeId } from "../archetypes";
 import { ChineseSeal } from "./ChineseSeal";
 import type { MatchEntry } from "../hooks/useMatchHistory";
-import type { ArchetypeWLD } from "../hooks/useArchetypeStats";
+import type { ArchetypeWLD, MatchupRecord } from "../hooks/useArchetypeStats";
 import type { PlayerProfile } from "../hooks/usePlayerProfile";
 import { computeMilestones } from "../engine/milestones";
 import { getNemesisInsight } from "../engine/nemesis-insights";
 import { getNemesis } from "../hooks/useMatchHistory";
+import { MatchupGrid } from "./MatchupGrid";
 
 export interface StatsOverlayProps {
   isOpen: boolean;
@@ -30,6 +31,8 @@ export interface StatsOverlayProps {
   favoriteArchetype: ArchetypeId | null;
   favoriteRival: { archetype: ArchetypeId; games: number } | null;
   totalGames: number;
+  /** Raw archetype matchup stats for the 5×5 grid */
+  archetypeStats?: Record<string, MatchupRecord>;
 }
 
 /** Format relative timestamp (e.g. "2m ago", "3h ago", "1d ago") */
@@ -247,32 +250,32 @@ function MatchTimeline({ entries }: { entries: MatchEntry[] }) {
     );
   }
 
-  // Detect win streaks (3+ consecutive human wins)
+  // Detect win streaks (3+ consecutive human wins, play mode only)
   const streakMap = new Map<string, boolean>();
   let currentStreak = 0;
-  const ids: string[] = [];
-  // Walk newest-first
+  const streakIds: string[] = [];
   for (const entry of entries) {
-    if (entry.mode === "play" && entry.humanSide && entry.winner === entry.humanSide) {
+    if (entry.mode !== "play" || !entry.humanSide) continue;
+    if (entry.winner === entry.humanSide) {
       currentStreak++;
+      streakIds.push(entry.id);
     } else {
       if (currentStreak >= 3) {
-        ids.forEach((id) => streakMap.set(id, true));
+        streakIds.forEach((id) => streakMap.set(id, true));
       }
       currentStreak = 0;
-      ids.length = 0;
+      streakIds.length = 0;
     }
-    ids.push(entry.id);
   }
   if (currentStreak >= 3) {
-    ids.forEach((id) => streakMap.set(id, true));
+    streakIds.forEach((id) => streakMap.set(id, true));
   }
 
-  // Find best game (longest win)
+  // Find best game (longest human win)
   let bestId: string | null = null;
   let bestMoves = 0;
   for (const entry of entries) {
-    if (entry.winner !== "draw" && entry.moveCount > bestMoves) {
+    if (entry.mode === "play" && entry.humanSide && entry.winner === entry.humanSide && entry.moveCount > bestMoves) {
       bestMoves = entry.moveCount;
       bestId = entry.id;
     }
@@ -367,23 +370,13 @@ export function StatsOverlay({
   favoriteArchetype,
   favoriteRival,
   totalGames,
+  archetypeStats,
 }: StatsOverlayProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
-  // Overall W/L/D across all archetypes
+  // Overall W/L/D from match history (play mode only)
   const overallRecord = useMemo(() => {
-    let wins = 0, losses = 0, draws = 0;
-    for (const id of ARCHETYPE_IDS) {
-      const r = getArchetypeRecord(id);
-      wins += r.wins;
-      losses += r.losses;
-      draws += r.draws;
-    }
-    // Deduplicate: each matchup is counted twice (once per archetype)
-    // Actually, getArchetypeRecord counts from the perspective of that archetype
-    // so A's win = B's loss. We need to sum differently.
-    // Just compute from match entries directly.
     let w = 0, l = 0, d = 0;
     for (const entry of matchEntries) {
       if (entry.mode !== "play" || !entry.humanSide) continue;
@@ -392,7 +385,7 @@ export function StatsOverlay({
       else l++;
     }
     return { wins: w, losses: l, draws: d };
-  }, [matchEntries, getArchetypeRecord]);
+  }, [matchEntries]);
 
   // Escape key close (P0-C)
   useEffect(() => {
@@ -458,6 +451,9 @@ export function StatsOverlay({
             getRecord={getArchetypeRecord}
             matchEntries={matchEntries}
           />
+
+          {/* 5×5 Matchup Grid (collapsed by default) */}
+          {archetypeStats && <MatchupGrid stats={archetypeStats} />}
 
           {/* Milestones */}
           <MilestonesSection entries={matchEntries} />

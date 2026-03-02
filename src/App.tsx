@@ -306,6 +306,7 @@ function App() {
           favoriteArchetype={playerProfile.favoriteArchetype}
           favoriteRival={playerProfile.favoriteRival}
           totalGames={playerProfile.totalGames}
+          archetypeStats={archetypeStats.stats}
         />
       </>
     );
@@ -509,6 +510,7 @@ function App() {
       favoriteArchetype={playerProfile.favoriteArchetype}
       favoriteRival={playerProfile.favoriteRival}
       totalGames={playerProfile.totalGames}
+      archetypeStats={archetypeStats.stats}
     />
     </>
   );
