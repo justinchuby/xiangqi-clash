@@ -72,8 +72,11 @@ export function useChessClock(
   humanSide: Side,
   currentTurn: Side,
   onTimeout?: () => void,
+  options?: { strictMode?: boolean },
 ): [ClockSnapshot, ChessClockActions] {
   const isEnabled = config.initialTime > 0;
+  /** Strict mode: tighter dt clamp (50ms vs 200ms) for HvH in Phase 12 */
+  const dtClamp = options?.strictMode ? 50 : 200;
 
   // State
   const [humanTimeMs, setHumanTimeMs] = useState(config.initialTime * 1000);
@@ -107,7 +110,7 @@ export function useChessClock(
     lastTickRef.current = now;
 
     // Clamp to avoid huge jumps (e.g., tab was backgrounded)
-    const dt = Math.min(elapsed, 200);
+    const dt = Math.min(elapsed, dtClamp);
 
     const isHumanTurn = currentTurnRef.current === humanSideRef.current;
 

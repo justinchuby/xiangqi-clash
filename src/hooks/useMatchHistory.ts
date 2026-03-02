@@ -44,6 +44,10 @@ export interface MatchEntry {
   isTimeout?: boolean;
   /** Difficulty level used for this game (Phase 10) */
   difficulty?: import("../difficulty").DifficultyLevel;
+  /** Whether this game has replay data available (Phase 11) */
+  hasReplay?: boolean;
+  /** Encoded replay data string (Phase 11, only in localStorage entries) */
+  replayData?: string;
 }
 
 const STORAGE_KEY = "xiangqi-clash-match-history";

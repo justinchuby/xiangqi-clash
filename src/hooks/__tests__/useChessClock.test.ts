@@ -444,4 +444,61 @@ describe("useChessClock", () => {
       expect(rafCallbacks.size).toBe(0);
     });
   });
+
+  // --- SC22: strictMode ---
+
+  describe("strictMode (SC22)", () => {
+    it("defaults to 200ms dt clamp without strictMode", () => {
+      const { result } = renderHook(() =>
+        useChessClock(BLITZ, "red", "red"),
+      );
+      act(() => result.current[1].start());
+
+      // Simulate a 500ms gap (tab backgrounded)
+      mockNow += 500;
+      act(() => flushRaf(mockNow));
+
+      // With 200ms clamp: only 200ms deducted from 180000ms = 179800ms
+      expect(result.current[0].humanTimeMs).toBe(179_800);
+    });
+
+    it("clamps to 50ms with strictMode: true", () => {
+      const { result } = renderHook(() =>
+        useChessClock(BLITZ, "red", "red", undefined, { strictMode: true }),
+      );
+      act(() => result.current[1].start());
+
+      // Simulate a 500ms gap
+      mockNow += 500;
+      act(() => flushRaf(mockNow));
+
+      // With 50ms clamp: only 50ms deducted from 180000ms = 179950ms
+      expect(result.current[0].humanTimeMs).toBe(179_950);
+    });
+
+    it("allows normal ticks below 50ms in strictMode", () => {
+      const { result } = renderHook(() =>
+        useChessClock(BLITZ, "red", "red", undefined, { strictMode: true }),
+      );
+      act(() => result.current[1].start());
+
+      // Normal 16ms tick (typical RAF interval)
+      mockNow += 16;
+      act(() => flushRaf(mockNow));
+
+      expect(result.current[0].humanTimeMs).toBe(180_000 - 16);
+    });
+
+    it("strictMode: false behaves same as default", () => {
+      const { result } = renderHook(() =>
+        useChessClock(BLITZ, "red", "red", undefined, { strictMode: false }),
+      );
+      act(() => result.current[1].start());
+
+      mockNow += 500;
+      act(() => flushRaf(mockNow));
+
+      expect(result.current[0].humanTimeMs).toBe(179_800);
+    });
+  });
 });
