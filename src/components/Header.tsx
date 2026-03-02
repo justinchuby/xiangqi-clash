@@ -1,5 +1,5 @@
 /**
- * Header — app title + game controls.
+ * Header — app title + game controls + sound toggle.
  */
 
 import { GameControls } from "./GameControls";
@@ -15,6 +15,10 @@ export interface HeaderProps {
   acpAvailable: boolean;
   /** Open the stats dashboard overlay */
   onOpenStats?: () => void;
+  /** Sound mute state */
+  isMuted?: boolean;
+  /** Toggle sound mute/unmute */
+  onToggleMute?: () => void;
 }
 
 export function Header({
@@ -26,6 +30,8 @@ export function Header({
   onReset,
   acpAvailable,
   onOpenStats,
+  isMuted,
+  onToggleMute,
 }: HeaderProps) {
   return (
     <div
@@ -52,6 +58,18 @@ export function Header({
             title="Battle Stats"
           >
             📊 Stats
+          </button>
+        )}
+        {onToggleMute && (
+          <button
+            onClick={onToggleMute}
+            className="text-sm px-2 py-1 rounded cursor-pointer transition-colors hover:bg-[var(--bg-tertiary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-secondary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-secondary)]"
+            style={{ opacity: isMuted ? 0.5 : 1 }}
+            aria-label="Toggle sound"
+            aria-pressed={!isMuted}
+            title={isMuted ? "Unmute sound" : "Mute sound"}
+          >
+            <span className="text-base">{isMuted ? "🔇" : "🔊"}</span>
           </button>
         )}
       </div>
