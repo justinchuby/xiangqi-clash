@@ -6,8 +6,8 @@
  * getFavoriteArchetype, getFavoriteRival computations.
  */
 
-import { describe, it, expect, beforeAll, beforeEach } from "vitest";
-import { renderHook, act } from "@testing-library/react";
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
+import { renderHook, act, cleanup } from "@testing-library/react";
 import {
   usePlayerProfile,
   getFavoriteArchetype,
@@ -57,6 +57,15 @@ beforeEach(() => {
     localStorage.clear();
   } catch {
     store = {};
+  }
+});
+
+afterEach(() => {
+  cleanup();
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    delete store[STORAGE_KEY];
   }
 });
 
