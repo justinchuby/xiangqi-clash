@@ -11,13 +11,15 @@
  * Accessible from both config screen and in-game header (P0-A).
  */
 
-import { useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { ARCHETYPES, ARCHETYPE_IDS, getArchetype, type ArchetypeId } from "../archetypes";
 import { ChineseSeal } from "./ChineseSeal";
 import type { MatchEntry } from "../hooks/useMatchHistory";
 import type { ArchetypeWLD, MatchupRecord } from "../hooks/useArchetypeStats";
 import type { PlayerProfile } from "../hooks/usePlayerProfile";
 import { computeMilestones } from "../engine/milestones";
+import { DIFFICULTY_LEVELS, DIFFICULTY_META } from "../types";
+import type { Difficulty } from "../types";
 import { getNemesisInsight } from "../engine/nemesis-insights";
 import { getNemesis } from "../hooks/useMatchHistory";
 import { MatchupGrid } from "./MatchupGrid";
@@ -197,6 +199,70 @@ function ArchetypeBreakdown({
             💡 Nemesis Insight — vs {ARCHETYPES[nemesis.archetype].name}
           </p>
           <p className="text-[var(--text-tertiary)] italic">{nemesisInsight}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** W/L/D breakdown per difficulty level — only shows levels with ≥1 game */
+function DifficultyBreakdown({ entries }: { entries: MatchEntry[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const stats = useMemo(() => {
+    const result: { diff: Difficulty; wins: number; losses: number; draws: number; total: number }[] = [];
+    for (const diff of DIFFICULTY_LEVELS) {
+      let wins = 0, losses = 0, draws = 0;
+      for (const e of entries) {
+        if (e.mode !== "play" || !e.humanSide) continue;
+        const entryDiff = (e.difficulty ?? "standard") as Difficulty;
+        if (entryDiff !== diff) continue;
+        if (e.winner === "draw") draws++;
+        else if (e.winner === e.humanSide) wins++;
+        else losses++;
+      }
+      const total = wins + losses + draws;
+      if (total > 0) result.push({ diff, wins, losses, draws, total });
+    }
+    return result;
+  }, [entries]);
+
+  if (stats.length === 0) return null;
+
+  // Collapsed by default when ≤2 difficulty levels played (SC #35)
+  const collapsed = stats.length <= 2 && !expanded;
+
+  return (
+    <div data-testid="difficulty-breakdown">
+      <button
+        type="button"
+        className="text-sm font-semibold text-[var(--text-primary)] mb-3 flex items-center gap-1 cursor-pointer bg-transparent border-none p-0"
+        onClick={() => setExpanded((prev) => !prev)}
+        data-testid="difficulty-breakdown-toggle"
+      >
+        Difficulty Stats
+        {stats.length <= 2 && (
+          <span className="text-xs text-[var(--text-tertiary)]">{collapsed ? "▸" : "▾"}</span>
+        )}
+      </button>
+      {!collapsed && (
+        <div className="space-y-2">
+          {stats.map(({ diff, wins, losses, draws, total }) => {
+            const meta = DIFFICULTY_META[diff];
+            const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
+            return (
+              <div key={diff} className="flex items-center gap-2">
+                <span className="text-sm w-28 shrink-0">
+                  {meta.emoji} {meta.label}
+                </span>
+                <div className="flex-1">
+                  <WLDBar wins={wins} losses={losses} draws={draws} />
+                </div>
+                <span className="text-xs text-[var(--text-secondary)] tabular-nums w-16 text-right">
+                  {winRate}% · {total}
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
@@ -464,6 +530,9 @@ export function StatsOverlay({
 
           {/* 5×5 Matchup Grid (collapsed by default) */}
           {archetypeStats && <MatchupGrid stats={archetypeStats} />}
+
+          {/* Difficulty Stats */}
+          <DifficultyBreakdown entries={matchEntries} />
 
           {/* Milestones */}
           <MilestonesSection entries={matchEntries} />

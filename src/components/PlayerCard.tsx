@@ -10,6 +10,7 @@ import { ChineseSeal } from "./ChineseSeal";
 import { ClockDisplay } from "./ClockDisplay";
 import { ThinkingBubble } from "./ThinkingBubble";
 import { getArchetype } from "../archetypes";
+import { getDifficultyInfo } from "../difficulty";
 import type { Side, PlayerConfig, Mood, PieceType, ThinkingPhase } from "../types";
 import { RED_CHARS, BLACK_CHARS } from "../types";
 
@@ -60,6 +61,8 @@ export interface PlayerCardProps {
   clockLastIncrement?: number | null;
   /** Clock: whether time control is enabled */
   clockIsEnabled?: boolean;
+  /** Difficulty level (shown as badge when not standard) — SC #30 */
+  difficulty?: import("../difficulty").DifficultyLevel;
 }
 
 export function PlayerCard({
@@ -81,6 +84,7 @@ export function PlayerCard({
   clockIsActive,
   clockLastIncrement,
   clockIsEnabled,
+  difficulty,
 }: PlayerCardProps) {
   const moodInfo = MOOD_CONFIG[mood];
   const moodColor = `var(--mood-${mood})`;
@@ -262,6 +266,16 @@ export function PlayerCard({
             >
               {archetype.title}
             </p>
+            {/* Difficulty badge — hidden for standard (SC #30) */}
+            {difficulty && difficulty !== "standard" && (
+              <span
+                className="text-[10px]"
+                style={{ opacity: 0.6 }}
+                data-testid="difficulty-badge"
+              >
+                {getDifficultyInfo(difficulty).emoji} {getDifficultyInfo(difficulty).label}
+              </span>
+            )}
           </div>
         </div>
 
