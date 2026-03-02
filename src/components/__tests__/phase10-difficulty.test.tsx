@@ -504,3 +504,94 @@ describe("difficulty edge cases", () => {
     expect(onToggleMute).toHaveBeenCalled();
   });
 });
+
+// ─── StatsOverlay Timeline Difficulty Emoji (SC12) ──────────────
+
+describe("StatsOverlay timeline difficulty emoji", () => {
+  it("shows difficulty emoji on timeline entries with non-standard difficulty", async () => {
+    const { StatsOverlay } = await import("../StatsOverlay");
+    const entry: import("../../hooks/useMatchHistory").MatchEntry = {
+      id: "test-1",
+      timestamp: Date.now(),
+      mode: "play",
+      redArchetype: "tactician",
+      blackArchetype: "philosopher",
+      humanSide: "red",
+      winner: "red",
+      moveCount: 25,
+      difficulty: "master",
+    };
+    const defaultRecord = { wins: 0, losses: 0, draws: 0 };
+    render(
+      <StatsOverlay
+        isOpen={true}
+        onClose={vi.fn()}
+        profile={{ name: "Test", createdAt: Date.now() }}
+        matchEntries={[entry]}
+        getArchetypeRecord={() => defaultRecord}
+        favoriteArchetype={null}
+        favoriteRival={null}
+        totalGames={1}
+      />,
+    );
+    const badge = screen.getByTestId("timeline-difficulty");
+    expect(badge.textContent).toBe("👑");
+  });
+
+  it("does NOT show difficulty emoji for standard entries", async () => {
+    const { StatsOverlay } = await import("../StatsOverlay");
+    const entry: import("../../hooks/useMatchHistory").MatchEntry = {
+      id: "test-2",
+      timestamp: Date.now(),
+      mode: "play",
+      redArchetype: "tactician",
+      blackArchetype: "philosopher",
+      humanSide: "red",
+      winner: "red",
+      moveCount: 20,
+      difficulty: "standard",
+    };
+    const defaultRecord = { wins: 0, losses: 0, draws: 0 };
+    render(
+      <StatsOverlay
+        isOpen={true}
+        onClose={vi.fn()}
+        profile={{ name: "Test", createdAt: Date.now() }}
+        matchEntries={[entry]}
+        getArchetypeRecord={() => defaultRecord}
+        favoriteArchetype={null}
+        favoriteRival={null}
+        totalGames={1}
+      />,
+    );
+    expect(screen.queryByTestId("timeline-difficulty")).not.toBeInTheDocument();
+  });
+
+  it("does NOT show difficulty emoji when difficulty is undefined", async () => {
+    const { StatsOverlay } = await import("../StatsOverlay");
+    const entry: import("../../hooks/useMatchHistory").MatchEntry = {
+      id: "test-3",
+      timestamp: Date.now(),
+      mode: "play",
+      redArchetype: "tactician",
+      blackArchetype: "philosopher",
+      humanSide: "red",
+      winner: "red",
+      moveCount: 20,
+    };
+    const defaultRecord = { wins: 0, losses: 0, draws: 0 };
+    render(
+      <StatsOverlay
+        isOpen={true}
+        onClose={vi.fn()}
+        profile={{ name: "Test", createdAt: Date.now() }}
+        matchEntries={[entry]}
+        getArchetypeRecord={() => defaultRecord}
+        favoriteArchetype={null}
+        favoriteRival={null}
+        totalGames={1}
+      />,
+    );
+    expect(screen.queryByTestId("timeline-difficulty")).not.toBeInTheDocument();
+  });
+});
