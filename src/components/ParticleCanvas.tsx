@@ -117,7 +117,7 @@ export const ParticleCanvas = forwardRef<
         top: 0,
         left: 0,
         pointerEvents: "none",
-        zIndex: 4,
+        zIndex: 7,
       }}
     />
   );
