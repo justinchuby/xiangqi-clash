@@ -39,6 +39,67 @@ function getRetryTimeout(baseTimeout: number, attempt: number): number {
   return timeouts[attempt] ?? 5_000;
 }
 
+// === Reasoning Extractor ===
+
+/**
+ * Extracts only the "reasoning" field value from streaming JSON chunks.
+ *
+ * The LLM responds with JSON like: {"move":"h2e2","reasoning":"I see...","confidence":0.8,...}
+ * Raw chunks would leak the move before the reveal phase, ruining the sacred beat.
+ * This extractor tracks parsing state and only emits text inside the "reasoning" value.
+ */
+export class ReasoningExtractor {
+  private buffer = "";
+  private inReasoningValue = false;
+  private escapeNext = false;
+
+  /**
+   * Feed a chunk of text. Returns the portion that belongs to the reasoning field,
+   * or empty string if the chunk is outside the reasoning value.
+   */
+  feed(chunk: string): string {
+    let result = "";
+    for (const ch of chunk) {
+      this.buffer += ch;
+
+      if (this.inReasoningValue) {
+        if (this.escapeNext) {
+          // Emit the unescaped character
+          if (ch === "n") result += "\n";
+          else if (ch === "t") result += "\t";
+          else result += ch; // handles \\, \", etc.
+          this.escapeNext = false;
+        } else if (ch === "\\") {
+          this.escapeNext = true;
+        } else if (ch === '"') {
+          // End of reasoning string value
+          this.inReasoningValue = false;
+        } else {
+          result += ch;
+        }
+      } else {
+        // Look for "reasoning":" pattern in the buffer
+        if (this.buffer.endsWith('"reasoning":"') || this.buffer.endsWith('"reasoning": "')) {
+          this.inReasoningValue = true;
+          this.escapeNext = false;
+        }
+      }
+    }
+    // Prevent unbounded buffer growth — only need last 20 chars for pattern matching
+    if (this.buffer.length > 50) {
+      this.buffer = this.buffer.slice(-20);
+    }
+    return result;
+  }
+
+  /** Reset state for next request */
+  reset(): void {
+    this.buffer = "";
+    this.inReasoningValue = false;
+    this.escapeNext = false;
+  }
+}
+
 // === ACP Process Management ===
 
 let acpProcess: ChildProcess | null = null;
@@ -364,9 +425,13 @@ export async function requestMove(
   for (let attempt = 0; attempt <= config.maxRetries; attempt++) {
     try {
       const timeout = getRetryTimeout(config.timeoutMs, attempt);
+      // Filter streaming chunks to only emit reasoning text (not move/JSON)
+      const extractor = new ReasoningExtractor();
       const raw = await chatCompletion(messages, timeout, (chunk) => {
-        // Stream raw chunks to client in real-time (deliberation)
-        onReasoning?.(chunk);
+        const reasoning = extractor.feed(chunk);
+        if (reasoning) {
+          onReasoning?.(reasoning);
+        }
       });
       const parsed = parseJSONResponse<{
         move: string;

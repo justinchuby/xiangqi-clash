@@ -230,3 +230,88 @@ describe("ACP protocol format", () => {
     expect(result!.move).toBe("e3e4");
   });
 });
+
+// === ReasoningExtractor Tests ===
+
+import { ReasoningExtractor } from "../acp-bridge";
+
+describe("ReasoningExtractor", () => {
+  it("extracts reasoning from complete JSON", () => {
+    const extractor = new ReasoningExtractor();
+    const json = '{"move":"h2e2","reasoning":"I see a strong opening","confidence":0.8}';
+    const result = extractor.feed(json);
+    expect(result).toBe("I see a strong opening");
+  });
+
+  it("extracts reasoning from chunked JSON", () => {
+    const extractor = new ReasoningExtractor();
+    const chunks = ['{"move":"h2e2","rea', 'soning":"I see', ' a strong', ' opening","confi', 'dence":0.8}'];
+    let result = "";
+    for (const chunk of chunks) {
+      result += extractor.feed(chunk);
+    }
+    expect(result).toBe("I see a strong opening");
+  });
+
+  it("does NOT emit the move field", () => {
+    const extractor = new ReasoningExtractor();
+    const json = '{"move":"h2e2","reasoning":"thinking hard","commentary":"nice"}';
+    const result = extractor.feed(json);
+    expect(result).not.toContain("h2e2");
+    expect(result).toBe("thinking hard");
+  });
+
+  it("does NOT emit the commentary field", () => {
+    const extractor = new ReasoningExtractor();
+    const json = '{"move":"b0c2","reasoning":"analyzing","confidence":0.7,"commentary":"Bold move!"}';
+    const result = extractor.feed(json);
+    expect(result).not.toContain("Bold move!");
+    expect(result).toBe("analyzing");
+  });
+
+  it("handles escaped quotes in reasoning", () => {
+    const extractor = new ReasoningExtractor();
+    const json = '{"move":"a0a1","reasoning":"The opponent\\"s plan is clear","confidence":0.5}';
+    const result = extractor.feed(json);
+    expect(result).toBe('The opponent"s plan is clear');
+  });
+
+  it("handles escaped newlines in reasoning", () => {
+    const extractor = new ReasoningExtractor();
+    const json = '{"move":"a0a1","reasoning":"Line one\\nLine two","confidence":0.5}';
+    const result = extractor.feed(json);
+    expect(result).toBe("Line one\nLine two");
+  });
+
+  it("handles space after colon in reasoning key", () => {
+    const extractor = new ReasoningExtractor();
+    const json = '{"move":"h2e2","reasoning": "spaced value","confidence":0.8}';
+    const result = extractor.feed(json);
+    expect(result).toBe("spaced value");
+  });
+
+  it("returns empty string when no reasoning field", () => {
+    const extractor = new ReasoningExtractor();
+    const json = '{"move":"h2e2","confidence":0.8}';
+    const result = extractor.feed(json);
+    expect(result).toBe("");
+  });
+
+  it("reset clears state for next request", () => {
+    const extractor = new ReasoningExtractor();
+    extractor.feed('{"move":"h2e2","reasoning":"first');
+    extractor.reset();
+    const result = extractor.feed('{"move":"b0c2","reasoning":"second","confidence":0.5}');
+    expect(result).toBe("second");
+  });
+
+  it("handles single-character chunks (worst case)", () => {
+    const extractor = new ReasoningExtractor();
+    const json = '{"reasoning":"ok"}';
+    let result = "";
+    for (const ch of json) {
+      result += extractor.feed(ch);
+    }
+    expect(result).toBe("ok");
+  });
+});
