@@ -352,8 +352,10 @@ describe("usePlayerProfile — utility functions", () => {
 // === Milestones ===
 
 describe("Milestones", () => {
-  it("has 8 safe milestones", () => {
-    expect(MILESTONES).toHaveLength(8);
+  it("has 15 milestones (8 safe + 7 heuristic)", () => {
+    expect(MILESTONES).toHaveLength(15);
+    expect(MILESTONES.filter((m) => !m.isHeuristic)).toHaveLength(8);
+    expect(MILESTONES.filter((m) => m.isHeuristic)).toHaveLength(7);
   });
 
   it("First Victory achieved with 1 human win", () => {

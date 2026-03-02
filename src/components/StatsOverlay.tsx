@@ -212,19 +212,29 @@ function MilestonesSection({ entries }: { entries: MatchEntry[] }) {
       <div className="grid grid-cols-4 gap-2">
         {[...achieved, ...unachieved].map((m) => {
           const done = achieved.includes(m);
+          const isLegendary = m.tier === "legendary";
           return (
             <div
               key={m.id}
-              className="flex flex-col items-center rounded-lg p-2 text-center"
+              className="relative flex flex-col items-center rounded-lg p-2 text-center"
               style={{
                 background: done ? "var(--bg-secondary)" : "var(--bg-tertiary)",
-                border: `1px solid ${done ? "var(--border-subtle)" : "transparent"}`,
+                border: isLegendary
+                  ? `1px solid ${done ? "#FFD700" : "rgba(255,215,0,0.3)"}`
+                  : `1px solid ${done ? "var(--border-subtle)" : "transparent"}`,
                 opacity: done ? 1 : 0.5,
               }}
+              title={m.isHeuristic ? "Move quality is estimated by heuristic evaluation. Results may differ from expert analysis." : undefined}
             >
+              {isLegendary && (
+                <span className="absolute top-0.5 right-0.5 text-[8px]" title="Legendary">⭐</span>
+              )}
               <span className="text-xl mb-0.5">{m.emoji}</span>
               <span className="text-[10px] font-medium text-[var(--text-primary)]">{m.name}</span>
               <span className="text-[9px] text-[var(--text-tertiary)]">{m.description}</span>
+              {m.isHeuristic && (
+                <span className="text-[8px] text-[var(--text-tertiary)] mt-0.5 italic">(heuristic eval)</span>
+              )}
             </div>
           );
         })}

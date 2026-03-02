@@ -1,13 +1,18 @@
 /**
- * Milestones — 8 safe milestones with unambiguous conditions.
+ * Milestones — 8 safe milestones + 7 heuristic milestones.
  *
- * Each milestone has a clean, deterministic check function.
- * Heuristic-dependent milestones (brilliant moves, blunders) deferred to Phase 8.
+ * Safe milestones (Phase 7): deterministic conditions.
+ * Heuristic milestones (Phase 8): depend on move quality classification.
+ * Legendary tier: ultra-hard milestones with special visual treatment.
  */
 
 import type { ArchetypeId } from "../archetypes";
 import { ARCHETYPE_IDS } from "../archetypes";
 import type { MatchEntry } from "../hooks/useMatchHistory";
+
+export type MilestoneTier = "normal" | "legendary";
+
+export type ToastTiming = "per-move" | "per-game";
 
 export interface Milestone {
   id: string;
@@ -16,6 +21,12 @@ export interface Milestone {
   emoji: string;
   /** Check function — returns true if milestone is achieved */
   check: (entries: MatchEntry[]) => boolean;
+  /** Tier — legendary milestones get special visual treatment */
+  tier?: MilestoneTier;
+  /** Whether this milestone depends on heuristic evaluation */
+  isHeuristic?: boolean;
+  /** When the toast fires: per-move (immediate) or per-game (at game-over) */
+  toastTiming?: ToastTiming;
 }
 
 /** Get all play-mode entries where the human won */
@@ -71,6 +82,23 @@ function wonWithArchetypes(entries: MatchEntry[]): Set<ArchetypeId> {
     }
   }
   return won;
+}
+
+/** Total brilliant moves across all play-mode games */
+function totalBrilliants(entries: MatchEntry[]): number {
+  let total = 0;
+  for (const e of entries) {
+    if (e.mode === "play" && e.highlights) {
+      total += e.highlights.brilliantMoves;
+    }
+  }
+  return total;
+}
+
+/** Get AI archetype for a play-mode entry */
+function getAiArchetype(entry: MatchEntry): ArchetypeId | null {
+  if (entry.mode !== "play" || !entry.humanSide) return null;
+  return entry.humanSide === "red" ? entry.blackArchetype : entry.redArchetype;
 }
 
 export const MILESTONES: Milestone[] = [
@@ -131,6 +159,88 @@ export const MILESTONES: Milestone[] = [
     description: "Win with every archetype",
     emoji: "👑",
     check: (entries) => wonWithArchetypes(entries).size >= ARCHETYPE_IDS.length,
+  },
+  // === Phase 8: Heuristic milestones ===
+  {
+    id: "first-spark",
+    name: "First Spark",
+    description: "Play your first brilliant move",
+    emoji: "✨",
+    isHeuristic: true,
+    toastTiming: "per-move",
+    check: (entries) => totalBrilliants(entries) >= 1,
+  },
+  {
+    id: "diamond-mind",
+    name: "Diamond Mind",
+    description: "Play 10 brilliant moves (lifetime)",
+    emoji: "💎",
+    isHeuristic: true,
+    toastTiming: "per-move",
+    check: (entries) => totalBrilliants(entries) >= 10,
+  },
+  {
+    id: "flawless-victory",
+    name: "Flawless Victory",
+    description: "Win with 0 blunders",
+    emoji: "🪷",
+    isHeuristic: true,
+    check: (entries) =>
+      humanWins(entries).some(
+        (e) => e.highlights && e.highlights.blunders === 0,
+      ),
+  },
+  {
+    id: "the-long-game",
+    name: "The Long Game",
+    description: "Win a 40+ move game vs The Philosopher",
+    emoji: "🧘",
+    isHeuristic: true,
+    check: (entries) =>
+      humanWins(entries).some(
+        (e) => getAiArchetype(e) === "philosopher" && e.moveCount >= 40,
+      ),
+  },
+  {
+    id: "blitz-commander",
+    name: "Blitz Commander",
+    description: "Beat The Tactician in under 15 moves",
+    emoji: "⚡",
+    tier: "legendary",
+    isHeuristic: true,
+    check: (entries) =>
+      humanWins(entries).some(
+        (e) => getAiArchetype(e) === "tactician" && e.moveCount < 15,
+      ),
+  },
+  {
+    id: "minimal-losses",
+    name: "Minimal Losses",
+    description: "Beat The Scholar losing ≤ 2 pieces",
+    emoji: "🛡️",
+    tier: "legendary",
+    isHeuristic: true,
+    check: (entries) =>
+      humanWins(entries).some(
+        (e) =>
+          getAiArchetype(e) === "scholar" &&
+          e.highlights != null &&
+          e.highlights.opponentCaptureCount <= 2,
+      ),
+  },
+  {
+    id: "controlled-chaos",
+    name: "Controlled Chaos",
+    description: "Win with 2+ blunders vs The Trickster",
+    emoji: "🌪️",
+    isHeuristic: true,
+    check: (entries) =>
+      humanWins(entries).some(
+        (e) =>
+          getAiArchetype(e) === "trickster" &&
+          e.highlights != null &&
+          e.highlights.blunders >= 2,
+      ),
   },
 ];
 

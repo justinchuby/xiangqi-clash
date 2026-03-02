@@ -14,6 +14,8 @@ export interface MatchEntryHighlights {
   brilliantMoves: number;
   blunders: number;
   captureCount: number;
+  /** Captures made by the opponent (for Minimal Losses milestone) */
+  opponentCaptureCount: number;
   biggestSwing: number;
   longestCombo: number;
   averageMoveQuality: string;

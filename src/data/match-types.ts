@@ -16,6 +16,8 @@ export interface MatchHighlights {
   brilliantMoves: number;
   blunders: number;
   captureCount: number;
+  /** Captures made by the opponent (for Minimal Losses milestone) */
+  opponentCaptureCount: number;
   biggestSwing: number; // largest absolute eval delta in cp
   longestCombo: number; // longest streak of good+ moves by one player
   averageMoveQuality: MoveQuality;
@@ -60,10 +62,12 @@ export function extractMatchHighlights(
   moveHistory: MoveRecord[],
   startTime: number,
   endTime: number,
+  humanSide?: Side,
 ): MatchHighlights {
   let brilliantMoves = 0;
   let blunders = 0;
   let captureCount = 0;
+  let opponentCaptureCount = 0;
   let biggestSwing = 0;
   let totalQualityScore = 0;
   let qualityCount = 0;
@@ -74,7 +78,13 @@ export function extractMatchHighlights(
   let comboPlayer: Side | null = null;
 
   for (const move of moveHistory) {
-    if (move.isCapture) captureCount++;
+    if (move.isCapture) {
+      captureCount++;
+      // Track opponent captures (captures where the mover is NOT the human)
+      if (humanSide && move.player !== humanSide) {
+        opponentCaptureCount++;
+      }
+    }
 
     if (move.evalDelta !== undefined) {
       const absSwing = Math.abs(move.evalDelta);
@@ -114,6 +124,7 @@ export function extractMatchHighlights(
     brilliantMoves,
     blunders,
     captureCount,
+    opponentCaptureCount,
     biggestSwing,
     longestCombo,
     averageMoveQuality: scoreToQuality(avgScore),

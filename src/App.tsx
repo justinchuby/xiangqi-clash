@@ -22,6 +22,7 @@ import { PlayerCard } from "./components/PlayerCard";
 import { AdvantageBar } from "./components/AdvantageBar";
 import { Commentary, type CommentaryEntry } from "./components/Commentary";
 import { MoveHistory } from "./components/MoveHistory";
+import { useSoundEngine } from "./hooks/useSoundEngine";
 import type { PlayerConfig, Side, SpeedSetting, WSServerMessage, GameMode } from "./types";
 
 const DEFAULT_PLAYERS: { red: PlayerConfig; black: PlayerConfig } = {
@@ -46,6 +47,9 @@ function App() {
 
   // === Archetype stats ===
   const archetypeStats = useArchetypeStats();
+
+  // === Sound engine ===
+  const sound = useSoundEngine(gameMode);
 
   // === Match history + player profile ===
   const matchHistory = useMatchHistory();
@@ -179,6 +183,54 @@ function App() {
     }
     return entries;
   }, [game.moveHistory]);
+
+  // === Sound effects — react to game events ===
+  const prevMoveCountRef = useRef(0);
+  const prevStatusRef = useRef(game.status);
+
+  // Play sounds on new moves (move/capture, quality alerts, check)
+  useEffect(() => {
+    const mc = game.moveHistory.length;
+    if (mc <= prevMoveCountRef.current) {
+      prevMoveCountRef.current = mc;
+      return;
+    }
+    prevMoveCountRef.current = mc;
+
+    const lastMove = game.moveHistory[mc - 1];
+    if (!lastMove) return;
+
+    // 1. Base sound: capture REPLACES move (not additive)
+    if (lastMove.isCapture) {
+      sound.playSound("capture");
+    } else {
+      sound.playSound("move");
+    }
+
+    // 2. Quality sound fires ALONGSIDE move/capture (concurrent)
+    if (lastMove.quality === "brilliant") sound.playSound("brilliant");
+    else if (lastMove.quality === "blunder") sound.playSound("blunder");
+    else if (lastMove.quality === "great") sound.playSound("great");
+
+    // 3. Check fires AFTER move (but we schedule concurrently — browser handles timing)
+    if (lastMove.isCheck) {
+      sound.playSound("check");
+    }
+  }, [game.moveHistory, sound]);
+
+  // Play game start sound when game begins
+  useEffect(() => {
+    if (game.status === "playing" && prevStatusRef.current !== "playing") {
+      sound.playSound("gameStart");
+    }
+    // Play checkmate sound when game ends with checkmate
+    if (game.status === "game_over" && prevStatusRef.current !== "game_over") {
+      if (game.gameResult?.reason === "checkmate") {
+        sound.playSound("checkmate");
+      }
+    }
+    prevStatusRef.current = game.status;
+  }, [game.status, game.gameResult, sound]);
 
   // === Config callbacks ===
 
@@ -342,6 +394,8 @@ function App() {
           onReset={handleNewChampions}
           acpAvailable={acpAvailable}
           onOpenStats={handleOpenStats}
+          isMuted={sound.isMuted}
+          onToggleMute={sound.toggleMute}
         />
       }
       leftPanel={
