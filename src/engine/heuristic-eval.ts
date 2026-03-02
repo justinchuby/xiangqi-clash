@@ -141,3 +141,84 @@ export function detectCapture(
 
   return { isCapture: false, capturedPiece: null, capturedSide: null };
 }
+
+// === Move Quality Classification ===
+
+/**
+ * Move quality levels ordered from best to worst.
+ * Only brilliant/great/mistake/blunder trigger MomentumAlert.
+ */
+export type MoveQuality =
+  | "brilliant"
+  | "great"
+  | "good"
+  | "neutral"
+  | "inaccuracy"
+  | "mistake"
+  | "blunder";
+
+/**
+ * Classify a move based on eval delta (from the mover's perspective).
+ *
+ * Positive delta = good for the mover. Negative = bad.
+ * A "brilliant" move is a sacrifice that improves the position significantly.
+ *
+ * Thresholds calibrated for Xiangqi centipawn scale (Chariot = 90cp).
+ */
+export function classifyMoveQuality(
+  evalDelta: number,
+  _isCapture: boolean,
+  materialSacrifice: boolean,
+): MoveQuality {
+  // Brilliant: material sacrifice that STILL improved position by ≥50cp
+  if (materialSacrifice && evalDelta >= 50) return "brilliant";
+
+  // Great: strong improvement ≥80cp (no sacrifice needed)
+  if (evalDelta >= 80) return "great";
+
+  // Good: solid improvement 30-79cp
+  if (evalDelta >= 30) return "good";
+
+  // Neutral: small change -29 to +29cp
+  if (evalDelta >= -29) return "neutral";
+
+  // Inaccuracy: small loss -30 to -59cp
+  if (evalDelta >= -60) return "inaccuracy";
+
+  // Mistake: significant loss -60 to -119cp
+  if (evalDelta >= -120) return "mistake";
+
+  // Blunder: catastrophic loss ≥120cp
+  return "blunder";
+}
+
+/**
+ * Detect if a move was a material sacrifice by comparing piece counts.
+ * A sacrifice = the mover LOST material (their piece was captured or they
+ * traded down) but the position eval improved.
+ */
+export function isMaterialSacrifice(
+  fenBefore: string,
+  fenAfter: string,
+  moverSide: Side,
+): boolean {
+  const before = countMaterial(fenBefore);
+  const after = countMaterial(fenAfter);
+  const moverBefore = moverSide === "red" ? before.red : before.black;
+  const moverAfter = moverSide === "red" ? after.red : after.black;
+  // Mover's material decreased (they lost a piece or traded down)
+  return moverAfter < moverBefore;
+}
+
+/**
+ * Compute the adaptive delay between turns based on eval delta.
+ * Dramatic moves (big eval swings) get longer pauses for spectator absorption.
+ *
+ * Formula: baseDelay + |evalDelta| * 3ms, capped at 5000ms.
+ */
+export function computeAdaptiveDelay(
+  baseDelay: number,
+  evalDelta: number,
+): number {
+  return Math.min(baseDelay + Math.abs(evalDelta) * 3, 5000);
+}

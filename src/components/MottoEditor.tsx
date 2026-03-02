@@ -10,7 +10,8 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { MOTTO_PRESETS, MOTTO_MAX_LENGTH } from "./MottoPresets";
 import { ArchetypePicker } from "./ArchetypePicker";
-import { DEFAULT_ARCHETYPE, getRandomArchetype, getContrastingArchetype, type ArchetypeId } from "../archetypes";
+import { ChineseSeal } from "./ChineseSeal";
+import { DEFAULT_ARCHETYPE, getArchetype, getRandomArchetype, getContrastingArchetype, type ArchetypeId } from "../archetypes";
 import type { Side, PlayerConfig, SpeedSetting } from "../types";
 import type { ArchetypeWLD } from "../hooks/useArchetypeStats";
 
@@ -41,19 +42,6 @@ export interface MottoEditorProps {
   /** Get W/L/D stats for an archetype */
   getArchetypeRecord: (id: ArchetypeId) => ArchetypeWLD;
 }
-
-// TODO: Dev 3 — wire these into the config flow
-// const DEFAULT_RED: PlayerConfig = {
-//   name: "Red Champion",
-//   motto: "",
-//   side: "red",
-// };
-
-// const DEFAULT_BLACK: PlayerConfig = {
-//   name: "Black Champion",
-//   motto: "",
-//   side: "black",
-// };
 
 const DEFAULT_MOTTO = "Play with honor and strategy";
 
@@ -533,9 +521,21 @@ export function MottoEditor({
               animation: "slide-up 400ms ease-out",
             }}
           >
-            <div className="text-3xl mb-2">🔴</div>
+            <div className="flex justify-center mb-2">
+              <ChineseSeal
+                character={getArchetype(userSide === "red" ? userArchetype : rivalArchetypeId ?? undefined).seal}
+                color={getArchetype(userSide === "red" ? userArchetype : rivalArchetypeId ?? undefined).auraColor}
+                size={48}
+              />
+            </div>
             <p className="font-semibold text-[var(--text-primary)] mb-1">
               {userSide === "red" ? "Your Champion" : rivalName || "Rival"}
+            </p>
+            <p
+              className="text-[10px] mb-1"
+              style={{ color: getArchetype(userSide === "red" ? userArchetype : rivalArchetypeId ?? undefined).auraColor, opacity: 0.7 }}
+            >
+              {getArchetype(userSide === "red" ? userArchetype : rivalArchetypeId ?? undefined).title}
             </p>
             <p
               className="text-sm italic line-clamp-3"

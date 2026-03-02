@@ -284,4 +284,65 @@ describe("ArchetypePicker", () => {
     );
     expect(screen.queryByText(/\d+W/)).not.toBeInTheDocument();
   });
+
+  it("navigates right with ArrowRight key", () => {
+    const onSelect = vi.fn();
+    render(
+      <ArchetypePicker
+        selected="philosopher"
+        onSelect={onSelect}
+        getRecord={mockGetRecord}
+      />,
+    );
+    const radiogroup = screen.getByRole("radiogroup");
+    fireEvent.keyDown(radiogroup, { key: "ArrowRight" });
+    expect(onSelect).toHaveBeenCalledWith("tactician");
+  });
+
+  it("navigates left with ArrowLeft key", () => {
+    const onSelect = vi.fn();
+    render(
+      <ArchetypePicker
+        selected="philosopher"
+        onSelect={onSelect}
+        getRecord={mockGetRecord}
+      />,
+    );
+    const radiogroup = screen.getByRole("radiogroup");
+    fireEvent.keyDown(radiogroup, { key: "ArrowLeft" });
+    // Wraps around to last archetype
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    const calledWith = onSelect.mock.calls[0][0];
+    expect(typeof calledWith).toBe("string");
+  });
+
+  it("wraps around from last to first on ArrowRight", () => {
+    const onSelect = vi.fn();
+    render(
+      <ArchetypePicker
+        selected="general"
+        onSelect={onSelect}
+        getRecord={mockGetRecord}
+      />,
+    );
+    const radiogroup = screen.getByRole("radiogroup");
+    fireEvent.keyDown(radiogroup, { key: "ArrowRight" });
+    // general is last → wraps to first
+    expect(onSelect).toHaveBeenCalledWith("philosopher");
+  });
+
+  it("sets tabIndex=0 on selected, tabIndex=-1 on others", () => {
+    render(
+      <ArchetypePicker
+        selected="tactician"
+        onSelect={() => {}}
+        getRecord={mockGetRecord}
+      />,
+    );
+    const selected = screen.getByRole("radio", { name: "The Tactician" });
+    expect(selected).toHaveAttribute("tabindex", "0");
+
+    const other = screen.getByRole("radio", { name: "The Philosopher" });
+    expect(other).toHaveAttribute("tabindex", "-1");
+  });
 });

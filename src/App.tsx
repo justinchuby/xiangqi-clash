@@ -12,7 +12,9 @@ import { Header } from "./components/Header";
 import { StatusBar } from "./components/StatusBar";
 import { MottoEditor } from "./components/MottoEditor";
 import { GameOverlay } from "./components/GameOverlay";
+import { MomentumAlert } from "./components/MomentumAlert";
 import { PlayerCard } from "./components/PlayerCard";
+import { AdvantageBar } from "./components/AdvantageBar";
 import { Commentary, type CommentaryEntry } from "./components/Commentary";
 import { MoveHistory } from "./components/MoveHistory";
 import type { PlayerConfig, Side, SpeedSetting, WSServerMessage } from "./types";
@@ -279,7 +281,10 @@ function App() {
         </>
       }
       center={
-        <div className="relative">
+        <div className="relative flex items-stretch gap-2">
+          {/* AdvantageBar — left of board */}
+          <AdvantageBar evaluation={game.evaluation} />
+          <div className="relative">
           <XiangqiBoard
             fen={game.fen}
             lastMove={game.lastMove}
@@ -296,6 +301,18 @@ function App() {
             }
             redAuraColor={getArchetype(players.red.archetypeId).auraColor}
             blackAuraColor={getArchetype(players.black.archetypeId).auraColor}
+          />
+          {/* Momentum alert overlay — BRILLIANT!/BLUNDER! etc. */}
+          <MomentumAlert
+            alert={
+              game.momentumAlert
+                ? {
+                    type: game.momentumAlert.type as "brilliant" | "great" | "mistake" | "blunder",
+                    player: game.momentumAlert.player,
+                    playerName: players[game.momentumAlert.player].name,
+                  }
+                : null
+            }
           />
           {/* Pause / Game Over overlay */}
           {(game.status === "paused" || game.status === "game_over") && (
@@ -315,6 +332,7 @@ function App() {
               }
             />
           )}
+          </div>
         </div>
       }
       rightPanel={

@@ -21,7 +21,8 @@ import type {
   WSServerMessage,
 } from "../types";
 import { STARTING_FEN } from "../types";
-import { evaluatePosition, detectCapture } from "../engine/heuristic-eval";
+import { evaluatePosition, detectCapture, classifyMoveQuality, isMaterialSacrifice, computeAdaptiveDelay } from "../engine/heuristic-eval";
+import type { MoveQuality } from "../engine/heuristic-eval";
 import {
   getLegalMoves,
   makeMove,
@@ -52,6 +53,8 @@ interface UseXiangqiGameOptions {
     legalMoves: string[];
     moveNumber: number;
     gameHistory: string[];
+    opponentMoveQuality?: MoveQuality | null;
+    opponentEvalDelta?: number;
   }) => void;
 }
 
@@ -70,6 +73,8 @@ interface UseXiangqiGameReturn {
   isPaused: boolean;
   thinking: { player: Side; phase: ThinkingPhase } | null;
   deliberation: string;
+  /** Active momentum alert (auto-clears after 2s) */
+  momentumAlert: { type: MoveQuality; player: Side; playerName?: string } | null;
   startGame: () => void;
   pauseGame: () => void;
   resumeGame: () => void;
@@ -104,6 +109,11 @@ export function useXiangqiGame(
     phase: ThinkingPhase;
   } | null>(null);
   const [deliberation, setDeliberation] = useState("");
+  const [momentumAlert, setMomentumAlert] = useState<{
+    type: MoveQuality;
+    player: Side;
+    playerName?: string;
+  } | null>(null);
 
   // Refs for latest state in callbacks
   const fenRef = useRef(fen);
@@ -115,12 +125,15 @@ export function useXiangqiGame(
   const gameLoopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onRequestMoveRef = useRef(onRequestMove);
   const moveHistoryRef = useRef(moveHistory);
+  const evalHistoryRef = useRef(evalHistory);
   /** Legal moves for the current position — used for client-side fallback */
   const currentLegalMovesRef = useRef<string[]>([]);
   /** Timer for detecting missing MOVE_RESULT from server */
   const moveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Ref to break circular dependency: applyMoveToStateSafe → triggerMoveRequest */
   const triggerMoveRequestRef = useRef<() => void>(() => {});
+  /** Timer for auto-clearing momentum alert after 2s */
+  const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   fenRef.current = fen;
   statusRef.current = status;
@@ -130,6 +143,7 @@ export function useXiangqiGame(
   currentTurnRef.current = currentTurn;
   onRequestMoveRef.current = onRequestMove;
   moveHistoryRef.current = moveHistory;
+  evalHistoryRef.current = evalHistory;
 
   // === Request Move Helper ===
 
@@ -212,6 +226,14 @@ export function useXiangqiGame(
       const capture = detectCapture(prevFen, newFen);
       const newTurn = getTurn(newFen);
 
+      // === Move quality classification ===
+      const prevEval = evalHistoryRef.current[evalHistoryRef.current.length - 1] ?? 0;
+      // Delta from the mover's perspective: positive = good for mover
+      const rawDelta = eval_ - prevEval;
+      const moverDelta = side === "red" ? rawDelta : -rawDelta;
+      const sacrifice = isMaterialSacrifice(prevFen, newFen, side);
+      const quality = classifyMoveQuality(moverDelta, moveResult.isCapture, sacrifice);
+
       const record: MoveRecord = {
         moveNumber: moveCountRef.current + 1,
         ucci: ucciMove,
@@ -225,6 +247,8 @@ export function useXiangqiGame(
         reasoning: _reasoning,
         thinkingTime,
         confidence,
+        quality,
+        evalDelta: moverDelta,
       };
 
       setFen(newFen);
@@ -238,6 +262,18 @@ export function useXiangqiGame(
       setThinking(null);
       setDeliberation("");
 
+      // === Momentum alert — fires for dramatic moves only ===
+      const alertTypes: MoveQuality[] = ["brilliant", "great", "mistake", "blunder"];
+      if (alertTypes.includes(quality)) {
+        // Clear any existing alert timer
+        if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
+        setMomentumAlert({ type: quality, player: side });
+        alertTimerRef.current = setTimeout(() => {
+          setMomentumAlert(null);
+          alertTimerRef.current = null;
+        }, 2000);
+      }
+
       // Check game-over conditions
       if (moveResult.isGameOver || moveCountRef.current + 1 >= MAX_MOVES) {
         const result = moveResult.isGameOver
@@ -250,9 +286,10 @@ export function useXiangqiGame(
         return;
       }
 
-      // Schedule next move request after speed delay
+      // Schedule next move request with adaptive delay
       if (!isPausedRef.current) {
-        const delay = SPEED_DELAY[speedRef.current];
+        const baseDelay = SPEED_DELAY[speedRef.current];
+        const delay = computeAdaptiveDelay(baseDelay, moverDelta);
         gameLoopTimerRef.current = setTimeout(() => {
           triggerMoveRequestRef.current();
         }, delay);
@@ -294,12 +331,20 @@ export function useXiangqiGame(
     setDeliberation("");
 
     const gameHistoryMoves = moveHistoryRef.current.map((r) => r.ucci);
+
+    // Opponent's last move quality context (for dialogue between archetypes)
+    const lastMove = moveHistoryRef.current[moveHistoryRef.current.length - 1];
+    const opponentMoveQuality = lastMove?.quality;
+    const opponentEvalDelta = lastMove?.evalDelta;
+
     onRequestMoveRef.current?.({
       player,
       fen: currentFen,
       legalMoves: legal,
       moveNumber: moveCountRef.current + 1,
       gameHistory: gameHistoryMoves,
+      opponentMoveQuality,
+      opponentEvalDelta,
     });
 
     // P2 FIX: Start client-side timeout for missing MOVE_RESULT
@@ -391,6 +436,8 @@ export function useXiangqiGame(
     setIsPaused(false);
     setThinking(null);
     setDeliberation("");
+    setMomentumAlert(null);
+    if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
     setStatus("playing");
     // First move request is triggered by the useEffect watching status
   }, []);
@@ -427,7 +474,9 @@ export function useXiangqiGame(
     setMoveCount(0);
     setThinking(null);
     setDeliberation("");
+    setMomentumAlert(null);
     currentLegalMovesRef.current = [];
+    if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
     if (gameLoopTimerRef.current) {
       clearTimeout(gameLoopTimerRef.current);
       gameLoopTimerRef.current = null;
@@ -464,6 +513,7 @@ export function useXiangqiGame(
     isPaused,
     thinking,
     deliberation,
+    momentumAlert,
     startGame,
     pauseGame,
     resumeGame,

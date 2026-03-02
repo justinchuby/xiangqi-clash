@@ -6,6 +6,7 @@
  * Designer spec: 48×56px cards, seal character in Noto Serif SC.
  */
 
+import { useCallback } from "react";
 import { ARCHETYPES, ARCHETYPE_IDS, type ArchetypeId } from "../archetypes";
 import type { ArchetypeWLD } from "../hooks/useArchetypeStats";
 
@@ -19,12 +20,33 @@ export function ArchetypePicker({ selected, onSelect, getRecord }: ArchetypePick
   const archetype = ARCHETYPES[selected];
   const record = getRecord(selected);
 
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      const idx = ARCHETYPE_IDS.indexOf(selected);
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const next = ARCHETYPE_IDS[(idx + 1) % ARCHETYPE_IDS.length];
+        onSelect(next);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const prev = ARCHETYPE_IDS[(idx - 1 + ARCHETYPE_IDS.length) % ARCHETYPE_IDS.length];
+        onSelect(prev);
+      }
+    },
+    [selected, onSelect],
+  );
+
   return (
     <div>
       <p className="text-sm text-[var(--text-secondary)] mb-2">
         Choose your style:
       </p>
-      <div className="flex gap-2 mb-3" role="radiogroup" aria-label="Archetype selection">
+      <div
+        className="flex gap-2 mb-3"
+        role="radiogroup"
+        aria-label="Archetype selection"
+        onKeyDown={handleKeyDown}
+      >
         {ARCHETYPE_IDS.map((id) => {
           const arch = ARCHETYPES[id];
           const isSelected = id === selected;
@@ -34,6 +56,7 @@ export function ArchetypePicker({ selected, onSelect, getRecord }: ArchetypePick
               role="radio"
               aria-checked={isSelected}
               aria-label={arch.name}
+              tabIndex={isSelected ? 0 : -1}
               onClick={() => onSelect(id)}
               className="flex flex-col items-center justify-center rounded-lg cursor-pointer transition-all duration-200"
               style={{
