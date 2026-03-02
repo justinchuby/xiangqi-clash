@@ -112,9 +112,7 @@ describe("Board flip coordinate logic", () => {
 });
 
 describe("GameMode type", () => {
-  it("GameMode accepts watch and play", async () => {
-    const { GameMode: _unused } = await import("../../types") as { GameMode: string };
-    // Just verify the type import works — actual type checking is done by tsc
+  it("GameMode accepts watch and play", () => {
     const watch: import("../../types").GameMode = "watch";
     const play: import("../../types").GameMode = "play";
     expect(watch).toBe("watch");
@@ -123,8 +121,7 @@ describe("GameMode type", () => {
 });
 
 describe("PlayerConfig.isHuman", () => {
-  it("supports isHuman flag", async () => {
-    const { PlayerConfig: _unused } = await import("../../types") as { PlayerConfig: unknown };
+  it("supports isHuman flag", () => {
     const config: import("../../types").PlayerConfig = {
       name: "You",
       motto: "",

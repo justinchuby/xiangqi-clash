@@ -238,7 +238,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
 
   const setGameConfig = useCallback(
     (config: { gameMode: string; humanSide?: string; humanArchetypeId?: string }) => {
-      send({ type: "SET_GAME_CONFIG", ...config } as WSClientMessage);
+      send({ type: "SET_GAME_CONFIG", ...config } as unknown as WSClientMessage);
     },
     [send],
   );
