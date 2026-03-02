@@ -158,6 +158,20 @@ function App() {
     }
   }, [game.status, clockSnapshot.state, clockActions]);
 
+  // PM #29: Pause human clock while stats overlay is open
+  const statsWasPausedRef = useRef(false);
+  useEffect(() => {
+    if (showStats && clockSnapshot.state === "running") {
+      clockActions.pause();
+      statsWasPausedRef.current = true;
+    } else if (!showStats && statsWasPausedRef.current) {
+      statsWasPausedRef.current = false;
+      if (clockSnapshot.state === "paused" && game.status === "playing" && !game.isPaused) {
+        clockActions.resume();
+      }
+    }
+  }, [showStats, clockSnapshot.state, clockActions, game.status, game.isPaused]);
+
   // === Derived state ===
   const capturedPieces = useMemo(() => {
     const red: string[] = [];

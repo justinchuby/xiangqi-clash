@@ -603,6 +603,7 @@ export function useXiangqiGame(
     setAwaitingHumanMove(false);
     if (gameLoopTimerRef.current) { clearTimeout(gameLoopTimerRef.current); gameLoopTimerRef.current = null; }
     if (moveTimeoutRef.current) { clearTimeout(moveTimeoutRef.current); moveTimeoutRef.current = null; }
+    if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
   }, []);
 
   return {

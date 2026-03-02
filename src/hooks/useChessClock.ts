@@ -218,21 +218,6 @@ export function useChessClock(
     }
   }, [stopLoop]);
 
-  // Freeze/unfreeze based on whose turn it is (D1: Option A)
-  // Human clock frozen during AI turn → state becomes "frozen"
-  // When it's human's turn → state becomes "running"
-  useEffect(() => {
-    if (!isEnabled || clockStateRef.current === "idle" || clockStateRef.current === "stopped") return;
-    if (clockStateRef.current === "paused") return; // don't override manual pause
-
-    const isHumanTurn = currentTurn === humanSide;
-    if (!isHumanTurn) {
-      // AI's turn — keep running RAF for AI elapsed tracking
-      // but humanTimeMsRef won't decrease (checked in tick)
-    }
-    // The tick function already checks isHumanTurn to decide what to count
-  }, [currentTurn, humanSide, isEnabled]);
-
   // Cleanup on unmount
   useEffect(() => {
     return () => {
