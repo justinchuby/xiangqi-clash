@@ -91,6 +91,16 @@ export function XiangqiBoard({
     return parseUcciMove(lastMove);
   }, [lastMove]);
 
+  // Track last-move changes to trigger one-shot place-bounce on destination piece
+  const [bounceMove, setBounceMove] = useState<string | null>(null);
+  useEffect(() => {
+    if (lastMove) {
+      setBounceMove(lastMove);
+      const timer = setTimeout(() => setBounceMove(null), 150);
+      return () => clearTimeout(timer);
+    }
+  }, [lastMove]);
+
   // --- Entrance animation ---
   const [entranceComplete, setEntranceComplete] = useState(false);
   useEffect(() => {
@@ -408,6 +418,12 @@ export function XiangqiBoard({
                 (lastMoveSquares.to.file === fileIdx &&
                   lastMoveSquares.to.rank === 9 - rankIdx));
 
+            // Place-bounce: fires once when a piece arrives at its destination
+            const isPlaceBounce = bounceMove != null &&
+              lastMoveSquares != null &&
+              lastMoveSquares.to.file === fileIdx &&
+              lastMoveSquares.to.rank === 9 - rankIdx;
+
             const pieceRadius = Math.min(cellW, cellH) * 0.4;
 
             const isCheckmatedGeneral =
@@ -465,8 +481,13 @@ export function XiangqiBoard({
                           : undefined,
                     transition: "transform 150ms ease",
                     cursor: isOwnPiece ? "pointer" : undefined,
-                    // Shake animation via CSS class
-                    animation: isShaking ? "piece-shake 200ms ease" : undefined,
+                    // Shake or place-bounce animation
+                    animation: isShaking
+                      ? "piece-shake 200ms ease"
+                      : isPlaceBounce
+                        ? "place-bounce 100ms ease-out"
+                        : undefined,
+                    transformOrigin: isPlaceBounce ? `${dx}px ${dy}px` : undefined,
                   }}
                   onMouseEnter={() => {
                     if (isOwnPiece) setHoveredSquare({ file: fileIdx, rank });
