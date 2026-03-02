@@ -52,6 +52,12 @@ export interface WSRequestMove {
   legalMoves: string[]; // UCCI notation, e.g. ["h2e2", "b0c2"]
   moveNumber: number;
   gameHistory: string[];
+  /** True for the very first move of the game (Opening Statement prompt) */
+  isFirstMove?: boolean;
+  /** High-value piece captured by opponent last turn (Grudge Memory prompt) */
+  lastCapturedPiece?: string;
+  /** Side that captured (opponent's side) */
+  lastCapturedBy?: Side;
 }
 
 export interface WSRequestCommentary {
@@ -184,9 +190,9 @@ export interface MoveRecord {
 export type Mood =
   | "confident"
   | "focused"
+  | "neutral"
   | "nervous"
   | "desperate"
-  | "dominant"
   | "overconfident";
 
 export interface MoodInfo {
@@ -218,6 +224,13 @@ export interface GameResult {
     | "resignation";
 }
 
+/** Phases of the three-phase turn sequence */
+export type ThinkingPhase =
+  | "deliberation"   // Phase 1: text streams in
+  | "decision_glow"  // Phase 2a: mood-colored glow (300ms)
+  | "sacred_beat"    // Phase 2b: 200ms of silence — NO animation
+  | "revealing";     // Phase 3: piece moves + reaction commentary
+
 export interface XiangqiGameState {
   mode: AppMode;
   fen: string;
@@ -237,7 +250,7 @@ export interface XiangqiGameState {
   mood: { red: Mood; black: Mood };
   speed: SpeedSetting;
   isPaused: boolean;
-  thinking: { player: Side; phase: "deliberation" | "revealing" } | null;
+  thinking: { player: Side; phase: ThinkingPhase } | null;
   deliberation: string; // current streamed reasoning text
   players: { red: PlayerConfig; black: PlayerConfig };
   gameDuration: number | null;

@@ -109,6 +109,40 @@ describe("buildTurnPrompt", () => {
     expect(prompt).not.toContain("a, b");
     expect(prompt).toContain("c, d, e, f, g, h");
   });
+
+  it("includes Opening Statement for first move", () => {
+    const prompt = buildTurnPrompt(fen, legalMoves, 1, [], { isFirstMove: true });
+    expect(prompt).toContain("OPENING MOVE");
+    expect(prompt).toContain("Introduce yourself dramatically");
+  });
+
+  it("omits Opening Statement when not first move", () => {
+    const prompt = buildTurnPrompt(fen, legalMoves, 5, []);
+    expect(prompt).not.toContain("OPENING MOVE");
+  });
+
+  it("includes Grudge Memory when opponent captured high-value piece", () => {
+    const prompt = buildTurnPrompt(fen, legalMoves, 8, ["h2e2"], {
+      lastCapturedPiece: "Chariot",
+      lastCapturedBy: "black",
+    });
+    expect(prompt).toContain("captured your Chariot");
+  });
+
+  it("omits Grudge Memory when no capture info", () => {
+    const prompt = buildTurnPrompt(fen, legalMoves, 8, ["h2e2"]);
+    expect(prompt).not.toContain("captured your");
+  });
+
+  it("includes both Opening Statement and Grudge Memory when both apply", () => {
+    const prompt = buildTurnPrompt(fen, legalMoves, 2, ["h2e2"], {
+      isFirstMove: true,
+      lastCapturedPiece: "Cannon",
+      lastCapturedBy: "red",
+    });
+    expect(prompt).toContain("OPENING MOVE");
+    expect(prompt).toContain("captured your Cannon");
+  });
 });
 
 describe("buildRetryPrompt", () => {

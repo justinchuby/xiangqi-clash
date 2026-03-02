@@ -6,23 +6,23 @@
  */
 
 import { ThinkingBubble } from "./ThinkingBubble";
-import type { Side, PlayerConfig, Mood, PieceType } from "../types";
+import type { Side, PlayerConfig, Mood, PieceType, ThinkingPhase } from "../types";
 import { RED_CHARS, BLACK_CHARS } from "../types";
 
 const MOOD_CONFIG: Record<Mood, { emoji: string; label: string }> = {
-  dominant: { emoji: "😎", label: "Dominant" },
-  confident: { emoji: "😐", label: "Confident" },
-  focused: { emoji: "🧐", label: "Focused" },
+  confident: { emoji: "😎", label: "Confident" },
+  focused: { emoji: "🤔", label: "Focused" },
+  neutral: { emoji: "😐", label: "Neutral" },
   nervous: { emoji: "😰", label: "Nervous" },
   desperate: { emoji: "😱", label: "Desperate" },
   overconfident: { emoji: "😏", label: "Overconfident" },
 };
 
 const MOOD_BAR: Record<Mood, number> = {
-  dominant: 95,
-  confident: 70,
-  focused: 55,
-  nervous: 35,
+  confident: 90,
+  focused: 70,
+  neutral: 50,
+  nervous: 30,
   desperate: 10,
   overconfident: 80,
 };
@@ -35,7 +35,7 @@ export interface PlayerCardProps {
   playerColor: Side;
   isActive: boolean;
   isThinking: boolean;
-  thinkingPhase: "deliberation" | "revealing" | null;
+  thinkingPhase: ThinkingPhase | null;
   thinkingTime: number | null;
   mood: Mood;
   capturedPieces: string[];
@@ -64,6 +64,15 @@ export function PlayerCard({
   const charMap = playerColor === "red" ? RED_CHARS : BLACK_CHARS;
 
   const isOverconfident = mood === "overconfident";
+  const isDecisionPhase =
+    thinkingPhase === "decision_glow" || thinkingPhase === "sacred_beat";
+
+  // During decision_glow/sacred_beat, use mood-colored glow instead of player color
+  const glowShadow = isDecisionPhase
+    ? `0 0 32px color-mix(in srgb, ${moodColor} 50%, transparent), 0 0 8px color-mix(in srgb, ${moodColor} 30%, transparent)`
+    : isActive
+      ? `0 0 20px color-mix(in srgb, ${playerPrimary} 20%, transparent)`
+      : undefined;
 
   return (
     <div className="relative">
@@ -80,11 +89,9 @@ export function PlayerCard({
         className="rounded-xl p-4 transition-all duration-300"
         style={{
           background: "var(--bg-secondary)",
-          border: `2px solid ${isActive ? playerPrimary : "var(--border-subtle)"}`,
-          boxShadow: isActive
-            ? `0 0 20px color-mix(in srgb, ${playerPrimary} 20%, transparent)`
-            : undefined,
-          animation: isOverconfident
+          border: `2px solid ${isDecisionPhase ? moodColor : isActive ? playerPrimary : "var(--border-subtle)"}`,
+          boxShadow: glowShadow,
+          animation: isOverconfident && !isDecisionPhase
             ? "overconfident-flicker 1.5s ease-in-out infinite"
             : undefined,
         }}

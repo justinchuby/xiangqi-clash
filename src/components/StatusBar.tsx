@@ -6,7 +6,7 @@
  * thinking pulse animation, ACP connection status.
  */
 
-import type { Side, GameStatus, GameResult } from "../types";
+import type { Side, GameStatus, GameResult, ThinkingPhase } from "../types";
 
 export interface StatusBarProps {
   status: GameStatus;
@@ -14,7 +14,7 @@ export interface StatusBarProps {
   currentTurn: Side;
   acpAvailable: boolean;
   isCheck: boolean;
-  thinking: { player: Side; phase: "deliberation" | "revealing" } | null;
+  thinking: { player: Side; phase: ThinkingPhase } | null;
   gameResult: GameResult | null;
 }
 
@@ -48,8 +48,13 @@ function getStateLabel(
   }
 
   if (thinking) {
+    const phaseText =
+      thinking.phase === "deliberation" ? "Thinking..." :
+      thinking.phase === "decision_glow" ? "Deciding..." :
+      thinking.phase === "sacred_beat" ? "..." :
+      "Moving...";
     return {
-      text: thinking.phase === "deliberation" ? "Thinking..." : "Moving...",
+      text: phaseText,
       pulse: thinking.phase === "deliberation",
     };
   }

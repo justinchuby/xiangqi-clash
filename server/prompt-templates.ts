@@ -54,16 +54,39 @@ export function buildTurnPrompt(
   legalMoves: string[],
   moveNumber: number,
   gameHistory: string[],
+  options?: {
+    isFirstMove?: boolean;
+    lastCapturedPiece?: string; // e.g. "Chariot", "Cannon"
+    lastCapturedBy?: "red" | "black";
+  },
 ): string {
   const historyStr =
     gameHistory.length > 0
       ? `\nRecent moves: ${gameHistory.slice(-6).join(", ")}`
       : "";
 
+  const extras: string[] = [];
+
+  // Opening Statement: first move gets a dramatic introduction prompt
+  if (options?.isFirstMove) {
+    extras.push(
+      "This is your OPENING MOVE. Introduce yourself dramatically in your reasoning — set the tone for the entire game.",
+    );
+  }
+
+  // Grudge Memory: losing a high-value piece triggers emotional continuity
+  if (options?.lastCapturedPiece && options?.lastCapturedBy) {
+    extras.push(
+      `Your opponent just captured your ${options.lastCapturedPiece}. React to this loss in your reasoning.`,
+    );
+  }
+
+  const extrasStr = extras.length > 0 ? `\n\n${extras.join("\n")}` : "";
+
   return `Turn ${moveNumber}. Board position (FEN): ${fen}
 ${historyStr}
 Legal moves: ${legalMoves.join(", ")}
-
+${extrasStr}
 Choose your move. Respond with ONLY the JSON object.`;
 }
 

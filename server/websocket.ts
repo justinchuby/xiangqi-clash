@@ -186,6 +186,9 @@ async function handleRequestMove(
     moveNumber,
     gameHistory,
     motto,
+    isFirstMove: moveNumber === 1 || moveNumber === 2,
+    lastCapturedPiece: message.lastCapturedPiece as string | undefined,
+    lastCapturedBy: message.lastCapturedBy as "red" | "black" | undefined,
   };
 
   const startTime = Date.now();

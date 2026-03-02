@@ -29,6 +29,10 @@ export interface MottoEditorProps {
   rivalReady: boolean;
   /** Suggested rival name from LLM */
   rivalName: string;
+  /** Pre-fill user motto from previous game (New Champions flow) */
+  initialMotto?: string;
+  /** Pre-fill user side from previous game */
+  initialSide?: Side;
 }
 
 // TODO: Dev 3 — wire these into the config flow
@@ -43,6 +47,8 @@ export interface MottoEditorProps {
 //   motto: "",
 //   side: "black",
 // };
+
+const DEFAULT_MOTTO = "Play with honor and strategy";
 
 const QUICK_START_RED: PlayerConfig = {
   name: "Red Champion",
@@ -63,10 +69,12 @@ export function MottoEditor({
   rivalMottoStream,
   rivalReady,
   rivalName,
+  initialMotto,
+  initialSide,
 }: MottoEditorProps) {
-  const [screen, setScreen] = useState<ConfigScreen>("landing");
-  const [userSide, setUserSide] = useState<Side>("red");
-  const [userMotto, setUserMotto] = useState("");
+  const [screen, setScreen] = useState<ConfigScreen>(initialMotto ? "configure" : "landing");
+  const [userSide, setUserSide] = useState<Side>(initialSide ?? "red");
+  const [userMotto, setUserMotto] = useState(initialMotto ?? DEFAULT_MOTTO);
   const [rivalMotto, setRivalMotto] = useState("");
   const [isEditingRival, setIsEditingRival] = useState(false);
   const [speed, setSpeed] = useState<SpeedSetting>("medium");
@@ -261,7 +269,7 @@ export function MottoEditor({
                   setUserMotto(e.target.value);
                 }
               }}
-              placeholder="Enter a motto that defines your champion's spirit..."
+              placeholder="Enter a motto to shape your AI's personality..."
               className="w-full h-[72px] p-3.5 rounded-xl text-lg resize-none"
               style={{
                 background: "var(--bg-tertiary)",

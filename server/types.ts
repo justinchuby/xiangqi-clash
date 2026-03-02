@@ -49,6 +49,12 @@ export interface MoveRequest {
   moveNumber: number;
   gameHistory: string[];
   motto: string;
+  /** True for the first move of the game — triggers Opening Statement prompt */
+  isFirstMove?: boolean;
+  /** Name of a high-value piece the opponent captured last turn */
+  lastCapturedPiece?: string;
+  /** Side that captured (the opponent's side) */
+  lastCapturedBy?: "red" | "black";
 }
 
 /** Commentary request passed to the ACP bridge */

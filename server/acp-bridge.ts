@@ -29,14 +29,14 @@ import { getFallbackMoveCommentary } from "./fallback-commentary.js";
 // === Constants ===
 
 const DEFAULT_CONFIG: ACPBridgeConfig = {
-  timeoutMs: 10_000,
+  timeoutMs: 30_000,
   maxRetries: 3,
 };
 
-/** Decreasing timeout per retry attempt — limits worst case to ~20s instead of 40s */
+/** Decreasing timeout per retry attempt — limits worst case to ~60s instead of 20s */
 function getRetryTimeout(baseTimeout: number, attempt: number): number {
-  const timeouts = [baseTimeout, 5_000, 3_000, 2_000];
-  return timeouts[attempt] ?? 2_000;
+  const timeouts = [baseTimeout, 20_000, 10_000, 5_000];
+  return timeouts[attempt] ?? 5_000;
 }
 
 // === ACP Process Management ===
@@ -137,18 +137,22 @@ export async function initACPBridge(): Promise<boolean> {
           }
 
           // Response to our request (has id, no method)
-          if (response.id !== undefined && pendingRequests.has(response.id)) {
-            const pending = pendingRequests.get(response.id)!;
-            clearTimeout(pending.timer);
-            pendingRequests.delete(response.id);
-            if (response.error) {
-              pending.reject(new Error(response.error.message ?? "ACP error"));
+          if (response.id !== undefined && !response.method) {
+            if (pendingRequests.has(response.id)) {
+              const pending = pendingRequests.get(response.id)!;
+              clearTimeout(pending.timer);
+              pendingRequests.delete(response.id);
+              if (response.error) {
+                pending.reject(new Error(response.error.message ?? "ACP error"));
+              } else {
+                pending.resolve(
+                  typeof response.result === "string"
+                    ? response.result
+                    : JSON.stringify(response.result),
+                );
+              }
             } else {
-              pending.resolve(
-                typeof response.result === "string"
-                  ? response.result
-                  : JSON.stringify(response.result),
-              );
+              console.warn(`[ACP] Received response for unknown/expired request id=${response.id}`);
             }
           }
         } catch {
@@ -246,6 +250,7 @@ function sendACPRequest(
     const request = JSON.stringify({ jsonrpc: "2.0", id, method, params });
 
     const timer = setTimeout(() => {
+      console.warn(`[ACP] Request id=${id} method=${method} timed out after ${timeoutMs}ms. Pending: [${[...pendingRequests.keys()].join(",")}]`);
       pendingRequests.delete(id);
       reject(new Error(`ACP request timed out after ${timeoutMs}ms`));
     }, timeoutMs);
@@ -331,6 +336,11 @@ export async function requestMove(
     request.legalMoves,
     request.moveNumber,
     request.gameHistory,
+    {
+      isFirstMove: request.isFirstMove,
+      lastCapturedPiece: request.lastCapturedPiece,
+      lastCapturedBy: request.lastCapturedBy,
+    },
   );
 
   const messages: ACPMessage[] = [
