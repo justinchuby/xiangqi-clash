@@ -61,6 +61,8 @@ export interface MoveRequest {
   opponentMoveQuality?: string;
   /** Opponent's last move eval delta in centipawns */
   opponentEvalDelta?: number;
+  /** Game config for human-awareness (passed through to prompt builder) */
+  gameConfig?: GameConfig;
 }
 
 /** Commentary request passed to the ACP bridge */
@@ -78,6 +80,8 @@ export interface CommentaryRequest {
   moveQuality?: string;
   /** Eval delta from mover's perspective in centipawns */
   evalDelta?: number;
+  /** Game config for human-awareness (passed through to prompt builder) */
+  gameConfig?: GameConfig;
 }
 
 /** Rival motto request passed to the ACP bridge */
@@ -95,4 +99,29 @@ export interface FallbackContext {
   capturedPiece?: string;
   /** Move quality classification — triggers quality-aware voice lines when notable */
   moveQuality?: string;
+  /** Whether this is a human player's move (for AI reaction commentary) */
+  isHumanMove?: boolean;
+}
+
+/** Game configuration per connection — set once before game starts */
+export interface GameConfig {
+  /** 'ai_vs_ai' (spectator) or 'human_vs_ai' (play mode) */
+  gameMode: "ai_vs_ai" | "human_vs_ai";
+  /** Which side the human plays (only set in human_vs_ai mode) */
+  humanSide?: "red" | "black";
+  /** Human's chosen archetype (for visual identity + AI narrative) */
+  humanArchetypeId?: string;
+}
+
+/** Human move message from client */
+export interface HumanMoveMessage {
+  from: string; // UCCI square e.g. "a0"
+  to: string;   // UCCI square e.g. "a1"
+  player: "red" | "black";
+  fen: string;
+  moveNumber: number;
+  gameHistory: string[];
+  isCapture: boolean;
+  isCheck: boolean;
+  capturedPiece?: string;
 }

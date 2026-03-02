@@ -7,6 +7,10 @@
  */
 
 import type { ArchetypeId } from "./archetype-roster.js";
+import { ARCHETYPE_CORES, isValidArchetypeId } from "../shared/archetype-constants.js";
+
+// Re-export for test access
+export { isValidArchetypeId };
 
 // === Archetype Behavioral Profiles ===
 
@@ -127,10 +131,41 @@ function escapePromptText(text: string): string {
   return text.replace(/</g, "＜").replace(/>/g, "＞");
 }
 
+// === Human-Awareness Prompt Block ===
+
+/**
+ * Build the human-awareness section injected into AI's system prompt
+ * when playing against a human. Uses second-person address and references
+ * the human's chosen archetype for narrative depth.
+ *
+ * RT proposal — unanimous team consensus.
+ */
+export function buildHumanAwarenessBlock(humanArchetypeId?: string): string {
+  let archetypeLine = "";
+  if (humanArchetypeId && isValidArchetypeId(humanArchetypeId)) {
+    const core = ARCHETYPE_CORES[humanArchetypeId];
+    archetypeLine = `\nYour human opponent identifies as ${core.name} (${core.seal}). Reference this in your commentary when relevant.`;
+  }
+
+  return `<human_opponent>
+You are playing against a HUMAN opponent, not another AI.${archetypeLine}
+Address them directly — use 'you' and 'your', not 'my opponent.'
+Acknowledge surprising moves — humans are unpredictable.
+Show respect when they outplay you. Show personality when they stumble.
+Your deliberation is visible to the human — they can read your thoughts.
+</human_opponent>`;
+}
+
 export function buildSystemPrompt(
   motto: string,
   side: "red" | "black",
   archetypeId?: ArchetypeId,
+  options?: {
+    /** When true, inject human-awareness prompt block */
+    isHumanOpponent?: boolean;
+    /** The human's chosen archetype (for narrative reference) */
+    humanArchetypeId?: string;
+  },
 ): string {
   const safeMotto = escapePromptText(motto);
   const archetypeBlock = getArchetypeProfile(archetypeId);
@@ -138,8 +173,12 @@ export function buildSystemPrompt(
     ? `\n${archetypeBlock}\n\nIMPORTANT: The archetype above defines your PLAY STYLE and VOICE.\nStay in character — your move choices, reasoning, and commentary should reflect this archetype.\n`
     : "";
 
+  const humanSection = options?.isHumanOpponent
+    ? `\n${buildHumanAwarenessBlock(options.humanArchetypeId)}\n`
+    : "";
+
   return `You are an expert Xiangqi (Chinese Chess) AI player on the ${side} side.
-${archetypeSection}
+${archetypeSection}${humanSection}
 <personality>
 ${safeMotto}
 </personality>
@@ -248,10 +287,17 @@ export function buildCommentaryPrompt(
   capturedPiece?: string,
   moveQuality?: string,
   evalDelta?: number,
+  options?: {
+    /** When true, the move was made by a human — use second-person address */
+    isHumanMove?: boolean;
+  },
 ): string {
+  const isHuman = options?.isHumanMove ?? false;
+  const moverLabel = isHuman ? "your human opponent" : "Your opponent";
+
   const context: string[] = [];
   if (isCapture && capturedPiece) context.push(`captured a ${capturedPiece}`);
-  if (isCheck) context.push("put the opponent in check");
+  if (isCheck) context.push(isHuman ? "put you in check" : "put the opponent in check");
   const contextStr = context.length > 0 ? ` (${context.join(", ")})` : "";
 
   // Quality-aware context for richer commentary
@@ -261,9 +307,13 @@ export function buildCommentaryPrompt(
     qualityStr = `\nThe previous move was classified as: ${moveQuality} (${sign}${evalDelta ?? 0}cp swing). This is a heuristic positional assessment, not engine analysis. Let this inform the emotional tone of your reaction.`;
   }
 
-  return `Turn ${moveNumber}: Your opponent played ${move}${contextStr}.
+  const addressHint = isHuman
+    ? "\nThis is a HUMAN player's move. Address them directly using 'you/your' in your reaction."
+    : "";
+
+  return `Turn ${moveNumber}: ${moverLabel} played ${move}${contextStr}.
 Board position: ${fen}
-${qualityStr}
+${qualityStr}${addressHint}
 React to this move IN CHARACTER. Respond with ONLY a JSON object:
 {
   "commentary": "<your reaction, 1-2 sentences>",

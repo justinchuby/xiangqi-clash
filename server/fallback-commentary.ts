@@ -347,6 +347,61 @@ const GENERIC_QUALITY_TEMPLATES: Record<string, string[]> = {
   ],
 };
 
+// === Human-move reaction templates ===
+
+/**
+ * Second-person reaction templates used when the AI reacts to a HUMAN player's move.
+ * These use 'you/your' for personal address — the AI is talking TO the human.
+ */
+const HUMAN_REACTION_TEMPLATES: Record<string, string[]> = {
+  capture: [
+    "Bold capture! You're playing with confidence.",
+    "You took that piece decisively. I see your intent.",
+    "Your exchange shifts the board — let's see if it holds.",
+    "A capture that shows your hand. Interesting choice.",
+  ],
+  check: [
+    "Check! You're pushing me hard.",
+    "A direct check — you're not holding back.",
+    "You've put my General under pressure. Well played.",
+    "Check! Your aggression is noted.",
+  ],
+  cannon_capture: [
+    "Your Cannon strikes through the screen — impressive!",
+    "You found the Cannon line! That's the kind of move I respect.",
+    "A classic Cannon capture. You know your Xiangqi.",
+  ],
+  quiet: [
+    "A quiet move. Are you setting something up?",
+    "Interesting — you chose patience over action.",
+    "You're developing slowly. I wonder what you're planning.",
+    "A subtle move. Let's see where this goes.",
+  ],
+  advance: [
+    "You're pushing forward. I like the aggression.",
+    "An ambitious advance — you're claiming territory.",
+    "You march forward with purpose. Let's see if you can hold it.",
+  ],
+  retreat: [
+    "Pulling back? Wise — or are you luring me in?",
+    "A retreat. Careful, or I'll seize the initiative.",
+    "You regroup. Patience can be a weapon too.",
+  ],
+};
+
+/**
+ * Get a human-reaction commentary line based on move type.
+ * Uses second-person address for personal feel.
+ */
+function getHumanReactionCommentary(moveType: string): string {
+  const templates = HUMAN_REACTION_TEMPLATES[moveType] ?? HUMAN_REACTION_TEMPLATES.quiet;
+  return templates[Math.floor(Math.random() * templates.length)];
+}
+
+/** Total count of human reaction templates */
+export const HUMAN_REACTION_TEMPLATE_COUNT = Object.values(HUMAN_REACTION_TEMPLATES)
+  .reduce((sum, arr) => sum + arr.length, 0);
+
 /**
  * Try to get a quality-aware commentary line.
  * Returns null if moveQuality is not notable or no match found.
@@ -388,6 +443,14 @@ function getQualityCommentary(
  * If archetypeId is provided, occasionally uses archetype-voiced alternatives.
  */
 export function getFallbackCommentary(context: FallbackContext): string {
+  // Human-move reactions use second-person templates for personal address
+  if (context.isHumanMove) {
+    // Quality-aware still takes priority for notable human moves
+    const qualityLine = getQualityCommentary(context.moveQuality, context.archetypeId);
+    if (qualityLine) return qualityLine;
+    return getHumanReactionCommentary(context.moveType);
+  }
+
   // Quality-aware commentary takes priority for notable moves
   const qualityLine = getQualityCommentary(context.moveQuality, context.archetypeId);
   if (qualityLine) {
@@ -432,4 +495,5 @@ export const TOTAL_TEMPLATE_COUNT =
   ADVANCE_TEMPLATES.length +
   RETREAT_TEMPLATES.length +
   QUIET_TEMPLATES.length +
-  FALLBACK_MOVE_TEMPLATES.length;
+  FALLBACK_MOVE_TEMPLATES.length +
+  HUMAN_REACTION_TEMPLATE_COUNT;

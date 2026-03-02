@@ -20,7 +20,7 @@ import {
 import { getFallbackCommentary, classifyMoveType } from "./fallback-commentary.js";
 import { analyzePosition, crossValidateLegalMoves } from "./move-validator.js";
 import { isValidArchetypeId, type ArchetypeId } from "./archetype-roster.js";
-import type { MoveRequest, CommentaryRequest } from "./types.js";
+import type { MoveRequest, CommentaryRequest, GameConfig } from "./types.js";
 import { VALID_QUALITIES } from "./constants.js";
 
 /** Player mottos keyed by connection — set during HELLO or config */
@@ -31,6 +31,9 @@ const connectionArchetypes = new WeakMap<WebSocket, { red?: ArchetypeId; black?:
 
 /** Guard against concurrent move requests per connection */
 const connectionProcessing = new WeakSet<WebSocket>();
+
+/** Game configuration per connection — mode, human side, human archetype */
+const connectionGameConfig = new WeakMap<WebSocket, GameConfig>();
 
 // === Input Validation ===
 
@@ -85,12 +88,20 @@ export async function handleWSMessage(
       handleSetMottos(socket, message);
       break;
 
+    case "SET_GAME_CONFIG":
+      handleSetGameConfig(socket, message);
+      break;
+
     case "REQUEST_MOVE":
       await handleRequestMove(socket, message);
       break;
 
     case "REQUEST_COMMENTARY":
       await handleRequestCommentary(socket, message);
+      break;
+
+    case "HUMAN_MOVE":
+      await handleHumanMove(socket, message);
       break;
 
     case "GENERATE_RIVAL":
@@ -125,6 +136,31 @@ function handleSetMottos(socket: WebSocket, message: Record<string, unknown>): v
   connectionArchetypes.set(socket, { red: redArchetype, black: blackArchetype });
 
   sendJSON(socket, { type: "STATUS", message: "Mottos set", acpAvailable: isACPAvailable() });
+}
+
+function handleSetGameConfig(socket: WebSocket, message: Record<string, unknown>): void {
+  const gameMode = message.gameMode === "human_vs_ai" ? "human_vs_ai" : "ai_vs_ai";
+  const humanSide = validatePlayer(message.humanSide) ? message.humanSide : undefined;
+  const humanArchetypeId = isValidArchetypeId(message.humanArchetypeId)
+    ? (message.humanArchetypeId as string)
+    : undefined;
+
+  // In human_vs_ai mode, humanSide is required
+  if (gameMode === "human_vs_ai" && !humanSide) {
+    sendJSON(socket, { type: "ERROR", message: "humanSide is required for human_vs_ai mode" });
+    return;
+  }
+
+  const config: GameConfig = { gameMode, humanSide, humanArchetypeId };
+  connectionGameConfig.set(socket, config);
+
+  sendJSON(socket, {
+    type: "GAME_CONFIG_ACK",
+    gameMode,
+    humanSide,
+    humanArchetypeId,
+    boardOrientation: humanSide ?? "red",
+  });
 }
 
 async function handleRequestMove(
@@ -217,6 +253,7 @@ async function handleRequestMove(
     lastCapturedBy,
     opponentMoveQuality,
     opponentEvalDelta,
+    gameConfig: connectionGameConfig.get(socket),
   };
 
   const startTime = Date.now();
@@ -285,6 +322,11 @@ async function handleRequestCommentary(
   const motto = mottos?.[player] ?? "Play with honor and strategy.";
   const archetypes = connectionArchetypes.get(socket);
   const archetypeId = archetypes?.[player];
+  const gameConfig = connectionGameConfig.get(socket);
+
+  // Determine if this commentary request is about a human's move
+  const isHumanMove = gameConfig?.gameMode === "human_vs_ai" &&
+    gameConfig.humanSide === player;
 
   if (isACPAvailable()) {
     const commentaryReq: CommentaryRequest = {
@@ -299,6 +341,7 @@ async function handleRequestCommentary(
       archetypeId,
       moveQuality,
       evalDelta,
+      gameConfig,
     };
 
     const result = await requestCommentary(commentaryReq);
@@ -318,6 +361,7 @@ async function handleRequestCommentary(
       archetypeId,
       capturedPiece,
       moveQuality,
+      isHumanMove,
     });
     sendJSON(socket, {
       type: "COMMENTARY_RESULT",
@@ -326,6 +370,117 @@ async function handleRequestCommentary(
       confidence: 0.5,
     });
   }
+}
+
+/**
+ * Handle a human player's move.
+ * Validates the move, broadcasts it to clients, and generates fallback commentary.
+ * The client is responsible for triggering the AI's turn after receiving HUMAN_MOVE_RESULT.
+ */
+async function handleHumanMove(
+  socket: WebSocket,
+  message: Record<string, unknown>,
+): Promise<void> {
+  const gameConfig = connectionGameConfig.get(socket);
+  if (!gameConfig || gameConfig.gameMode !== "human_vs_ai") {
+    sendJSON(socket, { type: "ERROR", message: "HUMAN_MOVE requires human_vs_ai game mode — send SET_GAME_CONFIG first" });
+    return;
+  }
+
+  if (!validatePlayer(message.player)) {
+    sendJSON(socket, { type: "ERROR", message: "Invalid player — must be 'red' or 'black'" });
+    return;
+  }
+  const player = message.player;
+
+  // Only the human side can send HUMAN_MOVE
+  if (player !== gameConfig.humanSide) {
+    sendJSON(socket, { type: "ERROR", message: `Only the human side (${gameConfig.humanSide}) can send HUMAN_MOVE` });
+    return;
+  }
+
+  const from = String(message.from ?? "");
+  const to = String(message.to ?? "");
+  if (!UCCI_MOVE_PATTERN.test(from + to.slice(0, 2)) && !(from.length === 2 && to.length === 2)) {
+    // Validate individual squares (letter a-i + digit 0-9)
+    sendJSON(socket, { type: "ERROR", message: "Invalid from/to squares" });
+    return;
+  }
+  const SQUARE_PATTERN = /^[a-i]\d$/;
+  if (!SQUARE_PATTERN.test(from) || !SQUARE_PATTERN.test(to)) {
+    sendJSON(socket, { type: "ERROR", message: "Invalid square format — must be [a-i][0-9]" });
+    return;
+  }
+
+  const ucci = from + to;
+
+  const fen = String(message.fen ?? "");
+  if (fen.length > MAX_FEN_LENGTH) {
+    sendJSON(socket, { type: "ERROR", message: `FEN too long (max ${MAX_FEN_LENGTH} chars)` });
+    return;
+  }
+
+  // Validate the move is legal using server-side position analysis
+  const position = analyzePosition(fen);
+  if (!position.valid) {
+    sendJSON(socket, { type: "ERROR", message: `Invalid position: ${position.error}` });
+    return;
+  }
+  if (position.isGameOver) {
+    sendJSON(socket, { type: "ERROR", message: "Game is already over in this position" });
+    return;
+  }
+
+  // Verify the move is in the server's legal move list
+  const crossCheck = crossValidateLegalMoves(fen, [ucci]);
+  const serverMoves = crossCheck.serverMoves;
+  if (!serverMoves.includes(ucci)) {
+    sendJSON(socket, { type: "ERROR", message: `Illegal move: ${ucci}` });
+    return;
+  }
+
+  const moveNumber = Number(message.moveNumber ?? 1);
+  const isCapture = Boolean(message.isCapture);
+  const isCheck = Boolean(message.isCheck);
+
+  const VALID_PIECE_NAMES = new Set(["General", "Advisor", "Elephant", "Horse", "Chariot", "Cannon", "Soldier"]);
+  const rawCapturedPiece = typeof message.capturedPiece === "string" ? message.capturedPiece : undefined;
+  const capturedPiece = rawCapturedPiece && VALID_PIECE_NAMES.has(rawCapturedPiece) ? rawCapturedPiece : undefined;
+
+  // Generate fallback commentary for the human's move (AI reacting to human)
+  const aiSide = gameConfig.humanSide === "red" ? "black" : "red";
+  const aiMottos = connectionMottos.get(socket);
+  const aiMotto = aiMottos?.[aiSide] ?? "Play with honor and strategy.";
+  const aiArchetypes = connectionArchetypes.get(socket);
+  const aiArchetypeId = aiArchetypes?.[aiSide];
+
+  const moveType = classifyMoveType(isCapture, isCheck, false);
+
+  // Validate move quality context
+  const rawMoveQuality = typeof message.moveQuality === "string" ? message.moveQuality : undefined;
+  const moveQuality = rawMoveQuality && VALID_QUALITIES.has(rawMoveQuality) ? rawMoveQuality : undefined;
+
+  const commentary = getFallbackCommentary({
+    moveType,
+    player: aiSide, // AI is the one reacting
+    motto: aiMotto,
+    archetypeId: aiArchetypeId,
+    capturedPiece,
+    moveQuality,
+    isHumanMove: true,
+  });
+
+  sendJSON(socket, {
+    type: "HUMAN_MOVE_RESULT",
+    player,
+    move: ucci,
+    moveNumber,
+    isCapture,
+    isCheck,
+    capturedPiece,
+    commentary,
+    commentaryPlayer: aiSide,
+  });
 }
 
 async function handleGenerateRival(

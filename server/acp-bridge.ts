@@ -406,7 +406,12 @@ export async function requestMove(
   }
 
   const validatedArchetype = isValidArchetypeId(request.archetypeId) ? request.archetypeId : undefined;
-  const systemPrompt = buildSystemPrompt(request.motto, request.player, validatedArchetype);
+  const gc = request.gameConfig;
+  const isHumanOpponent = gc?.gameMode === "human_vs_ai" && gc.humanSide !== request.player;
+  const systemPrompt = buildSystemPrompt(request.motto, request.player, validatedArchetype, {
+    isHumanOpponent,
+    humanArchetypeId: isHumanOpponent ? gc?.humanArchetypeId : undefined,
+  });
   const turnPrompt = buildTurnPrompt(
     request.fen,
     request.legalMoves,
@@ -514,7 +519,16 @@ export async function requestCommentary(
   }
 
   const validatedArchetype = isValidArchetypeId(request.archetypeId) ? request.archetypeId : undefined;
-  const systemPrompt = buildSystemPrompt(request.motto, request.player, validatedArchetype);
+  const gc2 = request.gameConfig;
+  const isHumanOpp = gc2?.gameMode === "human_vs_ai" && gc2.humanSide !== request.player;
+  const systemPrompt = buildSystemPrompt(request.motto, request.player, validatedArchetype, {
+    isHumanOpponent: isHumanOpp,
+    humanArchetypeId: isHumanOpp ? gc2?.humanArchetypeId : undefined,
+  });
+
+  // Determine if this is a human move being commented on by the AI
+  const isHumanMove = gc2?.gameMode === "human_vs_ai" && gc2.humanSide === request.player;
+
   const commentaryPrompt = buildCommentaryPrompt(
     request.move,
     request.fen,
@@ -524,6 +538,7 @@ export async function requestCommentary(
     request.capturedPiece,
     request.moveQuality,
     request.evalDelta,
+    { isHumanMove },
   );
 
   try {
