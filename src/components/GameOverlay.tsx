@@ -24,6 +24,10 @@ export interface GameOverlayProps {
   winnerAuraColor?: string;
   /** Player configs for personalized game-over copy */
   players?: { red: { name: string; isHuman?: boolean }; black: { name: string; isHuman?: boolean } };
+  /** Personalized "Next Challenge" line from match history */
+  nextChallenge?: string | null;
+  /** Open the stats overlay */
+  onOpenStats?: () => void;
 }
 
 function formatDuration(seconds: number): string {
@@ -60,6 +64,8 @@ export function GameOverlay({
   onQuickRematch,
   winnerAuraColor,
   players,
+  nextChallenge,
+  onOpenStats,
 }: GameOverlayProps) {
   // Paused overlay
   if (status === "paused") {
@@ -195,6 +201,26 @@ export function GameOverlay({
               ✏️ New Champions
             </button>
           </div>
+
+          {/* Next Challenge — personalized retention hook */}
+          {nextChallenge && (
+            <p className="text-sm text-[var(--text-secondary)] mt-4 italic text-center">
+              {nextChallenge}
+            </p>
+          )}
+
+          {/* View Stats link — fades in after 2s delay */}
+          {onOpenStats && (
+            <button
+              onClick={onOpenStats}
+              className="text-sm text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] mt-3 cursor-pointer underline"
+              style={{
+                animation: "fade-in 500ms ease-out 2s both",
+              }}
+            >
+              View Stats →
+            </button>
+          )}
         </div>
       </div>
     );

@@ -4,10 +4,14 @@ import { useWebSocket } from "./hooks/useWebSocket";
 import { getMood } from "./hooks/useMoodState";
 import { useDeliberation } from "./hooks/useDeliberation";
 import { useArchetypeStats } from "./hooks/useArchetypeStats";
+import { useMatchHistory } from "./hooks/useMatchHistory";
+import { usePlayerProfile } from "./hooks/usePlayerProfile";
 import { getArchetype } from "./archetypes";
 import type { ArchetypeId } from "./archetypes";
+import { getNextChallenge } from "./engine/next-challenge";
 import { XiangqiBoard } from "./components/XiangqiBoard";
 import { Layout } from "./components/Layout";
+import { StatsOverlay } from "./components/StatsOverlay";
 import { Header } from "./components/Header";
 import { StatusBar } from "./components/StatusBar";
 import { MottoEditor } from "./components/MottoEditor";
@@ -40,6 +44,13 @@ function App() {
 
   // === Archetype stats ===
   const archetypeStats = useArchetypeStats();
+
+  // === Match history + player profile ===
+  const matchHistory = useMatchHistory();
+  const playerProfile = usePlayerProfile(matchHistory.entries);
+  const [showStats, setShowStats] = useState(false);
+  const handleOpenStats = useCallback(() => setShowStats(true), []);
+  const handleCloseStats = useCallback(() => setShowStats(false), []);
 
   // === WebSocket ===
   const ws = useWebSocket({
@@ -169,16 +180,26 @@ function App() {
 
   // === Config callbacks ===
 
-  // Record archetype stats on game over
+  // Record archetype stats + match history on game over
   useEffect(() => {
     if (game.status === "game_over" && game.gameResult) {
       const redArch = players.red.archetypeId;
       const blackArch = players.black.archetypeId;
       if (redArch && blackArch) {
         archetypeStats.recordResult(redArch, blackArch, game.gameResult.winner);
+        // Record to match history (both Watch and Play modes — P0-B)
+        const humanPlayer = players.red.isHuman ? players.red : players.black.isHuman ? players.black : null;
+        matchHistory.recordMatch({
+          mode: gameMode,
+          redArchetype: redArch,
+          blackArchetype: blackArch,
+          humanSide: humanPlayer?.side,
+          winner: game.gameResult.winner,
+          moveCount: game.moveCount,
+        });
       }
     }
-  }, [game.status, game.gameResult, players, archetypeStats.recordResult]);
+  }, [game.status, game.gameResult, players, archetypeStats.recordResult, matchHistory.recordMatch, gameMode, game.moveCount]);
 
   const handleGenerateRival = useCallback(
     (userMotto: string, userSide: Side) => {
@@ -241,24 +262,44 @@ function App() {
   // === Motto config screen ===
   if (game.status === "landing") {
     return (
-      <MottoEditor
-        onStartGame={handleStartGame}
-        acpAvailable={acpAvailable}
-        onGenerateRival={handleGenerateRival}
-        rivalMottoStream={rivalMottoStream}
-        rivalReady={rivalReady}
-        rivalName={rivalName}
-        initialMotto={players[lastUserSideRef.current].motto || undefined}
-        initialSide={lastUserSideRef.current}
-        initialArchetype={lastUserArchetypeRef.current}
-        getArchetypeRecord={archetypeStats.getRecord}
-        initialMode={gameMode}
-      />
+      <>
+        <MottoEditor
+          onStartGame={handleStartGame}
+          acpAvailable={acpAvailable}
+          onGenerateRival={handleGenerateRival}
+          rivalMottoStream={rivalMottoStream}
+          rivalReady={rivalReady}
+          rivalName={rivalName}
+          initialMotto={players[lastUserSideRef.current].motto || undefined}
+          initialSide={lastUserSideRef.current}
+          initialArchetype={lastUserArchetypeRef.current}
+          getArchetypeRecord={archetypeStats.getRecord}
+          initialMode={gameMode}
+          onOpenStats={handleOpenStats}
+        />
+        <StatsOverlay
+          isOpen={showStats}
+          onClose={handleCloseStats}
+          profile={playerProfile.profile}
+          matchEntries={matchHistory.entries}
+          getArchetypeRecord={archetypeStats.getRecord}
+          favoriteArchetype={playerProfile.favoriteArchetype}
+          favoriteRival={playerProfile.favoriteRival}
+          totalGames={playerProfile.totalGames}
+        />
+      </>
     );
   }
 
+  // === Next Challenge line for game-over ===
+  const nextChallenge = useMemo(
+    () => getNextChallenge(matchHistory.entries),
+    [matchHistory.entries],
+  );
+
   // === Full 3-column layout for active game ===
   return (
+    <>
     <Layout
       header={
         <Header
@@ -269,6 +310,7 @@ function App() {
           onTogglePause={game.isPaused ? game.resumeGame : game.pauseGame}
           onReset={handleNewChampions}
           acpAvailable={acpAvailable}
+          onOpenStats={handleOpenStats}
         />
       }
       leftPanel={
@@ -392,6 +434,8 @@ function App() {
                 red: { name: players.red.name, isHuman: players.red.isHuman },
                 black: { name: players.black.name, isHuman: players.black.isHuman },
               }}
+              nextChallenge={nextChallenge}
+              onOpenStats={handleOpenStats}
             />
           )}
           </div>
@@ -425,6 +469,17 @@ function App() {
         />
       }
     />
+    <StatsOverlay
+      isOpen={showStats}
+      onClose={handleCloseStats}
+      profile={playerProfile.profile}
+      matchEntries={matchHistory.entries}
+      getArchetypeRecord={archetypeStats.getRecord}
+      favoriteArchetype={playerProfile.favoriteArchetype}
+      favoriteRival={playerProfile.favoriteRival}
+      totalGames={playerProfile.totalGames}
+    />
+    </>
   );
 }
 

@@ -13,6 +13,8 @@ export interface HeaderProps {
   onTogglePause: () => void;
   onReset: () => void;
   acpAvailable: boolean;
+  /** Open the stats dashboard overlay */
+  onOpenStats?: () => void;
 }
 
 export function Header({
@@ -23,6 +25,7 @@ export function Header({
   onTogglePause,
   onReset,
   acpAvailable,
+  onOpenStats,
 }: HeaderProps) {
   return (
     <div
@@ -40,6 +43,16 @@ export function Header({
           <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-tertiary)]">
             ⚡ Engine-only mode
           </span>
+        )}
+        {onOpenStats && (
+          <button
+            onClick={onOpenStats}
+            className="text-sm px-2 py-1 rounded cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-colors"
+            aria-label="View battle stats"
+            title="Battle Stats"
+          >
+            📊 Stats
+          </button>
         )}
       </div>
 

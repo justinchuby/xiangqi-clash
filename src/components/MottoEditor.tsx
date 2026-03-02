@@ -43,6 +43,8 @@ export interface MottoEditorProps {
   getArchetypeRecord: (id: ArchetypeId) => ArchetypeWLD;
   /** Initial game mode (for returning from game) */
   initialMode?: import("../types").GameMode;
+  /** Open the stats dashboard overlay */
+  onOpenStats?: () => void;
 }
 
 const DEFAULT_MOTTO = "Play with honor and strategy";
@@ -73,6 +75,7 @@ export function MottoEditor({
   initialArchetype,
   getArchetypeRecord,
   initialMode,
+  onOpenStats,
 }: MottoEditorProps) {
   const [screen, setScreen] = useState<ConfigScreen>(initialMotto ? "configure" : "landing");
   const [userSide, setUserSide] = useState<Side>(initialSide ?? "red");
@@ -106,12 +109,38 @@ export function MottoEditor({
   const handleQuickStart = useCallback(() => {
     const redArch = getRandomArchetype();
     const blackArch = getContrastingArchetype(redArch);
-    onStartGame(
-      { ...QUICK_START_RED, archetypeId: redArch },
-      { ...QUICK_START_BLACK, archetypeId: blackArch },
-      speed,
-    );
-  }, [onStartGame, speed]);
+
+    if (gameMode === "play") {
+      // Quick Start in Play mode: random human config
+      const sides: Side[] = ["red", "black"];
+      const humanSide = sides[Math.floor(Math.random() * 2)];
+      const humanArch = redArch;
+      const aiArch = blackArch;
+      const humanConfig: PlayerConfig = {
+        name: playerName.trim() || "You",
+        motto: "",
+        side: humanSide,
+        archetypeId: humanArch,
+        isHuman: true,
+      };
+      const aiConfig: PlayerConfig = {
+        name: getArchetype(aiArch).name,
+        motto: getArchetype(aiArch).playStyle,
+        side: humanSide === "red" ? "black" : "red",
+        archetypeId: aiArch,
+      };
+      const red = humanSide === "red" ? humanConfig : aiConfig;
+      const black = humanSide === "black" ? humanConfig : aiConfig;
+      onStartGame(red, black, speed);
+    } else {
+      // Quick Start in Watch mode: AI vs AI
+      onStartGame(
+        { ...QUICK_START_RED, archetypeId: redArch },
+        { ...QUICK_START_BLACK, archetypeId: blackArch },
+        speed,
+      );
+    }
+  }, [onStartGame, speed, gameMode, playerName]);
 
   /** Start a human vs AI game */
   const handleStartHumanGame = useCallback(() => {
@@ -256,6 +285,15 @@ export function MottoEditor({
           >
             ⚡ Quick Start
           </button>
+
+          {onOpenStats && (
+            <button
+              onClick={onOpenStats}
+              className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer ml-4"
+            >
+              📊 Battle Stats
+            </button>
+          )}
 
           <div className="mt-6 flex justify-center gap-2">
             {(["slow", "medium", "fast"] as SpeedSetting[]).map((s) => (
