@@ -169,6 +169,34 @@ describe("xiangqi-rules", () => {
     });
   });
 
+  // === FEN validation guard (CR fix: invalid FEN must not crash) ===
+  describe("FEN validation guard", () => {
+    it("getLegalMoves returns empty array for invalid FEN", () => {
+      expect(getLegalMoves("not-a-fen")).toEqual([]);
+      expect(getLegalMoves("")).toEqual([]);
+    });
+
+    it("validateMove returns null for invalid FEN", () => {
+      expect(validateMove("garbage", "h2e2")).toBeNull();
+    });
+
+    it("isGameOver returns false for invalid FEN", () => {
+      expect(isGameOver("garbage")).toBe(false);
+    });
+
+    it("isInCheck returns false for invalid FEN", () => {
+      expect(isInCheck("garbage")).toBe(false);
+    });
+
+    it("getGameResult returns null for invalid FEN", () => {
+      expect(getGameResult("garbage")).toBeNull();
+    });
+
+    it("getRandomLegalMove returns null for invalid FEN", () => {
+      expect(getRandomLegalMove("garbage")).toBeNull();
+    });
+  });
+
   // === UCCI format ===
   describe("UCCI format", () => {
     it("generates moves in 4-char UCCI format", () => {

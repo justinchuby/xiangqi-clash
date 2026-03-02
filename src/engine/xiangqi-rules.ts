@@ -93,9 +93,11 @@ function colorToSide(color: string): Side {
 /**
  * Get all legal moves from a position in UCCI format (e.g. "h2e2").
  * This is THE critical function -- every LLM prompt needs this list.
+ * Returns empty array for invalid FEN (never throws).
  */
 export function getLegalMoves(fen: string): string[] {
-  const pos = positionFromFenStrict(fen);
+  const pos = positionFromFen(fen);
+  if (!pos) return [];
   const dests = pos.allDests();
   const moves: string[] = [];
   for (const [from, toSet] of dests) {
@@ -130,12 +132,12 @@ export function validateMove(
   }
   if (!isLegal) return null;
 
-  // Detect capture before applying
+  // Detect capture before applying — ensure isCapture and capturedPiece are consistent
   const targetPiece = pos.board.get(to);
-  const isCapture = !!targetPiece;
   const capturedPiece = targetPiece
     ? (ROLE_TO_PIECE[targetPiece.role] ?? null)
     : null;
+  const isCapture = capturedPiece !== null;
 
   // Apply move
   pos.play({ from, to });
@@ -197,8 +199,11 @@ export function getGameResult(fen: string): GameResult | null {
       reason: "stalemate",
     };
   }
-
-  return { winner: "draw", reason: "stalemate" };
+  if (pos.isInsufficientMaterial()) {
+    return { winner: "draw", reason: "insufficient_material" };
+  }
+  // is50Moves or any other draw — use repetition as closest match
+  return { winner: "draw", reason: "repetition" };
 }
 
 /** Get the side to move from a FEN string. */
