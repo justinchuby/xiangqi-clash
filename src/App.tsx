@@ -252,6 +252,7 @@ function App() {
       if (milestone.id === "diamond-mind" && lifetimeBrilliants >= 10) unlocked = true;
       if (unlocked) {
         achievedMilestonesRef.current.add(milestone.id);
+        sound.playSound("milestone");
         toastQueue.enqueue({
           emoji: milestone.emoji,
           name: milestone.name,
@@ -267,10 +268,12 @@ function App() {
     if (game.status === "playing" && prevStatusRef.current !== "playing") {
       sound.playSound("gameStart");
     }
-    // Play checkmate sound when game ends with checkmate
+    // Play checkmate sound when game ends with checkmate, draw sound for draws
     if (game.status === "game_over" && prevStatusRef.current !== "game_over") {
       if (game.gameResult?.reason === "checkmate") {
         sound.playSound("checkmate");
+      } else if (game.gameResult?.winner === "draw") {
+        sound.playSound("draw");
       }
     }
     prevStatusRef.current = game.status;
@@ -348,6 +351,7 @@ function App() {
             achievedMilestonesRef.current.add(m.id);
           }
           if (newlyUnlocked.length > 0) {
+            sound.playSound("milestone");
             toastQueue.enqueueMany(
               newlyUnlocked.map((m) => ({
                 emoji: m.emoji,

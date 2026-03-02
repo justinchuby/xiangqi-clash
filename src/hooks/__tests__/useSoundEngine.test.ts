@@ -487,9 +487,9 @@ describe("useSoundEngine", () => {
 
   // --- All 9 Sound Events Dispatch ---
 
-  describe("all 9 sound events dispatch without error", () => {
+  describe("all 10 sound events dispatch without error", () => {
     const allEvents: SoundEvent[] = [
-      "move", "capture", "check", "checkmate",
+      "move", "capture", "check", "checkmate", "draw",
       "brilliant", "blunder", "great", "milestone", "gameStart",
     ];
 

@@ -19,6 +19,7 @@ export type SoundEvent =
   | "capture"
   | "check"
   | "checkmate"
+  | "draw"
   | "brilliant"
   | "blunder"
   | "great"
@@ -44,6 +45,7 @@ export const VOLUME: Record<SoundEvent, number> = {
   checkmate: 0.7,
   gameStart: 0.6,
   check: 0.6,
+  draw: 0.55,
   brilliant: 0.5,
   blunder: 0.5,
   great: 0.45,
@@ -163,6 +165,7 @@ const SYNTH_MAP: Record<
   capture: synthCapture,
   check: synthCheck,
   checkmate: synthCheckmate,
+  draw: synthDraw,
   brilliant: synthBrilliant,
   blunder: synthBlunder,
   great: synthGreat,
@@ -226,6 +229,14 @@ function synthCheckmate(ctx: AudioContext, dest: AudioNode, t: number, vol: numb
     gain.gain.setValueAtTime(vol, start);
     gain.gain.exponentialRampToValueAtTime(0.001, start + noteDur + 0.06);
   }
+}
+
+/** Draw: two descending tones for neutral resolution */
+function synthDraw(ctx: AudioContext, dest: AudioNode, t: number, vol: number) {
+  const { gain: g1 } = makeOsc(ctx, dest, "sine", 440, t, 0.15, vol * 0.6);
+  g1.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+  const { gain: g2 } = makeOsc(ctx, dest, "sine", 330, t + 0.12, 0.15, vol * 0.6);
+  g2.gain.exponentialRampToValueAtTime(0.001, t + 0.27);
 }
 
 /** Brilliant: 200ms high sine 880Hz with chorus detune + shimmer overtone */
