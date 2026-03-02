@@ -17,75 +17,37 @@ export interface PlayerConfig {
   side: Side;
 }
 
-// === Pikafish Engine ===
+// === LLM Response Schemas ===
 
-export interface PikafishCandidate {
+/** Structured output schema for LLM move selection */
+export interface LLMMoveResponse {
   move: string; // UCCI notation, e.g. "h2e2"
-  eval: number; // centipawns (positive = Red advantage)
-  pv: string[]; // principal variation
+  reasoning: string; // deliberation text (shown to spectators)
+  confidence: number; // 0.0-1.0
+  commentary: string; // post-move comment in character
+}
+
+// === Legacy Compatibility (used by pikafish-worker.ts until cleanup) ===
+
+/** @deprecated Pikafish removed in pure-LLM pivot. Will be deleted. */
+export interface PikafishCandidate {
+  move: string;
+  eval: number;
+  pv: string[];
   depth: number;
 }
 
-export type PikafishStatus =
-  | "idle"
-  | "loading"
-  | "ready"
-  | "analyzing"
-  | "error";
-
-export interface PikafishProgress {
-  phase: "wasm" | "nnue" | "init";
-  percent: number; // 0-100
+/** Structured output schema for LLM commentary generation */
+export interface LLMCommentaryResponse {
+  commentary: string; // post-move comment in character
+  confidence: number; // 0.0-1.0
 }
 
-// === Pikafish Worker Messages ===
-
-export interface PikafishInitRequest {
-  type: "INIT";
+/** Structured output schema for rival motto generation */
+export interface LLMRivalMottoResponse {
+  motto: string; // max 80 chars, philosophical opposite
+  name: string; // rival AI name
 }
-
-export interface PikafishAnalyzeRequest {
-  type: "ANALYZE";
-  fen: string;
-  movetime: number; // milliseconds (default 500)
-  multipv: number; // number of candidate moves (default 3)
-}
-
-export type PikafishWorkerRequest = PikafishInitRequest | PikafishAnalyzeRequest;
-
-export interface PikafishInitProgress {
-  type: "INIT_PROGRESS";
-  phase: "wasm" | "nnue" | "init";
-  percent: number;
-}
-
-export interface PikafishInitComplete {
-  type: "INIT_COMPLETE";
-}
-
-export interface PikafishInitError {
-  type: "INIT_ERROR";
-  error: string;
-}
-
-export interface PikafishAnalyzeResult {
-  type: "ANALYZE_RESULT";
-  candidates: PikafishCandidate[];
-  bestMove: string;
-  thinkingTime: number;
-}
-
-export interface PikafishAnalyzeError {
-  type: "ANALYZE_ERROR";
-  error: string;
-}
-
-export type PikafishWorkerResponse =
-  | PikafishInitProgress
-  | PikafishInitComplete
-  | PikafishInitError
-  | PikafishAnalyzeResult
-  | PikafishAnalyzeError;
 
 // === WebSocket Messages (Client → Server) ===
 
@@ -93,13 +55,24 @@ export interface WSHello {
   type: "HELLO";
 }
 
-export interface WSRequestPick {
-  type: "REQUEST_PICK";
+export interface WSRequestMove {
+  type: "REQUEST_MOVE";
   player: Side;
   fen: string;
-  candidates: PikafishCandidate[];
+  legalMoves: string[]; // UCCI notation, e.g. ["h2e2", "b0c2"]
   moveNumber: number;
   gameHistory: string[];
+}
+
+export interface WSRequestCommentary {
+  type: "REQUEST_COMMENTARY";
+  player: Side;
+  fen: string;
+  move: string; // UCCI notation of the move just made
+  moveNumber: number;
+  isCapture: boolean;
+  isCheck: boolean;
+  capturedPiece?: PieceType;
 }
 
 export interface WSGenerateRival {
@@ -108,7 +81,7 @@ export interface WSGenerateRival {
   userSide: Side;
 }
 
-export type WSClientMessage = WSHello | WSRequestPick | WSGenerateRival;
+export type WSClientMessage = WSHello | WSRequestMove | WSRequestCommentary | WSGenerateRival;
 
 // === WebSocket Messages (Server → Client) ===
 
@@ -124,14 +97,16 @@ export interface WSPreMoveCommentary {
   confidence: number; // 0.0-1.0
 }
 
-export interface WSPickResult {
-  type: "PICK_RESULT";
+export interface WSMoveResult {
+  type: "MOVE_RESULT";
   player: Side;
-  choice: number; // 1-3 (index into candidates)
   move: string; // UCCI notation
-  eval: number; // centipawns
+  evaluation: number; // material eval (centipawns)
   commentary: string; // post-move comment in character
+  confidence: number; // 0.0-1.0
   thinkingTime: number;
+  wasRetry: boolean; // true if the move required retries
+  wasFallback: boolean; // true if random legal move was used
 }
 
 export interface WSRivalMottoToken {
@@ -161,7 +136,7 @@ export interface WSError {
 export type WSServerMessage =
   | WSHelloAck
   | WSPreMoveCommentary
-  | WSPickResult
+  | WSMoveResult
   | WSRivalMottoToken
   | WSRivalMottoComplete
   | WSStatus
@@ -235,7 +210,6 @@ export interface GameResult {
     | "stalemate"
     | "repetition"
     | "insufficient_material"
-    | "fifty_moves"
     | "timeout"
     | "resignation";
 }
@@ -259,7 +233,7 @@ export interface XiangqiGameState {
   mood: { red: Mood; black: Mood };
   speed: SpeedSetting;
   isPaused: boolean;
-  thinking: { player: Side; phase: "engine" | "deliberation" } | null;
+  thinking: { player: Side; phase: "deliberation" | "revealing" } | null;
   deliberation: string; // current streamed reasoning text
   players: { red: PlayerConfig; black: PlayerConfig };
   gameDuration: number | null;

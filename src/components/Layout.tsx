@@ -31,20 +31,26 @@ export function Layout({
       {/* Main Content */}
       <main className="flex-1 flex min-h-0 px-4 gap-4">
         {/* Left Panel */}
-        <aside className="w-[280px] flex-shrink-0 flex flex-col gap-3 py-3 overflow-y-auto">
+        <aside className="w-[280px] min-w-[200px] flex-shrink flex flex-col gap-3 py-3 overflow-y-auto max-lg:hidden">
           {leftPanel}
         </aside>
 
         {/* Center — Board */}
-        <div className="flex-1 flex items-center justify-center py-3">
+        <div className="flex-1 flex items-center justify-center py-3 min-w-0">
           {center}
         </div>
 
         {/* Right Panel */}
-        <aside className="w-[320px] flex-shrink-0 flex flex-col gap-3 py-3 overflow-hidden">
+        <aside className="w-[320px] min-w-[240px] flex-shrink flex flex-col gap-3 py-3 overflow-hidden max-lg:hidden">
           {rightPanel}
         </aside>
       </main>
+
+      {/* Panels below board on narrow viewports */}
+      <div className="lg:hidden flex-1 flex flex-col gap-3 px-4 py-3 overflow-y-auto min-h-0">
+        {leftPanel}
+        {rightPanel}
+      </div>
 
       {/* Status Bar */}
       <footer className="flex-shrink-0">{statusBar}</footer>

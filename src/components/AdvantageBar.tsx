@@ -17,10 +17,7 @@ function evalToPercent(evalCp: number): number {
 
 export function AdvantageBar({ evaluation }: AdvantageBarProps) {
   const redPercent = evalToPercent(evaluation);
-  const displayEval =
-    Math.abs(evaluation) >= 1000
-      ? `${(evaluation / 100).toFixed(1)}`
-      : `${(evaluation / 100).toFixed(1)}`;
+  const displayEval = `${(evaluation / 100).toFixed(1)}`;
 
   return (
     <div className="flex flex-col items-center gap-1 h-full">
