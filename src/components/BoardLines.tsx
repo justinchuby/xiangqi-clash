@@ -118,18 +118,18 @@ export function BoardLines({ width, height }: BoardLinesProps) {
         />
       </g>
 
-      {/* River text */}
+      {/* River text — calligraphy styled with shimmer animation */}
       <text
         x={width / 2}
         y={4.5 * cellH}
         textAnchor="middle"
         dominantBaseline="middle"
-        fill="var(--xq-river-text)"
-        fontSize={Math.min(cellW * 0.6, 24)}
+        fill="#4A7FAA"
+        fontSize={18}
         fontFamily="'Noto Serif SC', serif"
-        fontWeight={700}
-        opacity={0.4}
+        fontWeight={400}
         letterSpacing="0.3em"
+        className="river-shimmer"
       >
         楚河　　漢界
       </text>
