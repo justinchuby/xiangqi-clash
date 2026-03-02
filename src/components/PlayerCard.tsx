@@ -47,6 +47,8 @@ export interface PlayerCardProps {
   isDeliberationStreaming: boolean;
   /** Human-specific: number of moves made */
   humanMoveCount?: number;
+  /** Profile name override (from persistent profile) */
+  profileName?: string;
 }
 
 export function PlayerCard({
@@ -62,6 +64,7 @@ export function PlayerCard({
   deliberation,
   isDeliberationStreaming,
   humanMoveCount,
+  profileName,
 }: PlayerCardProps) {
   const moodInfo = MOOD_CONFIG[mood];
   const moodColor = `var(--mood-${mood})`;
@@ -98,7 +101,7 @@ export function PlayerCard({
             />
             <div className="flex-1 min-w-0">
               <span className="font-semibold text-[var(--text-primary)] truncate block">
-                {player.name}
+                {profileName || player.name}
               </span>
               <p
                 className="text-[10px] truncate"
@@ -125,7 +128,7 @@ export function PlayerCard({
 
           {/* Move count + captured pieces */}
           <div className="flex items-center gap-2 text-xs text-[var(--text-tertiary)] mb-1">
-            <span>#{humanMoveCount ?? 0} moves</span>
+            <span>{(humanMoveCount ?? 0) === 0 ? "Ready" : `#${humanMoveCount} moves`}</span>
           </div>
 
           {/* Captured Pieces */}

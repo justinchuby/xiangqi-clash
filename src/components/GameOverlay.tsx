@@ -28,6 +28,8 @@ export interface GameOverlayProps {
   nextChallenge?: string | null;
   /** Open the stats overlay */
   onOpenStats?: () => void;
+  /** Match highlights from the just-completed game */
+  matchHighlights?: { brilliantMoves: number; blunders: number; captureCount: number } | null;
 }
 
 function formatDuration(seconds: number): string {
@@ -66,6 +68,7 @@ export function GameOverlay({
   players,
   nextChallenge,
   onOpenStats,
+  matchHighlights,
 }: GameOverlayProps) {
   // Paused overlay
   if (status === "paused") {
@@ -172,6 +175,30 @@ export function GameOverlay({
                   .join(" ") || "—"}
               </span>
             </div>
+          </div>
+
+          {/* Match Recorded bridge card */}
+          <div
+            className="rounded-lg px-3 py-2 mb-4 flex items-center gap-2 text-xs"
+            style={{
+              background: "var(--bg-tertiary)",
+              border: "1px solid var(--border-subtle)",
+              animation: "fade-in 400ms ease-out 300ms both",
+            }}
+          >
+            <span className="text-emerald-400">✅</span>
+            <span className="text-[var(--text-secondary)]">
+              Match Recorded
+              {matchHighlights && (
+                <span className="ml-1 text-[var(--text-tertiary)]">
+                  — {moveCount} moves
+                  {matchHighlights.brilliantMoves > 0 &&
+                    `, ${matchHighlights.brilliantMoves} brilliant`}
+                  {matchHighlights.captureCount > 0 &&
+                    `, ${matchHighlights.captureCount} captures`}
+                </span>
+              )}
+            </span>
           </div>
 
           {/* Action buttons */}
