@@ -28,6 +28,7 @@ function App() {
   const [players, setPlayers] = useState(DEFAULT_PLAYERS);
 
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
+  const lastUserSideRef = useRef<Side>("red");
 
   // === WebSocket ===
   const ws = useWebSocket({
@@ -95,7 +96,7 @@ function App() {
   const redMood = getMood(latestConfidence.red, game.evaluation);
   const blackMood = getMood(latestConfidence.black, -game.evaluation);
 
-  // Deliberation typing animation — word-by-word with mood-based speed
+  // Deliberation display — instant text (no simulated typing per user directive)
   const activeMood = game.currentTurn === "red" ? redMood : blackMood;
   const deliberation = useDeliberation(activeMood.name);
 
@@ -158,6 +159,7 @@ function App() {
     (userMotto: string, userSide: Side) => {
       setRivalMottoStream("");
       setRivalReady(false);
+      lastUserSideRef.current = userSide;
       ws.generateRival(userMotto, userSide);
     },
     [ws.generateRival],
@@ -195,7 +197,8 @@ function App() {
         rivalMottoStream={rivalMottoStream}
         rivalReady={rivalReady}
         rivalName={rivalName}
-        initialMotto={players.red.motto || undefined}
+        initialMotto={players[lastUserSideRef.current].motto || undefined}
+        initialSide={lastUserSideRef.current}
       />
     );
   }
