@@ -9,6 +9,14 @@
 import type { GameResult } from "../types";
 import { RED_CHARS, BLACK_CHARS } from "../types";
 import type { PieceType } from "../types";
+import type { DifficultyLevel } from "../difficulty";
+
+const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
+  casual: "🌱 Casual",
+  standard: "⚔️ Standard",
+  challenging: "🔥 Challenging",
+  master: "👑 Master",
+};
 
 export interface GameOverlayProps {
   status: "paused" | "game_over";
@@ -36,6 +44,8 @@ export interface GameOverlayProps {
   clockAiElapsedMs?: number;
   /** Clock: whether time control was enabled */
   clockIsEnabled?: boolean;
+  /** Difficulty level for the game (Phase 10) */
+  difficulty?: import("../difficulty").DifficultyLevel;
 }
 
 function formatDuration(seconds: number): string {
@@ -80,6 +90,7 @@ export function GameOverlay({
   clockHumanTimeMs,
   clockAiElapsedMs,
   clockIsEnabled,
+  difficulty,
 }: GameOverlayProps) {
   // Paused overlay
   if (status === "paused") {
@@ -131,7 +142,7 @@ export function GameOverlay({
 
           {winnerSide && (
             <p
-              className="text-lg font-semibold mb-4"
+              className="text-lg font-semibold mb-1"
               style={{
                 color: `var(--player-${winnerSide}-primary)`,
               }}
@@ -142,6 +153,19 @@ export function GameOverlay({
                   ? `${players[winnerSide].name} Wins!`
                   : `${winnerSide === "red" ? "Red" : "Black"} Wins!`}
             </p>
+          )}
+
+          {/* Difficulty context — SC #29 */}
+          {difficulty && difficulty !== "standard" && winnerSide && players && (
+            <p className="text-sm text-[var(--text-secondary)] mb-4" data-testid="difficulty-context">
+              {players[winnerSide]?.isHuman
+                ? `on ${DIFFICULTY_LABELS[difficulty]} difficulty!`
+                : `on ${DIFFICULTY_LABELS[difficulty]} difficulty`}
+            </p>
+          )}
+          {/* Spacer when no difficulty shown */}
+          {(!difficulty || difficulty === "standard" || !winnerSide) && winnerSide && (
+            <div className="mb-3" />
           )}
 
           {!winnerSide && result && players && (

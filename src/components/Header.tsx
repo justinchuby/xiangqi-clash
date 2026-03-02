@@ -19,6 +19,8 @@ export interface HeaderProps {
   isMuted?: boolean;
   /** Toggle sound mute/unmute */
   onToggleMute?: () => void;
+  /** Current difficulty level (shown as badge when ≠ standard) */
+  difficultyBadge?: string;
 }
 
 export function Header({
@@ -32,6 +34,7 @@ export function Header({
   onOpenStats,
   isMuted,
   onToggleMute,
+  difficultyBadge,
 }: HeaderProps) {
   return (
     <div
@@ -48,6 +51,14 @@ export function Header({
         {!acpAvailable && (
           <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-tertiary)]">
             ⚡ Engine-only mode
+          </span>
+        )}
+        {difficultyBadge && (
+          <span
+            className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]"
+            data-testid="difficulty-badge"
+          >
+            {difficultyBadge}
           </span>
         )}
         {onOpenStats && (

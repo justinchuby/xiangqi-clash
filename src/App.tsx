@@ -27,6 +27,7 @@ import { MoveHistory } from "./components/MoveHistory";
 import { useSoundEngine } from "./hooks/useSoundEngine";
 import { useChessClock, TIME_PRESETS as CLOCK_PRESETS } from "./hooks/useChessClock";
 import type { TimeControlConfig } from "./hooks/useChessClock";
+import { loadDifficulty, getDifficultyInfo, type DifficultyLevel } from "./difficulty";
 import type { PlayerConfig, Side, SpeedSetting, WSServerMessage, GameMode } from "./types";
 
 const DEFAULT_PLAYERS: { red: PlayerConfig; black: PlayerConfig } = {
@@ -44,6 +45,7 @@ function App() {
   const [gameMode, setGameMode] = useState<GameMode>("watch");
   const [humanSide, setHumanSide] = useState<Side>("red");
   const [timeControl, setTimeControl] = useState<TimeControlConfig>(CLOCK_PRESETS.none);
+  const [difficulty, setDifficulty] = useState<DifficultyLevel>(loadDifficulty);
 
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
   const lastUserSideRef = useRef<Side>("red");
@@ -413,6 +415,8 @@ function App() {
             humanTimeRemainingMs: clockSnapshot.humanTimeMs,
             isTimeout: game.gameResult.reason === "timeout",
           } : {}),
+          // Phase 10: difficulty level
+          difficulty,
         });
 
         // Per-game milestone toast detection (Play mode only)
@@ -475,9 +479,12 @@ function App() {
   );
 
   const handleStartGame = useCallback(
-    async (red: PlayerConfig, black: PlayerConfig, speed: SpeedSetting, tc?: TimeControlConfig) => {
+    async (red: PlayerConfig, black: PlayerConfig, speed: SpeedSetting, tc?: TimeControlConfig, diff?: DifficultyLevel) => {
       setPlayers({ red, black });
       lastUserArchetypeRef.current = red.archetypeId ?? black.archetypeId;
+
+      // Set difficulty (default to standard)
+      setDifficulty(diff ?? "standard");
 
       // Set time control (default to none)
       const clockConfig = tc ?? CLOCK_PRESETS.none;
@@ -599,6 +606,7 @@ function App() {
           onOpenStats={handleOpenStats}
           isMuted={sound.isMuted}
           onToggleMute={sound.toggleMute}
+          difficultyBadge={difficulty !== "standard" ? getDifficultyInfo(difficulty).emoji + " " + getDifficultyInfo(difficulty).label : undefined}
         />
       }
       leftPanel={
@@ -745,6 +753,7 @@ function App() {
               clockHumanTimeMs={clockSnapshot.humanTimeMs}
               clockAiElapsedMs={clockSnapshot.aiElapsedMs}
               clockIsEnabled={clockSnapshot.isEnabled}
+              difficulty={difficulty}
             />
           )}
           </div>

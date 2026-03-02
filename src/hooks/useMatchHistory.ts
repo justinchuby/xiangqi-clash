@@ -42,6 +42,8 @@ export interface MatchEntry {
   humanTimeRemainingMs?: number;
   /** Whether game ended by timeout */
   isTimeout?: boolean;
+  /** Difficulty level used for this game (Phase 10) */
+  difficulty?: import("../difficulty").DifficultyLevel;
 }
 
 const STORAGE_KEY = "xiangqi-clash-match-history";
