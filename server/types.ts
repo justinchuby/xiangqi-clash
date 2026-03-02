@@ -57,6 +57,10 @@ export interface MoveRequest {
   lastCapturedPiece?: string;
   /** Side that captured (the opponent's side) */
   lastCapturedBy?: "red" | "black";
+  /** Opponent's last move quality classification (heuristic assessment) */
+  opponentMoveQuality?: string;
+  /** Opponent's last move eval delta in centipawns */
+  opponentEvalDelta?: number;
 }
 
 /** Commentary request passed to the ACP bridge */
@@ -70,6 +74,10 @@ export interface CommentaryRequest {
   capturedPiece?: string;
   motto: string;
   archetypeId?: string;
+  /** Move quality classification (heuristic assessment) */
+  moveQuality?: string;
+  /** Eval delta from mover's perspective in centipawns */
+  evalDelta?: number;
 }
 
 /** Rival motto request passed to the ACP bridge */

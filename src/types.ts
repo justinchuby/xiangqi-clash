@@ -59,6 +59,10 @@ export interface WSRequestMove {
   lastCapturedPiece?: string;
   /** Side that captured (opponent's side) */
   lastCapturedBy?: Side;
+  /** Opponent's last move quality (for dialogue between archetypes) */
+  opponentMoveQuality?: string;
+  /** Opponent's last move eval delta in centipawns */
+  opponentEvalDelta?: number;
 }
 
 export interface WSRequestCommentary {
@@ -186,6 +190,10 @@ export interface MoveRecord {
   reasoning: string | null; // LLM deliberation text
   thinkingTime: number;
   confidence: number | null; // LLM confidence (0-1), null in engine-only mode
+  /** Move quality classification from heuristic eval delta */
+  quality?: import("./engine/heuristic-eval").MoveQuality;
+  /** Eval delta from mover's perspective (positive = improvement) */
+  evalDelta?: number;
 }
 
 // === Mood System ===

@@ -45,7 +45,10 @@ export function MomentumAlert({ alert }: MomentumAlertProps) {
         <p className="text-5xl mb-1">{config.emoji}</p>
         <p
           className="text-3xl font-black tracking-wider"
-          style={{ color: config.color }}
+          style={{
+            color: config.color,
+            textShadow: "0 2px 8px rgba(0,0,0,0.5)",
+          }}
         >
           {config.text}
         </p>

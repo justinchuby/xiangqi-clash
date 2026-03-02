@@ -416,6 +416,8 @@ export async function requestMove(
       isFirstMove: request.isFirstMove,
       lastCapturedPiece: request.lastCapturedPiece,
       lastCapturedBy: request.lastCapturedBy,
+      opponentMoveQuality: request.opponentMoveQuality,
+      opponentEvalDelta: request.opponentEvalDelta,
     },
   );
 
@@ -520,6 +522,8 @@ export async function requestCommentary(
     request.isCapture,
     request.isCheck,
     request.capturedPiece,
+    request.moveQuality,
+    request.evalDelta,
   );
 
   try {

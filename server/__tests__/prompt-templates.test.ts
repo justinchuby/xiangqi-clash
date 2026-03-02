@@ -374,3 +374,108 @@ describe("buildSystemPrompt with archetype", () => {
     expect(prompt).toContain('<archetype name="The Tactician"');
   });
 });
+
+// === Phase 4: Opponent Reaction in buildTurnPrompt ===
+
+describe("buildTurnPrompt — opponent reaction", () => {
+  const baseFen = "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1";
+  const legal = ["h2e2", "b0c2"];
+  const history = ["h2e2", "b7b0"];
+
+  it("includes opponent quality context for non-neutral moves", () => {
+    const prompt = buildTurnPrompt(baseFen, legal, 5, history, {
+      opponentMoveQuality: "brilliant",
+      opponentEvalDelta: 180,
+    });
+    expect(prompt).toContain("opponent's last move was evaluated as: brilliant");
+    expect(prompt).toContain("+180cp swing");
+    expect(prompt).toContain("heuristic positional assessment, not engine analysis");
+    expect(prompt).toContain("React to this in your deliberation");
+  });
+
+  it("includes opponent quality for negative delta (blunder)", () => {
+    const prompt = buildTurnPrompt(baseFen, legal, 8, history, {
+      opponentMoveQuality: "blunder",
+      opponentEvalDelta: -200,
+    });
+    expect(prompt).toContain("blunder (-200cp swing)");
+  });
+
+  it("omits opponent reaction for neutral moves", () => {
+    const prompt = buildTurnPrompt(baseFen, legal, 3, history, {
+      opponentMoveQuality: "neutral",
+      opponentEvalDelta: 5,
+    });
+    expect(prompt).not.toContain("opponent's last move was evaluated");
+  });
+
+  it("omits opponent reaction when no quality provided", () => {
+    const prompt = buildTurnPrompt(baseFen, legal, 3, history);
+    expect(prompt).not.toContain("opponent's last move was evaluated");
+  });
+
+  it("combines opponent reaction with grudge memory", () => {
+    const prompt = buildTurnPrompt(baseFen, legal, 10, history, {
+      lastCapturedPiece: "Chariot",
+      lastCapturedBy: "black",
+      opponentMoveQuality: "great",
+      opponentEvalDelta: 120,
+    });
+    expect(prompt).toContain("captured your Chariot");
+    expect(prompt).toContain("great (+120cp swing)");
+  });
+
+  it("defaults evalDelta to 0 when undefined", () => {
+    const prompt = buildTurnPrompt(baseFen, legal, 5, history, {
+      opponentMoveQuality: "mistake",
+    });
+    expect(prompt).toContain("mistake (+0cp swing)");
+  });
+});
+
+// === Phase 4: Quality-aware buildCommentaryPrompt ===
+
+describe("buildCommentaryPrompt — quality context", () => {
+  it("includes quality classification for non-neutral moves", () => {
+    const prompt = buildCommentaryPrompt(
+      "h2e2", "rnbakabnr/9/...", 5, true, false, "Chariot",
+      "brilliant", 180,
+    );
+    expect(prompt).toContain("classified as: brilliant (+180cp swing)");
+    expect(prompt).toContain("heuristic positional assessment, not engine analysis");
+    expect(prompt).toContain("emotional tone");
+  });
+
+  it("includes quality for blunders with negative delta", () => {
+    const prompt = buildCommentaryPrompt(
+      "a0a1", "rnbakabnr/9/...", 12, false, false, undefined,
+      "blunder", -250,
+    );
+    expect(prompt).toContain("classified as: blunder (-250cp swing)");
+  });
+
+  it("omits quality context for neutral moves", () => {
+    const prompt = buildCommentaryPrompt(
+      "a0a1", "rnbakabnr/9/...", 3, false, false, undefined,
+      "neutral", 10,
+    );
+    expect(prompt).not.toContain("classified as:");
+  });
+
+  it("omits quality context when not provided", () => {
+    const prompt = buildCommentaryPrompt(
+      "h2e2", "rnbakabnr/9/...", 5, true, false, "Chariot",
+    );
+    expect(prompt).not.toContain("classified as:");
+    // Still includes basic context
+    expect(prompt).toContain("captured a Chariot");
+  });
+
+  it("defaults evalDelta to 0 when undefined", () => {
+    const prompt = buildCommentaryPrompt(
+      "h2e2", "rnbakabnr/9/...", 5, false, true, undefined,
+      "great",
+    );
+    expect(prompt).toContain("great (+0cp swing)");
+  });
+});

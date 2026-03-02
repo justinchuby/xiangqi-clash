@@ -563,9 +563,21 @@ export function MottoEditor({
               animation: "slide-up 400ms ease-out 100ms both",
             }}
           >
-            <div className="text-3xl mb-2">🟣</div>
+            <div className="flex justify-center mb-2">
+              <ChineseSeal
+                character={getArchetype(userSide === "black" ? userArchetype : rivalArchetypeId ?? undefined).seal}
+                color={getArchetype(userSide === "black" ? userArchetype : rivalArchetypeId ?? undefined).auraColor}
+                size={48}
+              />
+            </div>
             <p className="font-semibold text-[var(--text-primary)] mb-1">
               {userSide === "black" ? "Your Champion" : rivalName || "Rival"}
+            </p>
+            <p
+              className="text-[10px] mb-1"
+              style={{ color: getArchetype(userSide === "black" ? userArchetype : rivalArchetypeId ?? undefined).auraColor, opacity: 0.7 }}
+            >
+              {getArchetype(userSide === "black" ? userArchetype : rivalArchetypeId ?? undefined).title}
             </p>
             <p
               className="text-sm italic line-clamp-3"

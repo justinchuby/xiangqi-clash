@@ -177,6 +177,10 @@ export function buildTurnPrompt(
     isFirstMove?: boolean;
     lastCapturedPiece?: string; // e.g. "Chariot", "Cannon"
     lastCapturedBy?: "red" | "black";
+    /** Opponent's last move quality (heuristic assessment) */
+    opponentMoveQuality?: string;
+    /** Opponent's last move eval delta in centipawns */
+    opponentEvalDelta?: number;
   },
 ): string {
   const historyStr =
@@ -198,6 +202,15 @@ export function buildTurnPrompt(
     const safePiece = escapePromptText(options.lastCapturedPiece).slice(0, 20);
     extras.push(
       `Your opponent just captured your ${safePiece}. React to this loss in your reasoning.`,
+    );
+  }
+
+  // Opponent Reaction: quality-aware dialogue between archetypes
+  if (options?.opponentMoveQuality && options.opponentMoveQuality !== "neutral") {
+    const delta = options.opponentEvalDelta ?? 0;
+    const sign = delta >= 0 ? "+" : "";
+    extras.push(
+      `Your opponent's last move was evaluated as: ${options.opponentMoveQuality} (${sign}${delta}cp swing). This is a heuristic positional assessment, not engine analysis. React to this in your deliberation — acknowledge, dismiss, or counter their play.`,
     );
   }
 
@@ -233,15 +246,24 @@ export function buildCommentaryPrompt(
   isCapture: boolean,
   isCheck: boolean,
   capturedPiece?: string,
+  moveQuality?: string,
+  evalDelta?: number,
 ): string {
   const context: string[] = [];
   if (isCapture && capturedPiece) context.push(`captured a ${capturedPiece}`);
   if (isCheck) context.push("put the opponent in check");
   const contextStr = context.length > 0 ? ` (${context.join(", ")})` : "";
 
+  // Quality-aware context for richer commentary
+  let qualityStr = "";
+  if (moveQuality && moveQuality !== "neutral") {
+    const sign = (evalDelta ?? 0) >= 0 ? "+" : "";
+    qualityStr = `\nThe previous move was classified as: ${moveQuality} (${sign}${evalDelta ?? 0}cp swing). This is a heuristic positional assessment, not engine analysis. Let this inform the emotional tone of your reaction.`;
+  }
+
   return `Turn ${moveNumber}: Your opponent played ${move}${contextStr}.
 Board position: ${fen}
-
+${qualityStr}
 React to this move IN CHARACTER. Respond with ONLY a JSON object:
 {
   "commentary": "<your reaction, 1-2 sentences>",

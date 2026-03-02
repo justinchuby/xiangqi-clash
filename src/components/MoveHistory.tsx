@@ -7,6 +7,7 @@
 
 import { useEffect, useRef } from "react";
 import type { MoveRecord, Side } from "../types";
+import { QUALITY_BADGE, formatDelta, getDeltaColor, isNotableQuality } from "../engine/move-quality-display";
 
 export interface MoveHistoryProps {
   moves: MoveRecord[];
@@ -106,6 +107,23 @@ export function MoveHistory({ moves }: MoveHistoryProps) {
             {move.isCheck && (
               <span className="text-[var(--mood-desperate)]" title="Check">
                 +
+              </span>
+            )}
+
+            {/* Quality badge for notable moves */}
+            {move.quality && isNotableQuality(move.quality) && (
+              <span title={move.quality} className="text-sm">
+                {QUALITY_BADGE[move.quality]}
+              </span>
+            )}
+
+            {/* Eval delta */}
+            {move.evalDelta !== undefined && (
+              <span
+                className="ml-auto font-mono text-[11px] tabular-nums"
+                style={{ color: getDeltaColor(move.evalDelta) }}
+              >
+                {formatDelta(move.evalDelta)}
               </span>
             )}
           </div>

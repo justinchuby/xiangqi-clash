@@ -197,6 +197,13 @@ async function handleRequestMove(
   const lastCapturedPiece = rawCapturedPiece && VALID_PIECE_NAMES.has(rawCapturedPiece) ? rawCapturedPiece : undefined;
   const lastCapturedBy = validatePlayer(message.lastCapturedBy) ? message.lastCapturedBy : undefined;
 
+  // Validate opponent move quality context (heuristic assessment, not engine analysis)
+  const VALID_QUALITIES = new Set(["brilliant", "great", "good", "neutral", "inaccuracy", "mistake", "blunder"]);
+  const rawOpponentQuality = typeof message.opponentMoveQuality === "string" ? message.opponentMoveQuality : undefined;
+  const opponentMoveQuality = rawOpponentQuality && VALID_QUALITIES.has(rawOpponentQuality) ? rawOpponentQuality : undefined;
+  const opponentEvalDelta = typeof message.opponentEvalDelta === "number" && isFinite(message.opponentEvalDelta)
+    ? Math.round(message.opponentEvalDelta) : undefined;
+
   const moveRequest: MoveRequest = {
     player,
     fen,
@@ -208,6 +215,8 @@ async function handleRequestMove(
     isFirstMove: moveNumber === 1 || moveNumber === 2,
     lastCapturedPiece,
     lastCapturedBy,
+    opponentMoveQuality,
+    opponentEvalDelta,
   };
 
   const startTime = Date.now();
@@ -266,6 +275,13 @@ async function handleRequestCommentary(
   const isCheck = Boolean(message.isCheck);
   const capturedPiece = message.capturedPiece as string | undefined;
 
+  // Validate move quality context (heuristic assessment)
+  const VALID_QUALITIES = new Set(["brilliant", "great", "good", "neutral", "inaccuracy", "mistake", "blunder"]);
+  const rawMoveQuality = typeof message.moveQuality === "string" ? message.moveQuality : undefined;
+  const moveQuality = rawMoveQuality && VALID_QUALITIES.has(rawMoveQuality) ? rawMoveQuality : undefined;
+  const evalDelta = typeof message.evalDelta === "number" && isFinite(message.evalDelta)
+    ? Math.round(message.evalDelta) : undefined;
+
   const mottos = connectionMottos.get(socket);
   const motto = mottos?.[player] ?? "Play with honor and strategy.";
   const archetypes = connectionArchetypes.get(socket);
@@ -282,6 +298,8 @@ async function handleRequestCommentary(
       capturedPiece,
       motto,
       archetypeId,
+      moveQuality,
+      evalDelta,
     };
 
     const result = await requestCommentary(commentaryReq);
