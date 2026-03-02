@@ -106,11 +106,11 @@ describe("DifficultySelector", () => {
   it("highlights only the selected button with active styling", () => {
     const onChange = vi.fn();
     render(<DifficultySelector value="casual" onChange={onChange} />);
-    const casualBtn = screen.getByTestId("difficulty-casual");
-    const standardBtn = screen.getByTestId("difficulty-standard");
-    // Selected button has the active border class
-    expect(casualBtn.className).toContain("border-[var(--player-red-primary)]");
-    expect(standardBtn.className).not.toContain("border-[var(--player-red-primary)]");
+    const casualBtn = screen.getByTestId("difficulty-casual") as HTMLElement;
+    const standardBtn = screen.getByTestId("difficulty-standard") as HTMLElement;
+    // Selected button has per-level color border via inline style (jsdom normalizes to rgb)
+    expect(casualBtn.style.border).toContain("rgb(52, 211, 153)"); // #34D399
+    expect(standardBtn.style.border).toBe("");
   });
 
   it("switching difficulty updates aria-checked correctly", () => {
@@ -122,6 +122,24 @@ describe("DifficultySelector", () => {
     rerender(<DifficultySelector value="master" onChange={onChange} />);
     masterRadio = screen.getByTestId("difficulty-master");
     expect(masterRadio).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("uses per-level color tinting: casual=green, master=gold", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<DifficultySelector value="casual" onChange={onChange} />);
+    const casualBtn = screen.getByTestId("difficulty-casual") as HTMLElement;
+    expect(casualBtn.style.border).toContain("rgb(52, 211, 153)"); // #34D399 emerald
+
+    rerender(<DifficultySelector value="master" onChange={onChange} />);
+    const masterBtn = screen.getByTestId("difficulty-master") as HTMLElement;
+    expect(masterBtn.style.border).toContain("rgb(255, 215, 0)"); // #FFD700 gold
+  });
+
+  it("uses per-level color tinting: challenging=orange", () => {
+    const onChange = vi.fn();
+    render(<DifficultySelector value="challenging" onChange={onChange} />);
+    const btn = screen.getByTestId("difficulty-challenging") as HTMLElement;
+    expect(btn.style.border).toContain("rgb(249, 115, 22)"); // #F97316 orange
   });
 });
 
@@ -307,6 +325,18 @@ describe("Header difficulty badge", () => {
     render(<Header {...baseProps} difficultyBadge="👑 Master" />);
     const badge = screen.getByTestId("difficulty-badge");
     expect(badge.textContent).toBe("👑 Master");
+  });
+
+  it("badge has opacity 0.6 per designer spec", () => {
+    render(<Header {...baseProps} difficultyBadge="👑 Master" />);
+    const badge = screen.getByTestId("difficulty-badge") as HTMLElement;
+    expect(badge.style.opacity).toBe("0.6");
+  });
+
+  it("badge has text-[10px] sizing", () => {
+    render(<Header {...baseProps} difficultyBadge="🔥 Challenging" />);
+    const badge = screen.getByTestId("difficulty-badge");
+    expect(badge.className).toContain("text-[10px]");
   });
 
   it("does NOT show difficulty badge when undefined", () => {

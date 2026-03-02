@@ -2,7 +2,7 @@
  * Difficulty selector — segmented control for 4 difficulty levels.
  *
  * 🌱 Casual, ⚔️ Standard (default), 🔥 Challenging, 👑 Master.
- * Same visual pattern as TimeControlSelector.
+ * Per-level color tinting when selected (Designer spec).
  * Works in both Play and Watch modes.
  *
  * Phase 10 — Difficulty Tuning.
@@ -10,6 +10,14 @@
 
 import { useCallback } from "react";
 import { DIFFICULTY_LEVELS, type DifficultyLevel } from "../difficulty";
+
+/** Per-level border color when selected (Designer spec: green/player/orange/gold) */
+const LEVEL_COLORS: Record<DifficultyLevel, string> = {
+  casual: "#34D399",                      // emerald green
+  standard: "var(--player-red-primary)",  // default player color
+  challenging: "#F97316",                 // orange
+  master: "#FFD700",                      // gold
+};
 
 export interface DifficultySelectorProps {
   /** Currently selected difficulty */
@@ -50,9 +58,10 @@ export function DifficultySelector({ value, onChange }: DifficultySelectorProps)
             data-testid={`difficulty-${key}`}
             className={`flex-1 px-2 py-1.5 rounded text-xs cursor-pointer transition-colors ${
               value === key
-                ? "bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--player-red-primary)]"
+                ? "bg-[var(--bg-tertiary)] text-[var(--text-primary)]"
                 : "bg-[var(--bg-secondary)] text-[var(--text-tertiary)] border border-[var(--border-subtle)] hover:text-[var(--text-secondary)]"
             }`}
+            style={value === key ? { border: `1px solid ${LEVEL_COLORS[key]}` } : undefined}
           >
             <span className="block">{emoji}</span>
             <span className="block">{label}</span>

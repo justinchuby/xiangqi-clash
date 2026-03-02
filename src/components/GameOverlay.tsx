@@ -157,7 +157,7 @@ export function GameOverlay({
 
           {/* Difficulty context — SC #29 */}
           {difficulty && difficulty !== "standard" && winnerSide && players && (
-            <p className="text-sm text-[var(--text-secondary)] mb-4" data-testid="difficulty-context">
+            <p className="text-xs text-[var(--text-secondary)] mb-4" data-testid="difficulty-context">
               {players[winnerSide]?.isHuman
                 ? `on ${DIFFICULTY_LABELS[difficulty]} difficulty!`
                 : `on ${DIFFICULTY_LABELS[difficulty]} difficulty`}

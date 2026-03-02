@@ -55,7 +55,8 @@ export function Header({
         )}
         {difficultyBadge && (
           <span
-            className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]"
+            className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]"
+            style={{ opacity: 0.6 }}
             data-testid="difficulty-badge"
           >
             {difficultyBadge}
