@@ -12,7 +12,6 @@ import { render, screen, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 import { MomentumAlert } from "../MomentumAlert";
-import type { MomentumAlertData } from "../MomentumAlert";
 
 afterEach(() => {
   cleanup();

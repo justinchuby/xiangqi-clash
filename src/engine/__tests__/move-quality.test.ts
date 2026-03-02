@@ -6,7 +6,7 @@
  * - MomentumAlert text-shadow
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
   classifyMoveQuality,
   isMaterialSacrifice,
