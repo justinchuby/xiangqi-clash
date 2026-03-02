@@ -19,6 +19,14 @@ const LEVEL_COLORS: Record<DifficultyLevel, string> = {
   master: "#FFD700",                      // gold
 };
 
+/** Per-level rgba background tint when selected (SC33: per-level color tinting) */
+const LEVEL_TINTS: Record<DifficultyLevel, string> = {
+  casual: "rgba(52, 211, 153, 0.08)",
+  standard: "rgba(239, 68, 68, 0.08)",
+  challenging: "rgba(249, 115, 22, 0.08)",
+  master: "rgba(255, 215, 0, 0.08)",
+};
+
 export interface DifficultySelectorProps {
   /** Currently selected difficulty */
   value: DifficultyLevel;
@@ -61,7 +69,7 @@ export function DifficultySelector({ value, onChange }: DifficultySelectorProps)
                 ? "bg-[var(--bg-tertiary)] text-[var(--text-primary)]"
                 : "bg-[var(--bg-secondary)] text-[var(--text-tertiary)] border border-[var(--border-subtle)] hover:text-[var(--text-secondary)]"
             }`}
-            style={value === key ? { border: `1px solid ${LEVEL_COLORS[key]}` } : undefined}
+            style={value === key ? { border: `1px solid ${LEVEL_COLORS[key]}`, background: LEVEL_TINTS[key] } : undefined}
           >
             <span className="block">{emoji}</span>
             <span className="block">{label}</span>

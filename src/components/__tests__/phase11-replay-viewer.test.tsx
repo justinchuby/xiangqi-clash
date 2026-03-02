@@ -790,10 +790,6 @@ describe("Edge cases", () => {
       { ucci: "h2e2", eval: 1000 },
       { ucci: "b9c7", eval: -800 },
     ];
-    const _replay: GameReplay = {
-      ...makeReplay(0),
-      moves,
-    };
     render(<AdvantageChart moves={moves} currentMove={1} onJumpTo={vi.fn()} />);
     // Should render without error (evals clamped to ±500)
     expect(screen.getByTestId("chart-line")).toBeInTheDocument();

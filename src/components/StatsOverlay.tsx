@@ -24,6 +24,8 @@ import { getDifficultyInfo } from "../difficulty";
 import { getNemesisInsight } from "../engine/nemesis-insights";
 import { getNemesis } from "../hooks/useMatchHistory";
 import { MatchupGrid } from "./MatchupGrid";
+import { ShareButton } from "./ShareButton";
+import { GameDetailOverlay } from "./GameDetailOverlay";
 
 export interface StatsOverlayProps {
   isOpen: boolean;
@@ -36,6 +38,10 @@ export interface StatsOverlayProps {
   totalGames: number;
   /** Raw archetype matchup stats for the 5×5 grid */
   archetypeStats?: Record<string, MatchupRecord>;
+  /** Build replay URL from a match entry (Phase 11) */
+  getReplayUrl?: (entry: MatchEntry) => string | null;
+  /** Open the replay viewer for a match entry (Phase 11) */
+  onWatchReplay?: (entry: MatchEntry) => void;
 }
 
 /** Format relative timestamp (e.g. "2m ago", "3h ago", "1d ago") */
@@ -273,6 +279,27 @@ function DifficultyBreakdown({ entries }: { entries: MatchEntry[] }) {
 function MilestonesSection({ entries }: { entries: MatchEntry[] }) {
   const { achieved, unachieved } = useMemo(() => computeMilestones(entries), [entries]);
 
+  // SC34: Difficulty Climber progress tooltip
+  const climberTooltip = useMemo(() => {
+    const wonSet = new Set<string>();
+    for (const e of entries) {
+      if (e.mode === "play" && e.humanSide && e.winner === e.humanSide) {
+        wonSet.add((e.difficulty ?? "standard") as string);
+      }
+    }
+    const parts = DIFFICULTY_LEVELS.map(
+      (d) => `${wonSet.has(d) ? "✅" : "⬜"} ${DIFFICULTY_META[d]?.label ?? d}`,
+    );
+    return `Progress: ${parts.join(" ")}`;
+  }, [entries]);
+
+  /** Get tooltip for a milestone — SC34 for Climber, heuristic disclaimer for others */
+  function getMilestoneTooltip(m: { id: string; isHeuristic?: boolean }): string | undefined {
+    if (m.id === "difficulty-climber") return climberTooltip;
+    if (m.isHeuristic) return "Move quality is estimated by heuristic evaluation. Results may differ from expert analysis.";
+    return undefined;
+  }
+
   return (
     <div>
       <h4 className="text-sm font-semibold text-[var(--text-primary)] mb-3">Milestones</h4>
@@ -291,7 +318,7 @@ function MilestonesSection({ entries }: { entries: MatchEntry[] }) {
                   : `1px solid ${done ? "var(--border-subtle)" : "transparent"}`,
                 opacity: done ? 1 : 0.5,
               }}
-              title={m.isHeuristic ? "Move quality is estimated by heuristic evaluation. Results may differ from expert analysis." : undefined}
+              title={getMilestoneTooltip(m)}
             >
               {isLegendary && (
                 <span className="absolute top-0.5 right-0.5 text-[8px]" title="Legendary">⭐</span>
@@ -310,7 +337,12 @@ function MilestonesSection({ entries }: { entries: MatchEntry[] }) {
   );
 }
 
-function MatchTimeline({ entries }: { entries: MatchEntry[] }) {
+function MatchTimeline({ entries, getReplayUrl, onWatchReplay }: {
+  entries: MatchEntry[];
+  getReplayUrl?: (entry: MatchEntry) => string | null;
+  onWatchReplay?: (entry: MatchEntry) => void;
+}) {
+  const [detailEntry, setDetailEntry] = useState<MatchEntry | null>(null);
   if (entries.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-8 opacity-50">
@@ -379,7 +411,7 @@ function MatchTimeline({ entries }: { entries: MatchEntry[] }) {
         return (
           <div
             key={entry.id}
-            className="flex items-center gap-2 rounded-lg px-3 py-2"
+            className={`flex items-center gap-2 rounded-lg px-3 py-2${entry.hasReplay ? " cursor-pointer hover:brightness-110" : ""}`}
             style={{
               background: isStreak
                 ? "linear-gradient(90deg, rgba(251,191,36,0.05), transparent)"
@@ -390,6 +422,7 @@ function MatchTimeline({ entries }: { entries: MatchEntry[] }) {
               borderLeftColor: resultColor,
               opacity,
             }}
+            onClick={entry.hasReplay ? () => setDetailEntry(entry) : undefined}
           >
             {/* Red archetype seal */}
             <span className="text-sm" style={{ fontFamily: "'Noto Serif SC', serif", color: redArch.auraColor }}>
@@ -434,6 +467,14 @@ function MatchTimeline({ entries }: { entries: MatchEntry[] }) {
             {/* Best game badge */}
             {isBest && <span className="text-xs" title="Best Game">⭐</span>}
 
+            {/* Share icon — Phase 11: only for games with replay data */}
+            {entry.hasReplay && getReplayUrl && (
+              <ShareButton
+                url={getReplayUrl(entry) ?? ""}
+                variant="icon"
+              />
+            )}
+
             {/* Timestamp */}
             <span className="text-[10px] text-[var(--text-tertiary)] whitespace-nowrap tabular-nums">
               {formatRelativeTime(entry.timestamp)}
@@ -441,6 +482,19 @@ function MatchTimeline({ entries }: { entries: MatchEntry[] }) {
           </div>
         );
       })}
+
+      {/* Game Detail Overlay — Phase 11 */}
+      {detailEntry && (
+        <GameDetailOverlay
+          entry={detailEntry}
+          replayUrl={getReplayUrl?.(detailEntry) ?? undefined}
+          onWatchReplay={onWatchReplay ? () => {
+            onWatchReplay(detailEntry);
+            setDetailEntry(null);
+          } : undefined}
+          onClose={() => setDetailEntry(null)}
+        />
+      )}
     </div>
   );
 }
@@ -459,6 +513,8 @@ export function StatsOverlay({
   favoriteRival,
   totalGames,
   archetypeStats,
+  getReplayUrl,
+  onWatchReplay,
 }: StatsOverlayProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -554,7 +610,7 @@ export function StatsOverlay({
             <h4 className="text-sm font-semibold text-[var(--text-primary)] mb-3">
               Match History
             </h4>
-            <MatchTimeline entries={matchEntries} />
+            <MatchTimeline entries={matchEntries} getReplayUrl={getReplayUrl} onWatchReplay={onWatchReplay} />
           </div>
         </div>
       </div>

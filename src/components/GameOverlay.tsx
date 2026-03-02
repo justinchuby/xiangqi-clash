@@ -10,6 +10,7 @@ import type { GameResult } from "../types";
 import { RED_CHARS, BLACK_CHARS } from "../types";
 import type { PieceType } from "../types";
 import type { DifficultyLevel } from "../difficulty";
+import { ShareButton } from "./ShareButton";
 
 const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
   casual: "🌱 Casual",
@@ -46,6 +47,8 @@ export interface GameOverlayProps {
   clockIsEnabled?: boolean;
   /** Difficulty level for the game (Phase 10) */
   difficulty?: import("../difficulty").DifficultyLevel;
+  /** Replay URL for sharing (Phase 11) */
+  replayUrl?: string;
 }
 
 function formatDuration(seconds: number): string {
@@ -91,6 +94,7 @@ export function GameOverlay({
   clockAiElapsedMs,
   clockIsEnabled,
   difficulty,
+  replayUrl,
 }: GameOverlayProps) {
   // Paused overlay
   if (status === "paused") {
@@ -279,6 +283,11 @@ export function GameOverlay({
               ✏️ New Champions
             </button>
           </div>
+
+          {/* Share Game button (Phase 11) */}
+          {replayUrl && (
+            <ShareButton url={replayUrl} className="mt-3" />
+          )}
 
           {/* Next Challenge — personalized retention hook */}
           {nextChallenge && (
