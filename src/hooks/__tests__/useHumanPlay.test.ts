@@ -166,7 +166,7 @@ describe("useXiangqiGame — human play mode", () => {
     const onRequestMove = vi.fn();
     const { result } = renderHook(() =>
       useXiangqiGame({
-        gameMode: "spectator",
+        gameMode: "watch",
         onRequestMove,
       }),
     );

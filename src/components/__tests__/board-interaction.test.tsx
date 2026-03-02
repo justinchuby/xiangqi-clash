@@ -13,10 +13,10 @@ import { render, fireEvent } from "@testing-library/react";
 import { XiangqiBoard } from "../XiangqiBoard";
 import { STARTING_FEN } from "../../types";
 
-// Helper: get all SVG circle elements
+/* Reserved for future legal-move-dot tests
 function getCircles(container: HTMLElement) {
   return container.querySelectorAll("circle");
-}
+} */
 
 // Helper: get all SVG g elements with cursor:pointer style
 function getClickableGroups(container: HTMLElement) {
@@ -101,7 +101,7 @@ describe("XiangqiBoard — interactive mode", () => {
     );
     // All clickable groups should be for red pieces only
     // (Black pieces at top should not have cursor:pointer)
-    const allGroups = container.querySelectorAll("g");
+    void container.querySelectorAll("g"); // verify DOM has g elements
     // We can't easily distinguish by color in DOM, but we verify the count is reasonable
     const clickable = getClickableGroups(container);
     expect(clickable.length).toBeLessThanOrEqual(16); // At most 16 red pieces

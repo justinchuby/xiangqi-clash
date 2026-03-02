@@ -15,7 +15,7 @@ import { DEFAULT_ARCHETYPE, getArchetype, getRandomArchetype, getContrastingArch
 import type { Side, PlayerConfig, SpeedSetting } from "../types";
 import type { ArchetypeWLD } from "../hooks/useArchetypeStats";
 
-export type ConfigScreen = "landing" | "configure" | "rival-reveal" | "ready";
+export type ConfigScreen = "landing" | "configure" | "rival-reveal" | "ready" | "human-setup";
 
 export interface MottoEditorProps {
   onStartGame: (
@@ -41,6 +41,8 @@ export interface MottoEditorProps {
   initialArchetype?: ArchetypeId;
   /** Get W/L/D stats for an archetype */
   getArchetypeRecord: (id: ArchetypeId) => ArchetypeWLD;
+  /** Initial game mode (for returning from game) */
+  initialMode?: import("../types").GameMode;
 }
 
 const DEFAULT_MOTTO = "Play with honor and strategy";
@@ -70,6 +72,7 @@ export function MottoEditor({
   initialSide,
   initialArchetype,
   getArchetypeRecord,
+  initialMode,
 }: MottoEditorProps) {
   const [screen, setScreen] = useState<ConfigScreen>(initialMotto ? "configure" : "landing");
   const [userSide, setUserSide] = useState<Side>(initialSide ?? "red");
@@ -81,6 +84,8 @@ export function MottoEditor({
   const [speed, setSpeed] = useState<SpeedSetting>("medium");
   const [regenerateCount, setRegenerateCount] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [playerName, setPlayerName] = useState("You");
+  const [gameMode, setGameMode] = useState<"watch" | "play">(initialMode ?? "watch");
   const mottoInputRef = useRef<HTMLTextAreaElement>(null);
 
   const rivalSide: Side = userSide === "red" ? "black" : "red";
@@ -107,6 +112,27 @@ export function MottoEditor({
       speed,
     );
   }, [onStartGame, speed]);
+
+  /** Start a human vs AI game */
+  const handleStartHumanGame = useCallback(() => {
+    const aiArchetype = rivalArchetypeId ?? getContrastingArchetype(userArchetype);
+    const humanConfig: PlayerConfig = {
+      name: playerName.trim() || "You",
+      motto: "",
+      side: userSide,
+      archetypeId: userArchetype,
+      isHuman: true,
+    };
+    const aiConfig: PlayerConfig = {
+      name: getArchetype(aiArchetype).name,
+      motto: "Every position has a truth",
+      side: userSide === "red" ? "black" : "red",
+      archetypeId: aiArchetype,
+    };
+    const red = userSide === "red" ? humanConfig : aiConfig;
+    const black = userSide === "black" ? humanConfig : aiConfig;
+    onStartGame(red, black, speed);
+  }, [playerName, userSide, userArchetype, rivalArchetypeId, speed, onStartGame]);
 
   const handleSummonRival = useCallback(() => {
     if (!userMotto.trim()) return;
@@ -185,17 +211,45 @@ export function MottoEditor({
             Two Minds. One Board.
           </p>
 
-          <button
-            onClick={() => setScreen("configure")}
-            className="block mx-auto mb-4 px-8 py-3 rounded-full text-white font-semibold text-lg cursor-pointer"
-            style={{
-              background:
-                "linear-gradient(135deg, var(--player-red-primary), var(--player-black-primary))",
-              width: 280,
-            }}
-          >
-            ▶ Configure Your Champions
-          </button>
+          {/* Mode cards */}
+          <div className="flex gap-4 justify-center mb-6">
+            <button
+              onClick={() => {
+                setGameMode("watch");
+                setScreen("configure");
+              }}
+              className="w-52 rounded-xl p-4 text-left cursor-pointer transition-all duration-150 hover:-translate-y-0.5"
+              style={{
+                background: "var(--bg-secondary)",
+                border: `${gameMode === "watch" ? "2px" : "1px"} solid ${gameMode === "watch" ? "var(--player-red-primary)" : "var(--border-subtle)"}`,
+                borderRadius: 12,
+              }}
+            >
+              <p className="text-lg font-semibold text-[var(--text-primary)] mb-1">⚔ Watch</p>
+              <p className="text-sm text-[var(--text-secondary)]">AI vs AI</p>
+              <p className="text-xs text-[var(--text-tertiary)] mt-1">
+                Two archetypes clash — you spectate
+              </p>
+            </button>
+            <button
+              onClick={() => {
+                setGameMode("play");
+                setScreen("human-setup");
+              }}
+              className="w-52 rounded-xl p-4 text-left cursor-pointer transition-all duration-150 hover:-translate-y-0.5"
+              style={{
+                background: "var(--bg-secondary)",
+                border: `${gameMode === "play" ? "2px" : "1px"} solid ${gameMode === "play" ? "var(--player-red-primary)" : "var(--border-subtle)"}`,
+                borderRadius: 12,
+              }}
+            >
+              <p className="text-lg font-semibold text-[var(--text-primary)] mb-1">🎮 Play</p>
+              <p className="text-sm text-[var(--text-secondary)]">Human vs AI</p>
+              <p className="text-xs text-[var(--text-tertiary)] mt-1">
+                Challenge an AI archetype
+              </p>
+            </button>
+          </div>
 
           <button
             onClick={handleQuickStart}
@@ -218,6 +272,115 @@ export function MottoEditor({
                 {s}
               </button>
             ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Human Play Setup Screen ---
+  if (screen === "human-setup") {
+    const opponentArchetype = rivalArchetypeId ?? getContrastingArchetype(userArchetype);
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+        <div
+          className="w-full max-w-[480px] rounded-2xl p-8"
+          style={{
+            background: "var(--bg-secondary)",
+            border: "1px solid var(--border-subtle)",
+            borderTop: `4px solid var(--player-${userSide}-primary)`,
+            animation: "slide-up 300ms ease-out",
+          }}
+        >
+          <h2 className="text-xl font-bold mb-4 text-[var(--text-primary)]">
+            🎮 PLAY VS AI
+          </h2>
+
+          {/* Player name */}
+          <p className="text-sm text-[var(--text-secondary)] mb-2">
+            Your name:
+          </p>
+          <input
+            type="text"
+            value={playerName}
+            onChange={(e) => setPlayerName(e.target.value.slice(0, 20))}
+            maxLength={20}
+            className="w-full p-2.5 rounded-lg mb-4 text-sm"
+            style={{
+              background: "var(--bg-tertiary)",
+              border: "1px solid var(--border-subtle)",
+              color: "var(--text-primary)",
+              outline: "none",
+            }}
+          />
+
+          {/* Side Selector */}
+          <p className="text-sm text-[var(--text-secondary)] mb-2">
+            Pick your side:
+          </p>
+          <div className="flex gap-0 mb-4 rounded-lg overflow-hidden border border-[var(--border-subtle)]">
+            <button
+              onClick={() => setUserSide("red")}
+              className={`flex-1 py-2 text-sm font-medium cursor-pointer transition-colors ${
+                userSide === "red"
+                  ? "bg-[var(--player-red-primary)] text-white"
+                  : "bg-[var(--bg-tertiary)] text-[var(--text-secondary)]"
+              }`}
+            >
+              🔴 Red (first move)
+            </button>
+            <button
+              onClick={() => setUserSide("black")}
+              className={`flex-1 py-2 text-sm font-medium cursor-pointer transition-colors ${
+                userSide === "black"
+                  ? "bg-[var(--player-black-primary)] text-white"
+                  : "bg-[var(--bg-tertiary)] text-[var(--text-secondary)]"
+              }`}
+            >
+              🟣 Black
+            </button>
+          </div>
+
+          {/* Your Style */}
+          <p className="text-sm text-[var(--text-secondary)] mb-2">
+            Choose your style:
+          </p>
+          <ArchetypePicker
+            selected={userArchetype}
+            onSelect={(id) => {
+              setUserArchetype(id);
+              setRivalArchetypeId(getContrastingArchetype(id));
+            }}
+            getRecord={getArchetypeRecord}
+          />
+
+          {/* Opponent */}
+          <p className="text-sm text-[var(--text-secondary)] mb-2 mt-2">
+            Your rival:
+          </p>
+          <ArchetypePicker
+            selected={opponentArchetype}
+            onSelect={setRivalArchetypeId}
+            getRecord={getArchetypeRecord}
+          />
+
+          {/* Navigation */}
+          <div className="flex items-center justify-between mt-6">
+            <button
+              onClick={() => setScreen("landing")}
+              className="text-sm text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] cursor-pointer"
+            >
+              ← Back
+            </button>
+            <button
+              onClick={handleStartHumanGame}
+              className="px-6 py-2.5 rounded-full text-white font-medium cursor-pointer"
+              style={{
+                background: `var(--player-${userSide}-primary)`,
+              }}
+            >
+              ⚔ Begin Battle →
+            </button>
           </div>
         </div>
       </div>

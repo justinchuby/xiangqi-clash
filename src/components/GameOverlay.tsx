@@ -22,6 +22,8 @@ export interface GameOverlayProps {
   onQuickRematch?: () => void;
   /** Winning archetype's aura color for victory effect */
   winnerAuraColor?: string;
+  /** Player configs for personalized game-over copy */
+  players?: { red: { name: string; isHuman?: boolean }; black: { name: string; isHuman?: boolean } };
 }
 
 function formatDuration(seconds: number): string {
@@ -57,6 +59,7 @@ export function GameOverlay({
   onNewGame,
   onQuickRematch,
   winnerAuraColor,
+  players,
 }: GameOverlayProps) {
   // Paused overlay
   if (status === "paused") {
@@ -113,13 +116,17 @@ export function GameOverlay({
                 color: `var(--player-${winnerSide}-primary)`,
               }}
             >
-              {winnerSide === "red" ? "Red" : "Black"} Wins!
+              {players?.[winnerSide]?.isHuman
+                ? "You Win! 🎉"
+                : players
+                  ? `${players[winnerSide].name} Wins!`
+                  : `${winnerSide === "red" ? "Red" : "Black"} Wins!`}
             </p>
           )}
 
           {!winnerSide && (
             <p className="text-sm text-[var(--text-secondary)] mb-4">
-              {getResultTitle(result)}
+              Draw — A Battle of Equals
             </p>
           )}
 

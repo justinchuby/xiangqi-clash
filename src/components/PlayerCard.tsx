@@ -45,6 +45,8 @@ export interface PlayerCardProps {
   materialAdvantage: number;
   deliberation: string;
   isDeliberationStreaming: boolean;
+  /** Human-specific: number of moves made */
+  humanMoveCount?: number;
 }
 
 export function PlayerCard({
@@ -59,6 +61,7 @@ export function PlayerCard({
   materialAdvantage,
   deliberation,
   isDeliberationStreaming,
+  humanMoveCount,
 }: PlayerCardProps) {
   const moodInfo = MOOD_CONFIG[mood];
   const moodColor = `var(--mood-${mood})`;
@@ -67,7 +70,103 @@ export function PlayerCard({
   const charMap = playerColor === "red" ? RED_CHARS : BLACK_CHARS;
 
   const archetype = getArchetype(player.archetypeId);
+  const isHuman = player.isHuman ?? false;
 
+  // --- Human player: simplified card (no ThinkingBubble, no mood, no motto) ---
+  if (isHuman) {
+    const humanAura = `0 0 24px ${archetype.auraColor}33`;
+    const humanGlow = isActive
+      ? `0 0 20px color-mix(in srgb, ${playerPrimary} 20%, transparent), ${humanAura}`
+      : humanAura;
+
+    return (
+      <div className="relative">
+        <div
+          className="rounded-xl p-4 transition-all duration-300"
+          style={{
+            background: "var(--bg-secondary)",
+            border: `2px solid ${isActive ? playerPrimary : "var(--border-subtle)"}`,
+            boxShadow: humanGlow,
+          }}
+        >
+          {/* Header */}
+          <div className="flex items-center gap-3 mb-2">
+            <ChineseSeal
+              character={archetype.seal}
+              color={archetype.auraColor}
+              size={32}
+            />
+            <div className="flex-1 min-w-0">
+              <span className="font-semibold text-[var(--text-primary)] truncate block">
+                {player.name}
+              </span>
+              <p
+                className="text-[10px] truncate"
+                style={{ color: archetype.auraColor, opacity: 0.7 }}
+              >
+                {archetype.title}
+              </p>
+            </div>
+          </div>
+
+          {/* Turn indicator */}
+          {isActive && (
+            <div className="flex items-center gap-2 mb-2 text-xs text-[var(--text-secondary)]">
+              <span
+                className="inline-block w-2 h-2 rounded-full"
+                style={{
+                  background: "var(--mood-confident)",
+                  animation: "pulse 1.5s ease-in-out infinite",
+                }}
+              />
+              <span>Your turn, {archetype.name}...</span>
+            </div>
+          )}
+
+          {/* Move count + captured pieces */}
+          <div className="flex items-center gap-2 text-xs text-[var(--text-tertiary)] mb-1">
+            <span>#{humanMoveCount ?? 0} moves</span>
+          </div>
+
+          {/* Captured Pieces */}
+          {capturedPieces.length > 0 && (
+            <div className="flex items-center gap-1 text-sm">
+              <span className="text-[var(--text-tertiary)] text-xs mr-1">
+                Captured:
+              </span>
+              {[...capturedPieces]
+                .sort(
+                  (a, b) =>
+                    PIECE_ORDER.indexOf(a as PieceType) -
+                    PIECE_ORDER.indexOf(b as PieceType),
+                )
+                .map((p, i) => (
+                  <span key={`${p}-${i}`} className="text-[var(--text-secondary)]">
+                    {charMap[p as PieceType] ?? p}
+                  </span>
+                ))}
+              {materialAdvantage !== 0 && (
+                <span
+                  className="text-xs ml-1"
+                  style={{
+                    color:
+                      materialAdvantage > 0
+                        ? "var(--mood-confident)"
+                        : "var(--mood-desperate)",
+                  }}
+                >
+                  {materialAdvantage > 0 ? "+" : ""}
+                  {materialAdvantage}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // --- AI player: full personality card ---
   const isOverconfident = mood === "overconfident";
   const isDecisionPhase =
     thinkingPhase === "decision_glow" || thinkingPhase === "sacred_beat";
