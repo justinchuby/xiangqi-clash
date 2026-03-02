@@ -8,13 +8,14 @@
 import type { Side, PieceType } from "../types";
 import { RED_CHARS, BLACK_CHARS } from "../types";
 
+/** Material values in centipawns — matches heuristic-eval.ts scale */
 const PIECE_VALUES: Record<PieceType, number> = {
-  r: 900,
-  c: 450,
-  n: 400,
-  a: 200,
-  b: 200,
-  p: 100,
+  r: 90,
+  c: 45,
+  n: 40,
+  a: 20,
+  b: 20,
+  p: 10,
   k: 0,
 };
 

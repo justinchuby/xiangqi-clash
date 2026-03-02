@@ -156,13 +156,17 @@ export function PlayerCard({
             <span className="text-[var(--text-tertiary)] text-xs mr-1">
               Captured:
             </span>
-            {PIECE_ORDER.filter((p) =>
-              capturedPieces.includes(p),
-            ).map((p, i) => (
-              <span key={`${p}-${i}`} className="text-[var(--text-secondary)]">
-                {charMap[p]}
-              </span>
-            ))}
+            {[...capturedPieces]
+              .sort(
+                (a, b) =>
+                  PIECE_ORDER.indexOf(a as PieceType) -
+                  PIECE_ORDER.indexOf(b as PieceType),
+              )
+              .map((p, i) => (
+                <span key={`${p}-${i}`} className="text-[var(--text-secondary)]">
+                  {charMap[p as PieceType] ?? p}
+                </span>
+              ))}
             {materialAdvantage !== 0 && (
               <span
                 className="text-xs ml-1"
