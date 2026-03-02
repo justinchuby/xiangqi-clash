@@ -112,14 +112,14 @@ class MockAudioContext {
 beforeEach(() => {
   lastCreatedCtx = null;
   ctxCreateCount = 0;
-  (window as Record<string, unknown>).AudioContext = MockAudioContext;
+  (window as unknown as Record<string, unknown>).AudioContext = MockAudioContext;
   delete store[STORAGE_KEY];
 });
 
 afterEach(() => {
   cleanup();
   delete store[STORAGE_KEY];
-  delete (window as Record<string, unknown>).AudioContext;
+  delete (window as unknown as Record<string, unknown>).AudioContext;
 });
 
 // === Tests ===
@@ -215,7 +215,7 @@ describe("useSoundEngine", () => {
     });
 
     it("continues silently if AudioContext constructor throws", () => {
-      (window as Record<string, unknown>).AudioContext = class {
+      (window as unknown as Record<string, unknown>).AudioContext = class {
         constructor() { throw new Error("Not supported"); }
       };
 
@@ -235,7 +235,7 @@ describe("useSoundEngine", () => {
     });
 
     it("continues silently if AudioContext is not available", () => {
-      delete (window as Record<string, unknown>).AudioContext;
+      delete (window as unknown as Record<string, unknown>).AudioContext;
 
       const { result } = renderHook(() => useSoundEngine("watch"));
 

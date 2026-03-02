@@ -81,7 +81,7 @@ export function useSoundEngine(gameMode: GameMode = "watch"): UseSoundEngineRetu
     if (ctxRef.current) return;
     try {
       const AudioCtx =
-        window.AudioContext ?? (window as Record<string, unknown>).webkitAudioContext;
+        window.AudioContext ?? (window as unknown as Record<string, unknown>).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new (AudioCtx as typeof AudioContext)();
       const master = ctx.createGain();
