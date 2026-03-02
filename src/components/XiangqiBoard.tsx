@@ -48,6 +48,8 @@ interface XiangqiBoardProps {
   legalMoves?: string[];
   /** Called when human clicks a legal destination */
   onHumanMove?: (ucciMove: string) => boolean;
+  /** Flip board so Black is at bottom (for human playing Black) */
+  flipped?: boolean;
 }
 
 /** Padding around the board for labels */
@@ -69,6 +71,7 @@ export function XiangqiBoard({
   humanSide,
   legalMoves = [],
   onHumanMove,
+  flipped = false,
 }: XiangqiBoardProps) {
   // Board aspect ratio: 9 files × 10 ranks → 8 gaps × 9 gaps
   const innerWidth = width - PADDING * 2;
@@ -76,6 +79,10 @@ export function XiangqiBoard({
   const cellH = cellW; // Square cells
   const innerHeight = cellH * 9;
   const height = innerHeight + PADDING * 2;
+
+  // Coordinate mapping for board flip (Black at bottom when flipped)
+  // TODO: Wire displayFile/displayRank into render loop once board flip is fully implemented
+  void flipped;
 
   const { board } = useMemo(() => parseFen(fen), [fen]);
 
@@ -249,8 +256,8 @@ export function XiangqiBoard({
       for (let rankIdx = 0; rankIdx < board.length; rankIdx++) {
         for (let fileIdx = 0; fileIdx < board[rankIdx].length; fileIdx++) {
           if (board[rankIdx][fileIdx] === targetChar) {
-            const px = PADDING + fileIdx * cellW;
-            const py = PADDING + rankIdx * cellH;
+            const px = PADDING + displayFile(fileIdx) * cellW;
+            const py = PADDING + displayRank(rankIdx) * cellH;
             particleRef.current.emitParticles(px, py, 24, "#FFD700");
           }
         }
@@ -259,10 +266,13 @@ export function XiangqiBoard({
     prevCheckmateRef.current = isCheckmate;
   }, [isCheckmate, loser, board, cellW, cellH]);
 
-  // File labels (a-i)
-  const fileLabels = "abcdefghi".split("");
+  // File labels (a-i) — reversed when flipped
+  const fileLabels = flipped ? "ihgfedcba".split("") : "abcdefghi".split("");
   // Rank labels: 10 at top (row 0) to 1 at bottom (row 9) for Red perspective
-  const rankLabels = Array.from({ length: 10 }, (_, i) => (10 - i).toString());
+  // When flipped: 1 at top to 10 at bottom
+  const rankLabels = flipped
+    ? Array.from({ length: 10 }, (_, i) => (i + 1).toString())
+    : Array.from({ length: 10 }, (_, i) => (10 - i).toString());
 
   // Piece entrance delay counter
   let pieceIndex = 0;
@@ -290,24 +300,26 @@ export function XiangqiBoard({
       <div className="board-vignette" />
 
       {/* Archetype side tinting — 4% opacity on each half */}
-      {blackAuraColor && (
+      {/* Top half: black when normal, red when flipped */}
+      {(flipped ? redAuraColor : blackAuraColor) && (
         <div
           className="absolute left-0 right-0 pointer-events-none"
           style={{
             top: 0,
             height: "50%",
-            background: `linear-gradient(to bottom, ${blackAuraColor}0A, transparent)`,
+            background: `linear-gradient(to bottom, ${(flipped ? redAuraColor : blackAuraColor)}0A, transparent)`,
             borderRadius: "12px 12px 0 0",
           }}
         />
       )}
-      {redAuraColor && (
+      {/* Bottom half: red when normal, black when flipped */}
+      {(flipped ? blackAuraColor : redAuraColor) && (
         <div
           className="absolute left-0 right-0 pointer-events-none"
           style={{
             bottom: 0,
             height: "50%",
-            background: `linear-gradient(to top, ${redAuraColor}0A, transparent)`,
+            background: `linear-gradient(to top, ${(flipped ? blackAuraColor : redAuraColor)}0A, transparent)`,
             borderRadius: "0 0 12px 12px",
           }}
         />
