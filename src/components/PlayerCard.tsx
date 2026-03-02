@@ -35,7 +35,7 @@ export interface PlayerCardProps {
   playerColor: Side;
   isActive: boolean;
   isThinking: boolean;
-  thinkingPhase: "engine" | "deliberation" | null;
+  thinkingPhase: "deliberation" | "revealing" | null;
   thinkingTime: number | null;
   mood: Mood;
   capturedPieces: string[];
@@ -120,7 +120,7 @@ export function PlayerCard({
           <div className="flex items-center gap-2 mb-2 text-xs text-[var(--text-secondary)]">
             <span style={{ color: playerPrimary }}>●</span>
             <span>
-              {thinkingPhase === "engine" ? "Analyzing" : "Deliberating"}
+              {thinkingPhase === "revealing" ? "Revealing" : "Thinking"}
               <span className="inline-block w-6">...</span>
             </span>
             {thinkingTime !== null && (
