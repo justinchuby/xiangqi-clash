@@ -501,6 +501,15 @@ export function useXiangqiGame(
     }
   }, [status, moveCount, thinking, triggerMoveRequest]);
 
+  // Cleanup all timer refs on unmount to prevent memory leaks
+  useEffect(() => {
+    return () => {
+      if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
+      if (gameLoopTimerRef.current) { clearTimeout(gameLoopTimerRef.current); gameLoopTimerRef.current = null; }
+      if (moveTimeoutRef.current) { clearTimeout(moveTimeoutRef.current); moveTimeoutRef.current = null; }
+    };
+  }, []);
+
   return {
     fen,
     status,

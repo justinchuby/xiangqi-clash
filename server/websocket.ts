@@ -21,6 +21,7 @@ import { getFallbackCommentary, classifyMoveType } from "./fallback-commentary.j
 import { analyzePosition, crossValidateLegalMoves } from "./move-validator.js";
 import { isValidArchetypeId, type ArchetypeId } from "./archetype-roster.js";
 import type { MoveRequest, CommentaryRequest } from "./types.js";
+import { VALID_QUALITIES } from "./constants.js";
 
 /** Player mottos keyed by connection — set during HELLO or config */
 const connectionMottos = new WeakMap<WebSocket, { red: string; black: string }>();
@@ -198,7 +199,6 @@ async function handleRequestMove(
   const lastCapturedBy = validatePlayer(message.lastCapturedBy) ? message.lastCapturedBy : undefined;
 
   // Validate opponent move quality context (heuristic assessment, not engine analysis)
-  const VALID_QUALITIES = new Set(["brilliant", "great", "good", "neutral", "inaccuracy", "mistake", "blunder"]);
   const rawOpponentQuality = typeof message.opponentMoveQuality === "string" ? message.opponentMoveQuality : undefined;
   const opponentMoveQuality = rawOpponentQuality && VALID_QUALITIES.has(rawOpponentQuality) ? rawOpponentQuality : undefined;
   const opponentEvalDelta = typeof message.opponentEvalDelta === "number" && isFinite(message.opponentEvalDelta)
@@ -276,7 +276,6 @@ async function handleRequestCommentary(
   const capturedPiece = message.capturedPiece as string | undefined;
 
   // Validate move quality context (heuristic assessment)
-  const VALID_QUALITIES = new Set(["brilliant", "great", "good", "neutral", "inaccuracy", "mistake", "blunder"]);
   const rawMoveQuality = typeof message.moveQuality === "string" ? message.moveQuality : undefined;
   const moveQuality = rawMoveQuality && VALID_QUALITIES.has(rawMoveQuality) ? rawMoveQuality : undefined;
   const evalDelta = typeof message.evalDelta === "number" && isFinite(message.evalDelta)
@@ -318,6 +317,7 @@ async function handleRequestCommentary(
       motto,
       archetypeId,
       capturedPiece,
+      moveQuality,
     });
     sendJSON(socket, {
       type: "COMMENTARY_RESULT",

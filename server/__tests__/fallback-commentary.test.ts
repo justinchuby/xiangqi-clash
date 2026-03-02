@@ -194,3 +194,152 @@ describe("TOTAL_TEMPLATE_COUNT", () => {
     expect(TOTAL_TEMPLATE_COUNT).toBeGreaterThanOrEqual(30);
   });
 });
+
+// === Phase 5: Quality-aware fallback commentary ===
+
+describe("getFallbackCommentary — quality-aware", () => {
+  it("returns quality-specific line for brilliant move (no archetype)", () => {
+    const results: string[] = [];
+    for (let i = 0; i < 50; i++) {
+      results.push(getFallbackCommentary({
+        moveType: "capture",
+        player: "red",
+        moveQuality: "brilliant",
+      }));
+    }
+    // Should use generic quality templates, not capture templates
+    const hasBrilliant = results.some(
+      (r) => r.includes("sacrifice") || r.includes("Brilliance") || r.includes("extraordinary"),
+    );
+    expect(hasBrilliant).toBe(true);
+  });
+
+  it("returns archetype-voiced quality line for philosopher + blunder", () => {
+    const results: string[] = [];
+    for (let i = 0; i < 100; i++) {
+      results.push(getFallbackCommentary({
+        moveType: "quiet",
+        player: "black",
+        archetypeId: "philosopher",
+        moveQuality: "blunder",
+      }));
+    }
+    const hasPhilosopherBlunder = results.some(
+      (r) => r.includes("crane") || r.includes("Disharmony"),
+    );
+    expect(hasPhilosopherBlunder).toBe(true);
+  });
+
+  it("returns tactician-voiced line for brilliant move", () => {
+    const results: string[] = [];
+    for (let i = 0; i < 100; i++) {
+      results.push(getFallbackCommentary({
+        moveType: "capture",
+        player: "red",
+        archetypeId: "tactician",
+        moveQuality: "brilliant",
+      }));
+    }
+    const hasTacticianBrilliant = results.some(
+      (r) => r.includes("STRIKE") || r.includes("battlefield command") || r.includes("FORWARD"),
+    );
+    expect(hasTacticianBrilliant).toBe(true);
+  });
+
+  it("returns trickster-voiced line for mistake", () => {
+    const results: string[] = [];
+    for (let i = 0; i < 100; i++) {
+      results.push(getFallbackCommentary({
+        moveType: "quiet",
+        player: "black",
+        archetypeId: "trickster",
+        moveQuality: "mistake",
+      }));
+    }
+    const hasTricksterMistake = results.some(
+      (r) => r.includes("Oops") || r.includes("not the trick"),
+    );
+    expect(hasTricksterMistake).toBe(true);
+  });
+
+  it("returns scholar-voiced line for great move", () => {
+    const results: string[] = [];
+    for (let i = 0; i < 100; i++) {
+      results.push(getFallbackCommentary({
+        moveType: "advance",
+        player: "red",
+        archetypeId: "scholar",
+        moveQuality: "great",
+      }));
+    }
+    const hasScholarGreat = results.some(
+      (r) => r.includes("mathematics") || r.includes("optimal"),
+    );
+    expect(hasScholarGreat).toBe(true);
+  });
+
+  it("returns general-voiced line for blunder", () => {
+    const results: string[] = [];
+    for (let i = 0; i < 100; i++) {
+      results.push(getFallbackCommentary({
+        moveType: "capture",
+        player: "black",
+        archetypeId: "general",
+        moveQuality: "blunder",
+      }));
+    }
+    const hasGeneralBlunder = results.some(
+      (r) => r.includes("Unacceptable") || r.includes("collapsed"),
+    );
+    expect(hasGeneralBlunder).toBe(true);
+  });
+
+  it("ignores neutral quality (falls through to move-type template)", () => {
+    const context: FallbackContext = {
+      moveType: "capture",
+      player: "red",
+      archetypeId: "philosopher",
+      moveQuality: "neutral",
+    };
+    const results: string[] = [];
+    for (let i = 0; i < 100; i++) {
+      results.push(getFallbackCommentary(context));
+    }
+    // Quality-specific blunder/brilliant lines should NOT appear for neutral
+    // (using lines unique to quality voice, not shared with capture voice)
+    const hasBlunderLine = results.some(
+      (r) => r.includes("crane steps into the snare") || r.includes("Disharmony"),
+    );
+    const hasBrilliantLine = results.some(
+      (r) => r.includes("thunderbolt") || r.includes("profound harmony"),
+    );
+    expect(hasBlunderLine).toBe(false);
+    expect(hasBrilliantLine).toBe(false);
+  });
+
+  it("ignores inaccuracy quality (only notable levels trigger)", () => {
+    const context: FallbackContext = {
+      moveType: "quiet",
+      player: "black",
+      moveQuality: "inaccuracy",
+    };
+    const result = getFallbackCommentary(context);
+    expect(typeof result).toBe("string");
+    expect(result.length).toBeGreaterThan(0);
+    // Should be a regular quiet template, not a quality template
+  });
+
+  it("can combine quality line with motto flavor", () => {
+    const results: string[] = [];
+    for (let i = 0; i < 200; i++) {
+      results.push(getFallbackCommentary({
+        moveType: "capture",
+        player: "red",
+        motto: "Victory through sacrifice",
+        moveQuality: "brilliant",
+      }));
+    }
+    const hasMotto = results.some((r) => r.includes("Victory through sacrifice"));
+    expect(hasMotto).toBe(true);
+  });
+});

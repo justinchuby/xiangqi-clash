@@ -214,6 +214,172 @@ function applyArchetypeVoice(
   return alternatives[Math.floor(Math.random() * alternatives.length)];
 }
 
+// === Quality-aware archetype voice lines ===
+
+/**
+ * Micro-fiction lines for notable move qualities (brilliant/great/mistake/blunder).
+ * Each archetype has 2-3 variants per quality level. These fire in engine-only mode
+ * when moveQuality is notable, OVERRIDING the move-type template.
+ *
+ * Quality bar: if you read the line without the archetype label, you should
+ * still know who said it.
+ */
+const ARCHETYPE_QUALITY_VOICE: Record<string, Record<string, string[]>> = {
+  philosopher: {
+    brilliant: [
+      "Even the wisest general loses a battle to learn the shape of war — but this was no loss.",
+      "Sun Tzu wrote: 'Let your plans be dark as night, then strike like a thunderbolt.' Witness.",
+      "The river bends, and those who flow with it arrive first. A move of profound harmony.",
+    ],
+    great: [
+      "The Way reveals itself to those with patience. This move follows the Way.",
+      "Balance is not stillness — it is motion in perfect proportion. Well played.",
+    ],
+    mistake: [
+      "Even the philosopher's garden has weeds. This move... requires contemplation.",
+      "The river sometimes carries us where we did not intend. A humbling moment.",
+      "Sun Tzu also wrote of defeat. One must know it to transcend it.",
+    ],
+    blunder: [
+      "The crane steps into the snare. A grave departure from the path of wisdom.",
+      "Disharmony. The position fractures like ice in spring — not gently.",
+    ],
+  },
+  tactician: {
+    brilliant: [
+      "STRIKE! That's what battlefield command looks like. No hesitation.",
+      "The enemy's defenses crumble. This is why we attack — FORWARD!",
+    ],
+    great: [
+      "The battlefield belongs to the bold! Solid execution.",
+      "Every attack needs a breakthrough moment. This was it.",
+    ],
+    mistake: [
+      "Tactical retreat? No — tactical DISASTER. Regroup! NOW!",
+      "The assault faltered. But a warrior learns from every wound.",
+    ],
+    blunder: [
+      "Catastrophic. The line is broken and the reserves are spent.",
+      "A commander who loses discipline loses battles. This proves it.",
+      "No retreat covers this blunder. The enemy smells blood.",
+    ],
+  },
+  scholar: {
+    brilliant: [
+      "Remarkable. The analysis confirms: this move defied probability and succeeded.",
+      "Hypothesis: a sacrifice here loses material. Result: hypothesis disproven spectacularly.",
+    ],
+    great: [
+      "The mathematics of this position have shifted favorably. A well-calculated move.",
+      "Upon careful analysis — yes, this was the optimal continuation.",
+    ],
+    mistake: [
+      "Hypothesis disproven. Adjusting analysis parameters... this is concerning.",
+      "The error is clear in retrospect. The variations demanded more precision.",
+      "A miscalculation. The equations did not account for this line.",
+    ],
+    blunder: [
+      "Critical error. All defensive calculations invalidated in a single move.",
+      "The mathematics are catastrophic. Every variable now favors the opponent.",
+    ],
+  },
+  trickster: {
+    brilliant: [
+      "Did ANYONE see that coming? Because I barely did — and I made the move!",
+      "Chaos doesn't apologize. It just rearranges things! Beautifully, this time.",
+      "The audience gasps! The Cannon had a secret, and NOW you know it!",
+    ],
+    great: [
+      "Ooh, that's a good one! Even I'm impressed, and I'm easily bored.",
+      "Watch closely — the trick only works if you don't blink!",
+    ],
+    mistake: [
+      "Oops. Well, chaos doesn't apologize — it just rearranges things!",
+      "That... was not the trick I planned. But the show must go on!",
+    ],
+    blunder: [
+      "Okay, THAT was not part of the act. The audience is throwing things!",
+      "Even the best tricksters fumble the coin sometimes. This was... dramatic.",
+    ],
+  },
+  general: {
+    brilliant: [
+      "A decisive stroke. This is where discipline meets inspiration.",
+      "By my command — the battlefield bends to superior strategy.",
+    ],
+    great: [
+      "Adapt and overcome. This move proves the strategy is sound.",
+      "The position demanded action. The response was exemplary.",
+    ],
+    mistake: [
+      "A setback. But a setback is not a defeat. Recalibrate.",
+      "Discipline faltered for a moment. The ranks must reform.",
+    ],
+    blunder: [
+      "Unacceptable. A commander cannot afford this. Damage control — NOW.",
+      "The line has collapsed. Every reserve must be committed to recovery.",
+    ],
+  },
+};
+
+/**
+ * Generic quality commentary for when no archetype is set.
+ * Still quality-aware, just voice-neutral.
+ */
+const GENERIC_QUALITY_TEMPLATES: Record<string, string[]> = {
+  brilliant: [
+    "A stunning sacrifice that reshapes the entire game!",
+    "Brilliance — material given up for a devastating advantage.",
+    "An extraordinary move that defies conventional wisdom.",
+  ],
+  great: [
+    "An excellent move — the position improves significantly.",
+    "Strong play! The advantage grows with this decision.",
+  ],
+  mistake: [
+    "A costly misstep — the position deteriorates.",
+    "That may prove to be a turning point... for the worse.",
+  ],
+  blunder: [
+    "A grave error! The position collapses.",
+    "A devastating blunder that shifts the entire game.",
+    "The advantage swings violently after that miscalculation.",
+  ],
+};
+
+/**
+ * Try to get a quality-aware commentary line.
+ * Returns null if moveQuality is not notable or no match found.
+ */
+function getQualityCommentary(
+  moveQuality?: string,
+  archetypeId?: string,
+): string | null {
+  if (!moveQuality) return null;
+  // Only fire for notable qualities
+  if (moveQuality !== "brilliant" && moveQuality !== "great" &&
+      moveQuality !== "mistake" && moveQuality !== "blunder") return null;
+
+  // Try archetype-specific quality voice first
+  if (archetypeId) {
+    const voice = ARCHETYPE_QUALITY_VOICE[archetypeId];
+    if (voice) {
+      const lines = voice[moveQuality];
+      if (lines && lines.length > 0) {
+        return lines[Math.floor(Math.random() * lines.length)];
+      }
+    }
+  }
+
+  // Fall back to generic quality templates
+  const generic = GENERIC_QUALITY_TEMPLATES[moveQuality];
+  if (generic && generic.length > 0) {
+    return generic[Math.floor(Math.random() * generic.length)];
+  }
+
+  return null;
+}
+
 // === Public API ===
 
 /**
@@ -222,6 +388,12 @@ function applyArchetypeVoice(
  * If archetypeId is provided, occasionally uses archetype-voiced alternatives.
  */
 export function getFallbackCommentary(context: FallbackContext): string {
+  // Quality-aware commentary takes priority for notable moves
+  const qualityLine = getQualityCommentary(context.moveQuality, context.archetypeId);
+  if (qualityLine) {
+    return applyMottoFlavor(qualityLine, context.motto);
+  }
+
   const templates = TEMPLATE_MAP[context.moveType] ?? QUIET_TEMPLATES;
   const template = templates[Math.floor(Math.random() * templates.length)];
   const voiced = applyArchetypeVoice(template, context.moveType, context.archetypeId);

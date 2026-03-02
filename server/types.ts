@@ -93,4 +93,6 @@ export interface FallbackContext {
   motto?: string;
   archetypeId?: string;
   capturedPiece?: string;
+  /** Move quality classification — triggers quality-aware voice lines when notable */
+  moveQuality?: string;
 }
