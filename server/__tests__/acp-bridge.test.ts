@@ -105,4 +105,79 @@ describe("parseJSONResponse", () => {
     expect(result).not.toBeNull();
     expect(result!.confidence).toBe(0);
   });
+
+  // === Edge cases flagged by CR: 3-level fallback verification ===
+
+  it("Level 1 (direct parse): handles valid JSON with extra fields", () => {
+    const raw = '{"move":"h2e2","reasoning":"test","confidence":0.8,"commentary":"ok","extra":"ignored"}';
+    const result = parseJSONResponse<{ move: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("h2e2");
+  });
+
+  it("Level 2 (fence strip): handles json fence with leading newlines", () => {
+    const raw = '```json\n\n{"move":"h2e2","reasoning":"a","confidence":0.5,"commentary":"b"}\n\n```';
+    const result = parseJSONResponse<{ move: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("h2e2");
+  });
+
+  it("Level 2 (fence strip): handles fence with trailing text after closing", () => {
+    const raw = '```json\n{"move":"h2e2","reasoning":"x","confidence":0.5,"commentary":"y"}\n```\nI hope this helps!';
+    const result = parseJSONResponse<{ move: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("h2e2");
+  });
+
+  it("Level 3 (regex extract): finds JSON after preamble text", () => {
+    const raw = 'Sure! Here is my analysis of the position:\n\n{"move":"a3a4","reasoning":"advancing","confidence":0.6,"commentary":"forward march"}';
+    const result = parseJSONResponse<{ move: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("a3a4");
+  });
+
+  it("Level 3 (regex extract): finds JSON before trailing text", () => {
+    const raw = '{"move":"b0c2","reasoning":"defensive","confidence":0.4,"commentary":"solid"} Let me know if you need anything else.';
+    const result = parseJSONResponse<{ move: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("b0c2");
+  });
+
+  it("extracts object from JSON array via regex fallback", () => {
+    // Array is rejected at Level 1, but Level 3 regex extracts the inner object
+    const result = parseJSONResponse<{ move: string }>('[{"move":"h2e2"}]');
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("h2e2");
+  });
+
+  it("returns null for plain number", () => {
+    const result = parseJSONResponse<{ move: string }>("42");
+    expect(result).toBeNull();
+  });
+
+  it("returns null for plain string", () => {
+    const result = parseJSONResponse<{ move: string }>('"hello"');
+    expect(result).toBeNull();
+  });
+
+  it("handles response with only whitespace", () => {
+    expect(parseJSONResponse("   \n\t  ")).toBeNull();
+  });
+
+  it("handles extremely long preamble before JSON", () => {
+    const preamble = "A".repeat(5000);
+    const raw = preamble + '\n{"move":"h2e2","reasoning":"test","confidence":0.5,"commentary":"ok"}';
+    const result = parseJSONResponse<{ move: string }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("h2e2");
+  });
+
+  it("handles missing fields gracefully (returns object with undefined)", () => {
+    const raw = '{"move":"h2e2"}';
+    const result = parseJSONResponse<{ move: string; reasoning: string; confidence: number }>(raw);
+    expect(result).not.toBeNull();
+    expect(result!.move).toBe("h2e2");
+    expect(result!.reasoning).toBeUndefined();
+    expect(result!.confidence).toBeUndefined();
+  });
 });

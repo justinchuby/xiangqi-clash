@@ -175,6 +175,11 @@ function sendACPRequest(
 
 /**
  * Send a chat completion request to the LLM via ACP.
+ *
+ * Includes response_format: "json" to request structured JSON output.
+ * ACP/Copilot CLI supports this in public preview — the LLM is instructed
+ * to produce valid JSON. Our parseJSONResponse provides a 3-level fallback
+ * in case the response isn't perfectly formatted.
  */
 async function chatCompletion(
   messages: ACPMessage[],
@@ -182,7 +187,10 @@ async function chatCompletion(
 ): Promise<string> {
   return sendACPRequest(
     "chat/completions",
-    { messages },
+    {
+      messages,
+      response_format: { type: "json" },
+    },
     timeoutMs,
   );
 }
@@ -427,11 +435,15 @@ function pickRandomMove(legalMoves: string[]): ValidatedMoveResult {
 /**
  * Parse a JSON response from the LLM, handling common formatting issues.
  * Tries JSON.parse first, then strips markdown fences, then regex extraction.
+ * Only returns non-null for JSON objects (not primitives or arrays).
  */
 export function parseJSONResponse<T>(raw: string): T | null {
   // Direct parse
   try {
-    return JSON.parse(raw) as T;
+    const parsed = JSON.parse(raw);
+    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as T;
+    }
   } catch {
     // Continue to fallbacks
   }
@@ -440,7 +452,10 @@ export function parseJSONResponse<T>(raw: string): T | null {
   const fenceMatch = raw.match(/```(?:json)?\s*\n?([\s\S]*?)\n?\s*```/);
   if (fenceMatch) {
     try {
-      return JSON.parse(fenceMatch[1]) as T;
+      const parsed = JSON.parse(fenceMatch[1]);
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as T;
+      }
     } catch {
       // Continue
     }
@@ -450,7 +465,10 @@ export function parseJSONResponse<T>(raw: string): T | null {
   const jsonMatch = raw.match(/\{[\s\S]*\}/);
   if (jsonMatch) {
     try {
-      return JSON.parse(jsonMatch[0]) as T;
+      const parsed = JSON.parse(jsonMatch[0]);
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as T;
+      }
     } catch {
       // Give up
     }
