@@ -102,16 +102,130 @@ function applyMottoFlavor(template: string, motto?: string): string {
   return intro.replace("{motto}", motto) + " " + lowered;
 }
 
+// === Archetype voice rewrites ===
+
+/**
+ * Each archetype gets short voice-flavored alternatives for common templates.
+ * Applied ~50% of the time when an archetype is set. These create REAL
+ * tonal differences in engine-only mode — not simulation.
+ */
+const ARCHETYPE_VOICE: Record<string, Record<string, string[]>> = {
+  philosopher: {
+    capture: [
+      "As Sun Tzu wrote: 'In the midst of chaos, there is opportunity.'",
+      "The exchange reveals the deeper truth of this position.",
+      "Harmony demands sacrifice — this trade restores balance.",
+    ],
+    check: [
+      "The river of fate flows toward the General...",
+      "Pressure, like water, finds every crack in the defense.",
+    ],
+    quiet: [
+      "Patience reveals what haste conceals.",
+      "The wise player builds before they strike.",
+      "In stillness, the position speaks its truth.",
+    ],
+  },
+  tactician: {
+    capture: [
+      "Strike! No hesitation, no mercy.",
+      "The attack sharpens with every exchange.",
+      "One less defender. The assault continues.",
+    ],
+    check: [
+      "Check! Press the advantage — no retreat!",
+      "The General has nowhere to hide. Forward!",
+    ],
+    quiet: [
+      "Regrouping for the next assault.",
+      "Every soldier into position. The attack comes.",
+      "Discipline before the charge.",
+    ],
+  },
+  scholar: {
+    capture: [
+      "Upon analysis, this exchange favors our position by a narrow margin.",
+      "The mathematics of this trade are... acceptable.",
+      "Each captured piece changes the equation significantly.",
+    ],
+    check: [
+      "A check that demands careful calculation of all escape routes.",
+      "The General must consider every variation here.",
+    ],
+    quiet: [
+      "Let me consider the variations... yes, this solidifies our structure.",
+      "Every piece must be defended. Caution above all.",
+      "The position demands patience and precision.",
+    ],
+  },
+  trickster: {
+    capture: [
+      "Did you see that coming? I certainly did!",
+      "Surprise! The board just got a lot more interesting.",
+      "Chaos is a ladder, and we just took a step up.",
+    ],
+    check: [
+      "Check! Watch closely — or don't. Either way, it's fun.",
+      "The General dances! What an entertaining position.",
+    ],
+    quiet: [
+      "A quiet move? Don't be fooled — the trap is set.",
+      "Nothing to see here... or is there?",
+      "The Cannon has a secret. You'll find out soon enough.",
+    ],
+  },
+  general: {
+    capture: [
+      "A decisive exchange. The battlefield adapts.",
+      "By my command — this trade serves the greater strategy.",
+      "Adapt and overcome. The position demands this trade.",
+    ],
+    check: [
+      "Check. The noose tightens under disciplined pressure.",
+      "The position demanded action. The General obliges.",
+    ],
+    quiet: [
+      "Discipline wins where impulse fails.",
+      "The position shifts. We adapt accordingly.",
+      "A measured response to an evolving battlefield.",
+    ],
+  },
+};
+
+/**
+ * Try to replace the template with an archetype-voiced alternative.
+ * ~50% chance when archetype is set and a matching voice exists.
+ */
+function applyArchetypeVoice(
+  template: string,
+  moveType: string,
+  archetypeId?: string,
+): string {
+  if (!archetypeId || Math.random() > 0.5) return template;
+  const voice = ARCHETYPE_VOICE[archetypeId];
+  if (!voice) return template;
+  // Map move types to voice categories (collapse similar types)
+  const voiceKey =
+    moveType === "cannon_capture" ? "capture" :
+    moveType === "advance" || moveType === "retreat" ? "quiet" :
+    moveType;
+  const alternatives = voice[voiceKey];
+  if (!alternatives || alternatives.length === 0) return template;
+  return alternatives[Math.floor(Math.random() * alternatives.length)];
+}
+
 // === Public API ===
 
 /**
  * Get a random fallback commentary line based on move context.
  * If motto is provided, occasionally references it for personality flavor.
+ * If archetypeId is provided, occasionally uses archetype-voiced alternatives.
  */
 export function getFallbackCommentary(context: FallbackContext): string {
   const templates = TEMPLATE_MAP[context.moveType] ?? QUIET_TEMPLATES;
   const template = templates[Math.floor(Math.random() * templates.length)];
-  return applyMottoFlavor(template, context.motto);
+  const voiced = applyArchetypeVoice(template, context.moveType, context.archetypeId);
+  return applyMottoFlavor(voiced, context.motto);
 }
 
 /**

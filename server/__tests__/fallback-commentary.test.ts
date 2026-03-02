@@ -89,6 +89,62 @@ describe("getFallbackCommentary", () => {
     expect(typeof result).toBe("string");
     expect(result.length).toBeGreaterThan(0);
   });
+
+  it("sometimes uses archetype-voiced alternatives", () => {
+    const context: FallbackContext = {
+      moveType: "capture",
+      player: "red",
+      archetypeId: "tactician",
+    };
+    const results: string[] = [];
+    for (let i = 0; i < 200; i++) {
+      results.push(getFallbackCommentary(context));
+    }
+    // Tactician capture voices include "Strike!" and "No mercy"
+    const hasArchetypeVoice = results.some(
+      (r) => r.includes("Strike!") || r.includes("assault") || r.includes("defender"),
+    );
+    expect(hasArchetypeVoice).toBe(true);
+  });
+
+  it("philosopher uses measured voice in fallback", () => {
+    const context: FallbackContext = {
+      moveType: "quiet",
+      player: "black",
+      archetypeId: "philosopher",
+    };
+    const results: string[] = [];
+    for (let i = 0; i < 200; i++) {
+      results.push(getFallbackCommentary(context));
+    }
+    const hasPhilosopherVoice = results.some(
+      (r) => r.includes("Sun Tzu") || r.includes("Patience reveals") || r.includes("stillness"),
+    );
+    expect(hasPhilosopherVoice).toBe(true);
+  });
+
+  it("trickster uses playful voice in fallback", () => {
+    const context: FallbackContext = {
+      moveType: "check",
+      player: "red",
+      archetypeId: "trickster",
+    };
+    const results: string[] = [];
+    for (let i = 0; i < 200; i++) {
+      results.push(getFallbackCommentary(context));
+    }
+    const hasTricksterVoice = results.some(
+      (r) => r.includes("fun") || r.includes("dances") || r.includes("Watch closely"),
+    );
+    expect(hasTricksterVoice).toBe(true);
+  });
+
+  it("works without archetypeId (no crash)", () => {
+    const context: FallbackContext = { moveType: "capture", player: "red" };
+    const result = getFallbackCommentary(context);
+    expect(typeof result).toBe("string");
+    expect(result.length).toBeGreaterThan(0);
+  });
 });
 
 describe("getFallbackMoveCommentary", () => {

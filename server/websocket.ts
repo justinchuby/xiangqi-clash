@@ -300,6 +300,7 @@ async function handleRequestCommentary(
       moveType,
       player,
       motto,
+      archetypeId,
       capturedPiece,
     });
     sendJSON(socket, {

@@ -83,5 +83,6 @@ export interface FallbackContext {
   moveType: "capture" | "check" | "advance" | "retreat" | "quiet" | "cannon_capture";
   player: "red" | "black";
   motto?: string;
+  archetypeId?: string;
   capturedPiece?: string;
 }
