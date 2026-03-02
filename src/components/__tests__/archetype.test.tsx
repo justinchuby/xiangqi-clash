@@ -4,7 +4,7 @@
  * @vitest-environment jsdom
  */
 
-import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach, beforeAll } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { renderHook, act } from "@testing-library/react";
@@ -20,10 +20,31 @@ import {
   DEFAULT_ARCHETYPE,
 } from "../../archetypes";
 
+// Ensure localStorage works correctly in test environment.
+// Node v25 has experimental localStorage that may be non-functional
+// without --localstorage-file. Always install a reliable mock.
+beforeAll(() => {
+  const store: Record<string, string> = {};
+  const mock = {
+    getItem: (key: string) => store[key] ?? null,
+    setItem: (key: string, val: string) => { store[key] = val; },
+    removeItem: (key: string) => { delete store[key]; },
+    clear: () => { for (const k of Object.keys(store)) delete store[k]; },
+    get length() { return Object.keys(store).length; },
+    key: (i: number) => Object.keys(store)[i] ?? null,
+  };
+  // Only override if the existing localStorage is broken (Node v25 without --localstorage-file)
+  try {
+    globalThis.localStorage.setItem("__test__", "1");
+    globalThis.localStorage.removeItem("__test__");
+  } catch {
+    Object.defineProperty(globalThis, "localStorage", { value: mock, writable: true });
+  }
+});
+
 afterEach(() => {
   cleanup();
-  // Clean localStorage by removing our specific key
-  try { localStorage.removeItem("xiangqi-clash-archetype-stats"); } catch { /* noop */ }
+  localStorage.removeItem("xiangqi-clash-archetype-stats");
 });
 
 // === Archetype Roster ===
@@ -96,7 +117,7 @@ describe("archetype-roster", () => {
 
 describe("useArchetypeStats", () => {
   beforeEach(() => {
-    try { localStorage.removeItem("xiangqi-clash-archetype-stats"); } catch { /* noop */ }
+    localStorage.removeItem("xiangqi-clash-archetype-stats");
   });
 
   it("starts with empty stats", () => {

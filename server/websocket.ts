@@ -118,12 +118,10 @@ function handleSetMottos(socket: WebSocket, message: Record<string, unknown>): v
   const black = String(message.black ?? "").slice(0, MOTTO_MAX_LENGTH);
   connectionMottos.set(socket, { red, black });
 
-  // Store archetypes if provided (Phase 3)
+  // Store archetypes — always update to prevent stale values from previous game
   const redArchetype = isValidArchetypeId(message.redArchetype) ? message.redArchetype : undefined;
   const blackArchetype = isValidArchetypeId(message.blackArchetype) ? message.blackArchetype : undefined;
-  if (redArchetype || blackArchetype) {
-    connectionArchetypes.set(socket, { red: redArchetype, black: blackArchetype });
-  }
+  connectionArchetypes.set(socket, { red: redArchetype, black: blackArchetype });
 
   sendJSON(socket, { type: "STATUS", message: "Mottos set", acpAvailable: isACPAvailable() });
 }

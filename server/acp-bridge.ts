@@ -24,7 +24,7 @@ import {
   buildCommentaryPrompt,
   buildRivalMottoPrompt,
 } from "./prompt-templates.js";
-import type { ArchetypeId } from "./archetype-roster.js";
+import { isValidArchetypeId } from "./archetype-roster.js";
 import { getFallbackMoveCommentary } from "./fallback-commentary.js";
 
 // === Constants ===
@@ -405,7 +405,8 @@ export async function requestMove(
     return pickRandomMove(request.legalMoves);
   }
 
-  const systemPrompt = buildSystemPrompt(request.motto, request.player, request.archetypeId as ArchetypeId | undefined);
+  const validatedArchetype = isValidArchetypeId(request.archetypeId) ? request.archetypeId : undefined;
+  const systemPrompt = buildSystemPrompt(request.motto, request.player, validatedArchetype);
   const turnPrompt = buildTurnPrompt(
     request.fen,
     request.legalMoves,
@@ -510,7 +511,8 @@ export async function requestCommentary(
     return { commentary: "An interesting position develops.", confidence: 0.5 };
   }
 
-  const systemPrompt = buildSystemPrompt(request.motto, request.player, request.archetypeId as ArchetypeId | undefined);
+  const validatedArchetype = isValidArchetypeId(request.archetypeId) ? request.archetypeId : undefined;
+  const systemPrompt = buildSystemPrompt(request.motto, request.player, validatedArchetype);
   const commentaryPrompt = buildCommentaryPrompt(
     request.move,
     request.fen,
