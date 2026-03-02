@@ -7,7 +7,7 @@
  * @vitest-environment jsdom
  */
 
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeAll } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
@@ -21,9 +21,7 @@ describe("ParticleCanvas emitBrilliant", () => {
   it("emitBrilliant is exposed on the imperative handle", async () => {
     const { ParticleCanvas } = await import("../ParticleCanvas");
     const { createRef } = await import("react");
-    const { ParticleCanvasHandle } = {} as { ParticleCanvasHandle: never }; // type only
-    void ParticleCanvasHandle;
-    const ref = createRef<{ emitParticles: Function; emitBrilliant: Function }>();
+    const ref = createRef<{ emitParticles: (x: number, y: number, count: number, color: string) => void; emitBrilliant: (x: number, y: number) => void }>();
     render(<ParticleCanvas ref={ref} width={400} height={400} />);
     expect(ref.current).not.toBeNull();
     expect(typeof ref.current!.emitBrilliant).toBe("function");
@@ -33,7 +31,7 @@ describe("ParticleCanvas emitBrilliant", () => {
   it("emitBrilliant does not throw", async () => {
     const { ParticleCanvas } = await import("../ParticleCanvas");
     const { createRef } = await import("react");
-    const ref = createRef<{ emitBrilliant: (x: number, y: number) => void }>();
+    const ref = createRef<{ emitParticles: (x: number, y: number, count: number, color: string) => void; emitBrilliant: (x: number, y: number) => void }>();
     render(<ParticleCanvas ref={ref} width={400} height={400} />);
     expect(() => ref.current!.emitBrilliant(200, 200)).not.toThrow();
   });
@@ -138,10 +136,10 @@ describe("AdvantageBar momentum glow", () => {
     const { container } = render(
       <AdvantageBar evaluation={200} lastEvalDelta={150} />,
     );
-    const inner = container.querySelector("[role='meter'] > div");
+    const inner = container.querySelector("[role='meter'] > div") as HTMLElement;
     expect(inner).not.toBeNull();
-    expect(inner!.style.boxShadow).toContain("var(--player-red-primary)");
-    expect(inner!.style.animation).toContain("advantage-glow");
+    expect(inner.style.boxShadow).toContain("var(--player-red-primary)");
+    expect(inner.style.animation).toContain("advantage-glow");
   });
 
   it("applies glow for Black benefit (negative delta)", async () => {
@@ -149,8 +147,8 @@ describe("AdvantageBar momentum glow", () => {
     const { container } = render(
       <AdvantageBar evaluation={-200} lastEvalDelta={-250} />,
     );
-    const inner = container.querySelector("[role='meter'] > div");
-    expect(inner!.style.boxShadow).toContain("var(--player-black-primary)");
+    const inner = container.querySelector("[role='meter'] > div") as HTMLElement;
+    expect(inner.style.boxShadow).toContain("var(--player-black-primary)");
   });
 
   it("does NOT apply glow for delta < 100cp", async () => {
@@ -158,11 +156,11 @@ describe("AdvantageBar momentum glow", () => {
     const { container } = render(
       <AdvantageBar evaluation={50} lastEvalDelta={50} />,
     );
-    const inner = container.querySelector("[role='meter'] > div");
-    expect(inner!.style.animation).toBe("");
+    const inner = container.querySelector("[role='meter'] > div") as HTMLElement;
+    expect(inner.style.animation).toBe("");
   });
 
-  it("preserves existing meter role and aria attributes", async () => {
+  it("preserves existing meter roleand aria attributes", async () => {
     const { AdvantageBar } = await import("../AdvantageBar");
     render(<AdvantageBar evaluation={300} lastEvalDelta={200} />);
     const meter = screen.getByRole("meter");
@@ -192,9 +190,9 @@ describe("ThinkingBubble staggered dots", () => {
       <ThinkingBubble text="" isStreaming={true} player="red" />,
     );
     const dots = container.querySelectorAll("span.inline-block");
-    expect(dots[0].style.animation).toContain("0ms");
-    expect(dots[1].style.animation).toContain("150ms");
-    expect(dots[2].style.animation).toContain("300ms");
+    expect((dots[0] as HTMLElement).style.animation).toContain("0ms");
+    expect((dots[1] as HTMLElement).style.animation).toContain("150ms");
+    expect((dots[2] as HTMLElement).style.animation).toContain("300ms");
   });
 
   it("dots use archetype aura color when provided", async () => {
@@ -209,7 +207,7 @@ describe("ThinkingBubble staggered dots", () => {
     );
     const dots = container.querySelectorAll("span.inline-block");
     // jsdom normalizes hex to rgb
-    expect(dots[0].style.background).toBe("rgb(96, 165, 250)");
+    expect((dots[0] as HTMLElement).style.background).toBe("rgb(96, 165, 250)");
   });
 
   it("dots fall back to player color when no auraColor", async () => {
@@ -218,7 +216,7 @@ describe("ThinkingBubble staggered dots", () => {
       <ThinkingBubble text="" isStreaming={true} player="red" />,
     );
     const dots = container.querySelectorAll("span.inline-block");
-    expect(dots[0].style.background).toBe("var(--player-red-primary)");
+    expect((dots[0] as HTMLElement).style.background).toBe("var(--player-red-primary)");
   });
 
   it("shows text instead of dots when deliberation arrives", async () => {
@@ -256,33 +254,31 @@ describe("ThinkingBubble staggered dots", () => {
 // =============================================================================
 
 describe("CSS keyframes for visual juice", () => {
-  it("board-shake keyframe is defined in index.css", async () => {
-    const fs = await import("fs");
-    const css = fs.readFileSync("src/index.css", "utf-8");
+  let css: string;
+  beforeAll(async () => {
+    // Dynamic import avoids vite build analyzing this as a browser dependency
+    // @ts-expect-error -- node:fs is available in Vitest but not in browser builds
+    const fs = await import("node:fs");
+    css = fs.readFileSync("src/index.css", "utf-8");
+  });
+
+  it("board-shake keyframe is defined in index.css", () => {
     expect(css).toContain("@keyframes board-shake");
   });
 
-  it("dot-bounce keyframe is defined in index.css", async () => {
-    const fs = await import("fs");
-    const css = fs.readFileSync("src/index.css", "utf-8");
+  it("dot-bounce keyframe is defined in index.css", () => {
     expect(css).toContain("@keyframes dot-bounce");
   });
 
-  it("great-glow-fade keyframe is defined in index.css", async () => {
-    const fs = await import("fs");
-    const css = fs.readFileSync("src/index.css", "utf-8");
+  it("great-glow-fade keyframe is defined in index.css", () => {
     expect(css).toContain("@keyframes great-glow-fade");
   });
 
-  it("advantage-glow keyframe is defined in index.css", async () => {
-    const fs = await import("fs");
-    const css = fs.readFileSync("src/index.css", "utf-8");
+  it("advantage-glow keyframe is defined in index.css", () => {
     expect(css).toContain("@keyframes advantage-glow");
   });
 
-  it("prefers-reduced-motion rule exists", async () => {
-    const fs = await import("fs");
-    const css = fs.readFileSync("src/index.css", "utf-8");
+  it("prefers-reduced-motion rule exists", () => {
     expect(css).toContain("prefers-reduced-motion");
     expect(css).toContain("animation-duration: 0.01ms");
   });
@@ -298,8 +294,8 @@ describe("AdvantageBar glowIntensity thresholds", () => {
     const { container } = render(
       <AdvantageBar evaluation={50} lastEvalDelta={99} />,
     );
-    const inner = container.querySelector("[role='meter'] > div");
-    expect(inner!.style.animation).toBe("");
+    const inner = container.querySelector("[role='meter'] > div") as HTMLElement;
+    expect(inner.style.animation).toBe("");
   });
 
   it("30% glow for delta 100-199cp", async () => {
@@ -307,8 +303,8 @@ describe("AdvantageBar glowIntensity thresholds", () => {
     const { container } = render(
       <AdvantageBar evaluation={150} lastEvalDelta={150} />,
     );
-    const inner = container.querySelector("[role='meter'] > div");
-    expect(inner!.style.animation).toContain("advantage-glow");
+    const inner = container.querySelector("[role='meter'] > div") as HTMLElement;
+    expect(inner.style.animation).toContain("advantage-glow");
   });
 
   it("glow for delta 400+cp (highest intensity)", async () => {
@@ -316,7 +312,7 @@ describe("AdvantageBar glowIntensity thresholds", () => {
     const { container } = render(
       <AdvantageBar evaluation={500} lastEvalDelta={500} />,
     );
-    const inner = container.querySelector("[role='meter'] > div");
-    expect(inner!.style.animation).toContain("advantage-glow");
+    const inner = container.querySelector("[role='meter'] > div") as HTMLElement;
+    expect(inner.style.animation).toContain("advantage-glow");
   });
 });
