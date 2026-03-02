@@ -112,7 +112,18 @@ function App() {
       )}
 
       {/* Board */}
-      <XiangqiBoard fen={game.fen} lastMove={game.lastMove} width={450} />
+      <XiangqiBoard
+        fen={game.fen}
+        lastMove={game.lastMove}
+        width={450}
+        isCheck={game.isCheck}
+        isCheckmate={game.gameResult?.reason === "checkmate"}
+        loser={
+          game.gameResult?.reason === "checkmate" && game.gameResult.winner !== "draw"
+            ? (game.gameResult.winner === "red" ? "black" : "red")
+            : null
+        }
+      />
 
       {/* Deliberation text */}
       {game.thinking?.phase === "deliberation" && game.deliberation && (
