@@ -52,8 +52,8 @@ export interface UseWebSocketReturn {
   generateRival: (userMotto: string, userSide: Side) => void;
   /** Set player mottos on the server. Resolves when server acknowledges. */
   setMottos: (red: string, black: string, redArchetype?: string, blackArchetype?: string) => Promise<void>;
-  /** Send game config (mode, human side, human archetype) to server */
-  setGameConfig: (config: { gameMode: string; humanSide?: string; humanArchetypeId?: string }) => void;
+  /** Send game config (mode, human side, human archetype, difficulty) to server */
+  setGameConfig: (config: { gameMode: string; humanSide?: string; humanArchetypeId?: string; difficulty?: string }) => void;
 }
 
 function getDefaultWsUrl(): string {
@@ -237,7 +237,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
   );
 
   const setGameConfig = useCallback(
-    (config: { gameMode: string; humanSide?: string; humanArchetypeId?: string }) => {
+    (config: { gameMode: string; humanSide?: string; humanArchetypeId?: string; difficulty?: string }) => {
       send({ type: "SET_GAME_CONFIG", ...config } as unknown as WSClientMessage);
     },
     [send],

@@ -501,9 +501,14 @@ function App() {
           gameMode: "human_vs_ai",
           humanSide: humanPlayer.side,
           humanArchetypeId: humanPlayer.archetypeId,
+          difficulty: diff ?? "standard",
         });
       } else {
         setGameMode("watch");
+        ws.setGameConfig({
+          gameMode: "ai_vs_ai",
+          difficulty: diff ?? "standard",
+        });
       }
 
       await ws.setMottos(red.motto, black.motto, red.archetypeId, black.archetypeId);
@@ -522,6 +527,12 @@ function App() {
         gameMode: "human_vs_ai",
         humanSide: humanPlayer.side,
         humanArchetypeId: humanPlayer.archetypeId,
+        difficulty,
+      });
+    } else {
+      ws.setGameConfig({
+        gameMode: "ai_vs_ai",
+        difficulty,
       });
     }
     await ws.setMottos(players.red.motto, players.black.motto, players.red.archetypeId, players.black.archetypeId);
