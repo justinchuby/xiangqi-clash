@@ -20,6 +20,7 @@ import {
 import { getFallbackCommentary, classifyMoveType } from "./fallback-commentary.js";
 import { analyzePosition, crossValidateLegalMoves } from "./move-validator.js";
 import { isValidArchetypeId, type ArchetypeId } from "./archetype-roster.js";
+import { isValidDifficulty } from "./difficulty.js";
 import type { MoveRequest, CommentaryRequest, GameConfig } from "./types.js";
 import { VALID_QUALITIES } from "./constants.js";
 
@@ -144,6 +145,7 @@ function handleSetGameConfig(socket: WebSocket, message: Record<string, unknown>
   const humanArchetypeId = isValidArchetypeId(message.humanArchetypeId)
     ? (message.humanArchetypeId as string)
     : undefined;
+  const difficulty = isValidDifficulty(message.difficulty) ? message.difficulty : undefined;
 
   // In human_vs_ai mode, humanSide is required
   if (gameMode === "human_vs_ai" && !humanSide) {
@@ -151,7 +153,7 @@ function handleSetGameConfig(socket: WebSocket, message: Record<string, unknown>
     return;
   }
 
-  const config: GameConfig = { gameMode, humanSide, humanArchetypeId };
+  const config: GameConfig = { gameMode, humanSide, humanArchetypeId, difficulty };
   connectionGameConfig.set(socket, config);
 
   sendJSON(socket, {
@@ -159,6 +161,7 @@ function handleSetGameConfig(socket: WebSocket, message: Record<string, unknown>
     gameMode,
     humanSide,
     humanArchetypeId,
+    difficulty: difficulty ?? "standard",
     boardOrientation: humanSide ?? "red",
   });
 }

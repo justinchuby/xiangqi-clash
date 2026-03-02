@@ -8,6 +8,11 @@
 
 import type { ArchetypeId } from "./archetype-roster.js";
 import { ARCHETYPE_CORES, isValidArchetypeId } from "../shared/archetype-constants.js";
+import {
+  getDifficultySystemModifier,
+  getDifficultyCommentaryModifier,
+  type DifficultyLevel,
+} from "./difficulty.js";
 
 // Re-export for test access
 export { isValidArchetypeId };
@@ -165,6 +170,8 @@ export function buildSystemPrompt(
     isHumanOpponent?: boolean;
     /** The human's chosen archetype (for narrative reference) */
     humanArchetypeId?: string;
+    /** Difficulty level — affects play strength and commentary tone */
+    difficulty?: DifficultyLevel;
   },
 ): string {
   const safeMotto = escapePromptText(motto);
@@ -177,8 +184,16 @@ export function buildSystemPrompt(
     ? `\n${buildHumanAwarenessBlock(options.humanArchetypeId)}\n`
     : "";
 
+  // Difficulty modifiers — empty for 'standard' (zero regression)
+  const diffLevel = options?.difficulty ?? "standard";
+  const diffSystem = getDifficultySystemModifier(diffLevel);
+  const diffCommentary = getDifficultyCommentaryModifier(diffLevel);
+  const diffSection = diffSystem || diffCommentary
+    ? `\n${diffSystem}${diffSystem && diffCommentary ? "\n" : ""}${diffCommentary}\n`
+    : "";
+
   return `You are an expert Xiangqi (Chinese Chess) AI player on the ${side} side.
-${archetypeSection}${humanSection}
+${archetypeSection}${humanSection}${diffSection}
 <personality>
 ${safeMotto}
 </personality>

@@ -111,6 +111,8 @@ export interface GameConfig {
   humanSide?: "red" | "black";
   /** Human's chosen archetype (for visual identity + AI narrative) */
   humanArchetypeId?: string;
+  /** Difficulty level — locked at game start (SC #32) */
+  difficulty?: import("./difficulty.js").DifficultyLevel;
 }
 
 /** Human move message from client */

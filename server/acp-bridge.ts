@@ -411,6 +411,7 @@ export async function requestMove(
   const systemPrompt = buildSystemPrompt(request.motto, request.player, validatedArchetype, {
     isHumanOpponent,
     humanArchetypeId: isHumanOpponent ? gc?.humanArchetypeId : undefined,
+    difficulty: gc?.difficulty,
   });
   const turnPrompt = buildTurnPrompt(
     request.fen,
@@ -524,6 +525,7 @@ export async function requestCommentary(
   const systemPrompt = buildSystemPrompt(request.motto, request.player, validatedArchetype, {
     isHumanOpponent: isHumanOpp,
     humanArchetypeId: isHumanOpp ? gc2?.humanArchetypeId : undefined,
+    difficulty: gc2?.difficulty,
   });
 
   // Determine if this is a human move being commented on by the AI
