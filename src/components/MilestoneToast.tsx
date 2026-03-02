@@ -26,7 +26,7 @@ export interface MilestoneToastProps {
   onDismiss: () => void;
 }
 
-type ToastPhase = "entering" | "visible" | "exiting" | "idle";
+type ToastPhase = "entering" | "visible" | "exiting" | "gap" | "idle";
 
 const ENTER_MS = 300;
 const HOLD_MS = 4000;
@@ -59,8 +59,12 @@ export function MilestoneToast({ queue, onDismiss }: MilestoneToastProps) {
         setPhaseAndRender("exiting");
         timerRef.current = setTimeout(() => {
           currentItemRef.current = null;
-          setPhaseAndRender("idle");
           onDismiss();
+          // 1s gap before next toast (PM criterion #25)
+          setPhaseAndRender("gap");
+          timerRef.current = setTimeout(() => {
+            setPhaseAndRender("idle");
+          }, GAP_MS);
         }, EXIT_MS);
       }, HOLD_MS);
     }, ENTER_MS);
@@ -73,7 +77,7 @@ export function MilestoneToast({ queue, onDismiss }: MilestoneToastProps) {
     };
   }, []);
 
-  if (!currentItemRef.current || phaseRef.current === "idle") return null;
+  if (!currentItemRef.current || phaseRef.current === "idle" || phaseRef.current === "gap") return null;
 
   const isLegendary = currentItemRef.current.tier === "legendary";
   const phase = phaseRef.current;

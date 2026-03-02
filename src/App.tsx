@@ -9,6 +9,7 @@ import { usePlayerProfile } from "./hooks/usePlayerProfile";
 import { getArchetype } from "./archetypes";
 import type { ArchetypeId } from "./archetypes";
 import { getNextChallenge } from "./engine/next-challenge";
+import { computeMilestones, MILESTONES } from "./engine/milestones";
 import { extractMatchHighlights } from "./data/match-types";
 import { XiangqiBoard } from "./components/XiangqiBoard";
 import { Layout } from "./components/Layout";
@@ -18,6 +19,7 @@ import { StatusBar } from "./components/StatusBar";
 import { MottoEditor } from "./components/MottoEditor";
 import { GameOverlay } from "./components/GameOverlay";
 import { MomentumAlert } from "./components/MomentumAlert";
+import { MilestoneToast, useMilestoneToastQueue } from "./components/MilestoneToast";
 import { PlayerCard } from "./components/PlayerCard";
 import { AdvantageBar } from "./components/AdvantageBar";
 import { Commentary, type CommentaryEntry } from "./components/Commentary";
@@ -57,6 +59,16 @@ function App() {
   const [showStats, setShowStats] = useState(false);
   const handleOpenStats = useCallback(() => setShowStats(true), []);
   const handleCloseStats = useCallback(() => setShowStats(false), []);
+
+  // === Milestone toast system ===
+  const toastQueue = useMilestoneToastQueue();
+  const achievedMilestonesRef = useRef<Set<string>>(new Set());
+
+  // Initialize achieved set from existing match history
+  useEffect(() => {
+    const { achieved } = computeMilestones(matchHistory.entries);
+    achievedMilestonesRef.current = new Set(achieved.map((m) => m.id));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- init only
 
   // === WebSocket ===
   const ws = useWebSocket({
@@ -218,6 +230,38 @@ function App() {
     }
   }, [game.moveHistory, sound]);
 
+  // === Per-move milestone detection (Play mode only, not Watch) ===
+  useEffect(() => {
+    if (gameMode !== "play") return;
+    const mc = game.moveHistory.length;
+    if (mc === 0) return;
+    const lastMove = game.moveHistory[mc - 1];
+    if (!lastMove || lastMove.quality !== "brilliant") return;
+
+    const perMoveMilestones = MILESTONES.filter((m) => m.toastTiming === "per-move");
+    const currentBrilliants = game.moveHistory.filter((m) => m.quality === "brilliant").length;
+    const lifetimeBrilliants = matchHistory.entries.reduce((sum, e) => {
+      if (e.mode === "play" && e.highlights) return sum + e.highlights.brilliantMoves;
+      return sum;
+    }, 0) + currentBrilliants;
+
+    for (const milestone of perMoveMilestones) {
+      if (achievedMilestonesRef.current.has(milestone.id)) continue;
+      let unlocked = false;
+      if (milestone.id === "first-spark" && lifetimeBrilliants >= 1) unlocked = true;
+      if (milestone.id === "diamond-mind" && lifetimeBrilliants >= 10) unlocked = true;
+      if (unlocked) {
+        achievedMilestonesRef.current.add(milestone.id);
+        toastQueue.enqueue({
+          emoji: milestone.emoji,
+          name: milestone.name,
+          description: milestone.description,
+          tier: milestone.tier,
+        });
+      }
+    }
+  }, [game.moveHistory, gameMode, matchHistory.entries, toastQueue.enqueue]);
+
   // Play game start sound when game begins
   useEffect(() => {
     if (game.status === "playing" && prevStatusRef.current !== "playing") {
@@ -241,14 +285,15 @@ function App() {
       const blackArch = players.black.archetypeId;
       if (redArch && blackArch) {
         archetypeStats.recordResult(redArch, blackArch, game.gameResult.winner);
+        const humanPlayer = players.red.isHuman ? players.red : players.black.isHuman ? players.black : null;
         // Extract highlights from move history
         const hl = extractMatchHighlights(
           game.moveHistory,
           gameStartTimeRef.current,
           Date.now(),
+          humanPlayer?.side,
         );
         // Record to match history (both Watch and Play modes — P0-B)
-        const humanPlayer = players.red.isHuman ? players.red : players.black.isHuman ? players.black : null;
         matchHistory.recordMatch({
           mode: gameMode,
           redArchetype: redArch,
@@ -262,14 +307,60 @@ function App() {
             brilliantMoves: hl.brilliantMoves,
             blunders: hl.blunders,
             captureCount: hl.captureCount,
+            opponentCaptureCount: hl.opponentCaptureCount,
             biggestSwing: hl.biggestSwing,
             longestCombo: hl.longestCombo,
             averageMoveQuality: hl.averageMoveQuality,
           },
         });
+
+        // Per-game milestone toast detection (Play mode only)
+        if (gameMode === "play") {
+          const snapshot = [
+            ...matchHistory.entries,
+            {
+              id: `temp-${Date.now()}`,
+              timestamp: Date.now(),
+              mode: gameMode as GameMode,
+              redArchetype: redArch,
+              blackArchetype: blackArch,
+              humanSide: humanPlayer?.side,
+              winner: game.gameResult.winner,
+              moveCount: game.moveCount,
+              duration: hl.duration,
+              avgMoveQuality: hl.averageMoveQuality,
+              highlights: {
+                brilliantMoves: hl.brilliantMoves,
+                blunders: hl.blunders,
+                captureCount: hl.captureCount,
+                opponentCaptureCount: hl.opponentCaptureCount,
+                biggestSwing: hl.biggestSwing,
+                longestCombo: hl.longestCombo,
+                averageMoveQuality: hl.averageMoveQuality,
+              },
+            },
+          ];
+          const { achieved } = computeMilestones(snapshot);
+          const newlyUnlocked = achieved.filter(
+            (m) => !achievedMilestonesRef.current.has(m.id) && m.toastTiming !== "per-move",
+          );
+          for (const m of newlyUnlocked) {
+            achievedMilestonesRef.current.add(m.id);
+          }
+          if (newlyUnlocked.length > 0) {
+            toastQueue.enqueueMany(
+              newlyUnlocked.map((m) => ({
+                emoji: m.emoji,
+                name: m.name,
+                description: m.description,
+                tier: m.tier,
+              })),
+            );
+          }
+        }
       }
     }
-  }, [game.status, game.gameResult, players, archetypeStats.recordResult, matchHistory.recordMatch, gameMode, game.moveCount, game.moveHistory]);
+  }, [game.status, game.gameResult, players, archetypeStats.recordResult, matchHistory.recordMatch, matchHistory.entries, gameMode, game.moveCount, game.moveHistory, toastQueue.enqueueMany]);
 
   const handleGenerateRival = useCallback(
     (userMotto: string, userSide: Side) => {
@@ -573,6 +664,7 @@ function App() {
       totalGames={playerProfile.totalGames}
       archetypeStats={archetypeStats.stats}
     />
+    <MilestoneToast queue={toastQueue.queue} onDismiss={toastQueue.dismiss} />
     </>
   );
 }

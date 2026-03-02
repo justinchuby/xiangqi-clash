@@ -104,6 +104,7 @@ class MockAudioContext {
   }
 
   resume = vi.fn().mockResolvedValue(undefined);
+  close = vi.fn().mockResolvedValue(undefined);
 }
 
 // === Setup ===

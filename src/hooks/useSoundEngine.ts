@@ -101,6 +101,13 @@ export function useSoundEngine(gameMode: GameMode = "watch"): UseSoundEngineRetu
     }
   }, [gameMode, isMuted]);
 
+  // Cleanup AudioContext on unmount
+  useEffect(() => {
+    return () => {
+      ctxRef.current?.close().catch(() => {});
+    };
+  }, []);
+
   const toggleMute = useCallback(() => {
     const newMuted = !isMutedRef.current;
     setIsMuted(newMuted);

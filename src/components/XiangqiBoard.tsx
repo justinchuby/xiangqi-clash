@@ -281,6 +281,7 @@ export function XiangqiBoard({
 
   // --- Momentum visual effects ---
   const [boardShake, setBoardShake] = useState(false);
+  const [blunderFlash, setBlunderFlash] = useState(false);
   const [greatGlowSquare, setGreatGlowSquare] = useState<{ file: number; rank: number } | null>(null);
   const prevMomentumRef = useRef<typeof momentumAlert>(null);
 
@@ -301,6 +302,14 @@ export function XiangqiBoard({
     }
 
     if (momentumAlert.type === "blunder") {
+      const prefersReduced = typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (prefersReduced) {
+        // Reduced-motion fallback: brief red flash instead of shake
+        setBlunderFlash(true);
+        const timer = setTimeout(() => setBlunderFlash(false), 200);
+        return () => clearTimeout(timer);
+      }
       setBoardShake(true);
       const timer = setTimeout(() => setBoardShake(false), 400);
       return () => clearTimeout(timer);
@@ -348,6 +357,15 @@ export function XiangqiBoard({
     >
       {/* Vignette overlay */}
       <div className="board-vignette" />
+
+      {/* Reduced-motion blunder flash — brief red tint instead of shake */}
+      {blunderFlash && (
+        <div
+          data-testid="blunder-flash"
+          className="absolute inset-0 rounded-xl pointer-events-none"
+          style={{ background: "rgba(239,68,68,0.1)", zIndex: 10 }}
+        />
+      )}
 
       {/* Archetype side tinting — 4% opacity on each half */}
       {/* Top half: black when normal, red when flipped */}
