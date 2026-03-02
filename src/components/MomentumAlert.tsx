@@ -40,7 +40,7 @@ export function MomentumAlert({ alert }: MomentumAlertProps) {
     >
       <div
         className="text-center"
-        style={{ animation: "scale-fade 800ms ease-out forwards" }}
+        style={{ animation: "scale-fade 2000ms ease-out forwards" }}
       >
         <p className="text-5xl mb-1">{config.emoji}</p>
         <p
