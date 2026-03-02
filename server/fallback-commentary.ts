@@ -79,16 +79,39 @@ const TEMPLATE_MAP: Record<string, string[]> = {
   quiet: QUIET_TEMPLATES,
 };
 
+// === Motto flavor prefixes ===
+
+/**
+ * Occasionally prefix template commentary with a motto-flavored intro.
+ * ~40% chance when motto is provided. Keeps fallback feeling personality-aware
+ * without requiring an LLM call.
+ */
+const MOTTO_INTROS: readonly string[] = [
+  "True to their creed — '{motto}' —",
+  "Living by '{motto}',",
+  "As one who believes '{motto}',",
+  "In the spirit of '{motto}',",
+  "'{motto}' guides this hand.",
+];
+
+function applyMottoFlavor(template: string, motto?: string): string {
+  if (!motto || Math.random() > 0.4) return template;
+  const intro = MOTTO_INTROS[Math.floor(Math.random() * MOTTO_INTROS.length)];
+  // Lowercase first char of template for natural flow after intro
+  const lowered = template.charAt(0).toLowerCase() + template.slice(1);
+  return intro.replace("{motto}", motto) + " " + lowered;
+}
+
 // === Public API ===
 
 /**
  * Get a random fallback commentary line based on move context.
- * If motto is provided, occasionally references it.
+ * If motto is provided, occasionally references it for personality flavor.
  */
 export function getFallbackCommentary(context: FallbackContext): string {
   const templates = TEMPLATE_MAP[context.moveType] ?? QUIET_TEMPLATES;
   const template = templates[Math.floor(Math.random() * templates.length)];
-  return template;
+  return applyMottoFlavor(template, context.motto);
 }
 
 /**

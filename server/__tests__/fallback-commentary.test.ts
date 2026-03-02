@@ -68,6 +68,27 @@ describe("getFallbackCommentary", () => {
     }
     expect(results.size).toBeGreaterThan(1);
   });
+
+  it("sometimes incorporates motto into commentary", () => {
+    const context: FallbackContext = {
+      moveType: "capture",
+      player: "red",
+      motto: "Strike like thunder",
+    };
+    const results: string[] = [];
+    for (let i = 0; i < 100; i++) {
+      results.push(getFallbackCommentary(context));
+    }
+    const mottoReferenced = results.some((r) => r.includes("Strike like thunder"));
+    expect(mottoReferenced).toBe(true);
+  });
+
+  it("works without motto (no crash, returns template)", () => {
+    const context: FallbackContext = { moveType: "quiet", player: "black" };
+    const result = getFallbackCommentary(context);
+    expect(typeof result).toBe("string");
+    expect(result.length).toBeGreaterThan(0);
+  });
 });
 
 describe("getFallbackMoveCommentary", () => {

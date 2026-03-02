@@ -226,9 +226,22 @@ async function handleRequestCommentary(
   socket: WebSocket,
   message: Record<string, unknown>,
 ): Promise<void> {
-  const player = message.player as "red" | "black";
+  // CR-S1: Validate all client-supplied fields
+  if (!validatePlayer(message.player)) {
+    sendJSON(socket, { type: "ERROR", message: "Invalid player — must be 'red' or 'black'" });
+    return;
+  }
+  const player = message.player;
   const fen = String(message.fen ?? "");
+  if (fen.length > MAX_FEN_LENGTH) {
+    sendJSON(socket, { type: "ERROR", message: `FEN too long (max ${MAX_FEN_LENGTH} chars)` });
+    return;
+  }
   const move = String(message.move ?? "");
+  if (move && !UCCI_MOVE_PATTERN.test(move)) {
+    sendJSON(socket, { type: "ERROR", message: "Invalid move format — must be UCCI (e.g. e2e4)" });
+    return;
+  }
   const moveNumber = Number(message.moveNumber ?? 1);
   const isCapture = Boolean(message.isCapture);
   const isCheck = Boolean(message.isCheck);
@@ -279,6 +292,11 @@ async function handleGenerateRival(
   message: Record<string, unknown>,
 ): Promise<void> {
   const userMotto = String(message.userMotto ?? "").slice(0, MOTTO_MAX_LENGTH);
+  // CR-S1: Validate userSide field
+  if (message.userSide !== undefined && !validatePlayer(message.userSide)) {
+    sendJSON(socket, { type: "ERROR", message: "Invalid userSide — must be 'red' or 'black'" });
+    return;
+  }
   const userSide = (message.userSide as "red" | "black") ?? "red";
 
   if (!userMotto) {
