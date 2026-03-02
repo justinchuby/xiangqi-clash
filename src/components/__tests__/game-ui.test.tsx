@@ -294,7 +294,7 @@ describe("GameOverlay", () => {
       expect(screen.getByText("42")).toBeInTheDocument();
     });
 
-    it("shows New Game button that calls onNewGame", () => {
+    it("shows New Champions button that calls onNewGame", () => {
       const onNew = vi.fn();
       render(
         <GameOverlay
@@ -304,7 +304,7 @@ describe("GameOverlay", () => {
           onNewGame={onNew}
         />,
       );
-      const btn = screen.getByRole("button", { name: /new game/i });
+      const btn = screen.getByRole("button", { name: /new champions/i });
       expect(btn).toBeInTheDocument();
       fireEvent.click(btn);
       expect(onNew).toHaveBeenCalledOnce();

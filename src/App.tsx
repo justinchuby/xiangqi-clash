@@ -1,28 +1,52 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useXiangqiGame } from "./hooks/useXiangqiGame";
 import { useWebSocket } from "./hooks/useWebSocket";
 import { XiangqiBoard } from "./components/XiangqiBoard";
-import type { SpeedSetting, WSServerMessage } from "./types";
+import { MottoEditor } from "./components/MottoEditor";
+import { GameOverlay } from "./components/GameOverlay";
+import { PlayerCard } from "./components/PlayerCard";
+import type { PlayerConfig, Side, SpeedSetting, WSServerMessage } from "./types";
+
+const DEFAULT_PLAYERS: { red: PlayerConfig; black: PlayerConfig } = {
+  red: { name: "Red Champion", motto: "", side: "red" },
+  black: { name: "Black Champion", motto: "", side: "black" },
+};
 
 function App() {
-  // Use a ref to break the circular dependency: ws → onMessage → game → ws
+  // === Config state ===
+  const [acpAvailable, setAcpAvailable] = useState(false);
+  const [rivalMottoStream, setRivalMottoStream] = useState("");
+  const [rivalReady, setRivalReady] = useState(false);
+  const [rivalName, setRivalName] = useState("");
+  const [players, setPlayers] = useState(DEFAULT_PLAYERS);
+
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
 
-  // WebSocket connection — sends messages to server, receives responses
+  // === WebSocket ===
   const ws = useWebSocket({
     onMessage: useCallback((msg: WSServerMessage) => {
-      if (msg.type === "HELLO_ACK") {
-        console.log(`Server mode: ${msg.acpAvailable ? "Full (LLM)" : "Engine-only"}`);
-        return;
+      switch (msg.type) {
+        case "HELLO_ACK":
+          setAcpAvailable(msg.acpAvailable);
+          return;
+        case "RIVAL_MOTTO_TOKEN":
+          setRivalMottoStream((prev) => prev + msg.token);
+          return;
+        case "RIVAL_MOTTO_COMPLETE":
+          setRivalMottoStream(msg.rivalMotto);
+          setRivalName(msg.rivalName);
+          setRivalReady(true);
+          return;
+        default:
+          gameHandlerRef.current?.(msg);
       }
-      gameHandlerRef.current?.(msg);
     }, []),
     onConnectionChange: useCallback((connected: boolean) => {
       console.log(`WebSocket ${connected ? "connected" : "disconnected"}`);
     }, []),
   });
 
-  // Game loop — orchestrates turns, applies moves, detects game over
+  // === Game loop ===
   const game = useXiangqiGame({
     onRequestMove: useCallback(
       (params: Parameters<typeof ws.requestMove>[0]) => {
@@ -32,11 +56,60 @@ function App() {
     ),
   });
 
-  // Keep ref in sync
   gameHandlerRef.current = game.handleServerMessage;
 
+  // === Derived state ===
+  const capturedPieces = useMemo(() => {
+    const red: string[] = [];
+    const black: string[] = [];
+    for (const move of game.moveHistory) {
+      if (move.capturedPiece) {
+        if (move.player === "red") red.push(move.capturedPiece);
+        else black.push(move.capturedPiece);
+      }
+    }
+    return { red, black };
+  }, [game.moveHistory]);
+
+  // === Config callbacks ===
+  const handleGenerateRival = useCallback(
+    (userMotto: string, userSide: Side) => {
+      setRivalMottoStream("");
+      setRivalReady(false);
+      ws.generateRival(userMotto, userSide);
+    },
+    [ws.generateRival],
+  );
+
+  const handleStartGame = useCallback(
+    (red: PlayerConfig, black: PlayerConfig, speed: SpeedSetting) => {
+      setPlayers({ red, black });
+      ws.setMottos(red.motto, black.motto);
+      game.setSpeed(speed);
+      game.startGame();
+    },
+    [ws.setMottos, game.setSpeed, game.startGame],
+  );
+
+  const handleQuickRematch = useCallback(() => {
+    ws.setMottos(players.red.motto, players.black.motto);
+    game.startGame();
+  }, [ws.setMottos, players, game.startGame]);
+
+  const handleNewChampions = useCallback(() => {
+    setRivalMottoStream("");
+    setRivalReady(false);
+    setRivalName("");
+    game.resetGame();
+  }, [game.resetGame]);
+
+  const isGameActive =
+    game.status === "playing" ||
+    game.status === "paused" ||
+    game.status === "game_over";
+
   return (
-    <div className="flex flex-col items-center min-h-screen py-8 gap-6">
+    <div className="flex flex-col items-center min-h-screen py-6 gap-4">
       {/* Header */}
       <div className="text-center">
         <h1 className="text-4xl font-extrabold text-[var(--text-primary)]">
@@ -47,31 +120,81 @@ function App() {
         </p>
       </div>
 
-      {/* Game Controls */}
-      {game.status === "landing" && (
-        <button
-          onClick={game.startGame}
-          className="px-8 py-3 rounded-lg text-lg font-bold transition-all hover:scale-105"
-          style={{
-            background: "linear-gradient(135deg, var(--xq-red-primary), var(--xq-red-glow))",
-            color: "white",
-            boxShadow: "0 4px 16px rgba(192, 57, 43, 0.4)",
-          }}
-        >
-          ⚔️ Begin Battle
-        </button>
+      {/* Player Cards — shown during active game */}
+      {isGameActive && (
+        <div className="flex items-start gap-4 w-full max-w-2xl px-4">
+          <div className="flex-1 min-w-0">
+            <PlayerCard
+              player={players.red}
+              playerColor="red"
+              isActive={game.currentTurn === "red"}
+              isThinking={!!game.thinking && game.thinking.player === "red"}
+              thinkingPhase={
+                game.thinking?.player === "red"
+                  ? game.thinking.phase
+                  : null
+              }
+              thinkingTime={null}
+              mood="focused"
+              capturedPieces={capturedPieces.red}
+              materialAdvantage={
+                game.evaluation > 0
+                  ? Math.round(game.evaluation / 10)
+                  : 0
+              }
+              deliberation={
+                game.thinking?.player === "red" ? game.deliberation : ""
+              }
+              isDeliberationStreaming={
+                !!game.thinking &&
+                game.thinking.player === "red" &&
+                game.thinking.phase === "deliberation"
+              }
+            />
+          </div>
+          <div className="flex-1 min-w-0">
+            <PlayerCard
+              player={players.black}
+              playerColor="black"
+              isActive={game.currentTurn === "black"}
+              isThinking={!!game.thinking && game.thinking.player === "black"}
+              thinkingPhase={
+                game.thinking?.player === "black"
+                  ? game.thinking.phase
+                  : null
+              }
+              thinkingTime={null}
+              mood="focused"
+              capturedPieces={capturedPieces.black}
+              materialAdvantage={
+                game.evaluation < 0
+                  ? Math.round(Math.abs(game.evaluation) / 10)
+                  : 0
+              }
+              deliberation={
+                game.thinking?.player === "black" ? game.deliberation : ""
+              }
+              isDeliberationStreaming={
+                !!game.thinking &&
+                game.thinking.player === "black" &&
+                game.thinking.phase === "deliberation"
+              }
+            />
+          </div>
+        </div>
       )}
 
+      {/* Game Controls */}
       {game.status === "playing" && (
         <div className="flex items-center gap-4">
-          {/* Turn indicator */}
           <div className="flex items-center gap-2 text-sm">
             <span
               className="w-3 h-3 rounded-full animate-pulse"
               style={{
-                background: game.currentTurn === "red"
-                  ? "var(--xq-red-primary)"
-                  : "var(--xq-black-primary)",
+                background:
+                  game.currentTurn === "red"
+                    ? "var(--player-red-primary)"
+                    : "var(--player-black-primary)",
               }}
             />
             <span className="text-[var(--text-primary)] font-medium">
@@ -84,15 +207,13 @@ function App() {
             )}
           </div>
 
-          {/* Pause/Resume */}
           <button
             onClick={game.isPaused ? game.resumeGame : game.pauseGame}
-            className="px-4 py-1.5 rounded text-sm font-medium bg-[var(--surface-secondary)] text-[var(--text-primary)] hover:opacity-80"
+            className="px-4 py-1.5 rounded text-sm font-medium bg-[var(--bg-tertiary)] text-[var(--text-primary)] hover:opacity-80"
           >
             {game.isPaused ? "▶ Resume" : "⏸ Pause"}
           </button>
 
-          {/* Speed */}
           <div className="flex gap-1">
             {(["slow", "medium", "fast"] as SpeedSetting[]).map((s) => (
               <button
@@ -100,8 +221,12 @@ function App() {
                 onClick={() => game.setSpeed(s)}
                 className="px-3 py-1 rounded text-xs font-medium transition-colors"
                 style={{
-                  background: game.speed === s ? "var(--xq-red-primary)" : "var(--surface-secondary)",
-                  color: game.speed === s ? "white" : "var(--text-secondary)",
+                  background:
+                    game.speed === s
+                      ? "var(--player-red-primary)"
+                      : "var(--bg-tertiary)",
+                  color:
+                    game.speed === s ? "white" : "var(--text-secondary)",
                 }}
               >
                 {s === "slow" ? "🐢" : s === "medium" ? "🐎" : "🚀"}
@@ -111,29 +236,41 @@ function App() {
         </div>
       )}
 
-      {/* Board */}
-      <XiangqiBoard
-        fen={game.fen}
-        lastMove={game.lastMove}
-        width={450}
-        isCheck={game.isCheck}
-        isCheckmate={game.gameResult?.reason === "checkmate"}
-        loser={
-          game.gameResult?.reason === "checkmate" && game.gameResult.winner !== "draw"
-            ? (game.gameResult.winner === "red" ? "black" : "red")
-            : null
-        }
-      />
+      {/* Board + Overlays */}
+      <div className="relative">
+        <XiangqiBoard
+          fen={game.fen}
+          lastMove={game.lastMove}
+          width={450}
+          isCheck={game.isCheck}
+          isCheckmate={game.gameResult?.reason === "checkmate"}
+          loser={
+            game.gameResult?.reason === "checkmate" &&
+            game.gameResult.winner !== "draw"
+              ? game.gameResult.winner === "red"
+                ? "black"
+                : "red"
+              : null
+          }
+        />
 
-      {/* Deliberation text */}
-      {game.thinking?.phase === "deliberation" && game.deliberation && (
-        <div className="text-sm text-[var(--text-secondary)] italic max-w-md text-center">
-          {game.deliberation}
-        </div>
-      )}
+        {/* Pause / Game Over overlay */}
+        {(game.status === "paused" || game.status === "game_over") && (
+          <GameOverlay
+            status={game.status === "game_over" ? "game_over" : "paused"}
+            result={game.gameResult}
+            capturedPieces={capturedPieces}
+            gameDuration={null}
+            moveCount={game.moveCount}
+            onResumeGame={game.resumeGame}
+            onNewGame={handleNewChampions}
+            onQuickRematch={handleQuickRematch}
+          />
+        )}
+      </div>
 
       {/* Move info */}
-      {game.lastMove && (
+      {game.lastMove && isGameActive && (
         <div className="text-center text-sm">
           <span className="text-[var(--text-secondary)]">
             Move {game.moveCount}:{" "}
@@ -141,9 +278,10 @@ function App() {
           <span
             className="font-mono font-bold"
             style={{
-              color: game.currentTurn === "red"
-                ? "var(--xq-black-primary)"
-                : "var(--xq-red-primary)",
+              color:
+                game.currentTurn === "red"
+                  ? "var(--player-black-primary)"
+                  : "var(--player-red-primary)",
             }}
           >
             {game.lastMove}
@@ -155,33 +293,16 @@ function App() {
         </div>
       )}
 
-      {/* Game Over */}
-      {game.status === "game_over" && game.gameResult && (
-        <div
-          className="p-6 rounded-xl text-center max-w-md"
-          style={{
-            background: "var(--surface-secondary)",
-            border: "2px solid var(--xq-board-border)",
-          }}
-        >
-          <h2 className="text-2xl font-bold text-[var(--text-primary)] mb-2">
-            {game.gameResult.winner === "draw"
-              ? "🤝 Draw!"
-              : game.gameResult.winner === "red"
-                ? "🔴 Red Wins!"
-                : "🟣 Black Wins!"}
-          </h2>
-          <p className="text-sm text-[var(--text-secondary)] mb-1">
-            {game.gameResult.reason} · {game.moveCount} moves
-          </p>
-          <button
-            onClick={game.resetGame}
-            className="mt-4 px-6 py-2 rounded-lg font-medium text-white"
-            style={{ background: "var(--xq-red-primary)" }}
-          >
-            Play Again
-          </button>
-        </div>
+      {/* Motto Config Screen — full-screen overlay when in landing state */}
+      {game.status === "landing" && (
+        <MottoEditor
+          onStartGame={handleStartGame}
+          acpAvailable={acpAvailable}
+          onGenerateRival={handleGenerateRival}
+          rivalMottoStream={rivalMottoStream}
+          rivalReady={rivalReady}
+          rivalName={rivalName}
+        />
       )}
     </div>
   );

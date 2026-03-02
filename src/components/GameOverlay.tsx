@@ -18,6 +18,8 @@ export interface GameOverlayProps {
   moveCount: number;
   onResumeGame: () => void;
   onNewGame: () => void;
+  /** Restart with same mottos */
+  onQuickRematch?: () => void;
 }
 
 function formatDuration(seconds: number): string {
@@ -51,6 +53,7 @@ export function GameOverlay({
   moveCount,
   onResumeGame,
   onNewGame,
+  onQuickRematch,
 }: GameOverlayProps) {
   // Paused overlay
   if (status === "paused") {
@@ -145,18 +148,33 @@ export function GameOverlay({
             </div>
           </div>
 
-          {/* New Game button — resets to GameSetup */}
-          <button
-            onClick={onNewGame}
-            className="px-8 py-3 rounded-full text-white font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
-            style={{
-              background:
-                "linear-gradient(135deg, var(--player-red-primary), var(--player-black-primary))",
-              boxShadow: "0 4px 24px rgba(239, 68, 68, 0.3)",
-            }}
-          >
-            ⚔ New Game
-          </button>
+          {/* Action buttons */}
+          <div className="flex gap-3 justify-center">
+            {onQuickRematch && (
+              <button
+                onClick={onQuickRematch}
+                className="px-6 py-3 rounded-full text-white font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                style={{
+                  background:
+                    "linear-gradient(135deg, var(--player-red-primary), var(--player-black-primary))",
+                  boxShadow: "0 4px 24px rgba(239, 68, 68, 0.3)",
+                }}
+              >
+                ⚔ Quick Rematch
+              </button>
+            )}
+            <button
+              onClick={onNewGame}
+              className="px-6 py-3 rounded-full font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
+              style={{
+                background: "var(--bg-tertiary)",
+                color: "var(--text-primary)",
+                border: "1px solid var(--border-subtle)",
+              }}
+            >
+              ✏️ New Champions
+            </button>
+          </div>
         </div>
       </div>
     );
