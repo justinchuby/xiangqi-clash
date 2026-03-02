@@ -1,31 +1,73 @@
 /**
- * Status bar — game phase, move count, current turn.
+ * Status bar — game phase, move count, current turn, game state indicator.
+ *
+ * Shows: turn indicator (Red/Black), move number, game state
+ * (Waiting/Thinking.../Moving/Check!/Checkmate/Stalemate/Draw),
+ * thinking pulse animation, ACP connection status.
  */
 
-import type { Side, GameStatus } from "../types";
+import type { Side, GameStatus, GameResult } from "../types";
 
 export interface StatusBarProps {
   status: GameStatus;
   moveCount: number;
   currentTurn: Side;
   acpAvailable: boolean;
+  isCheck: boolean;
+  thinking: { player: Side; phase: "deliberation" | "revealing" } | null;
+  gameResult: GameResult | null;
 }
 
-const STATUS_LABELS: Record<GameStatus, string> = {
-  landing: "Ready",
-  configuring: "Configuring",
-  ready: "Ready",
-  playing: "Playing",
-  paused: "Paused",
-  game_over: "Game Over",
-};
+/** Derive the human-readable game state label */
+function getStateLabel(
+  status: GameStatus,
+  isCheck: boolean,
+  thinking: StatusBarProps["thinking"],
+  gameResult: GameResult | null,
+): { text: string; color?: string; pulse?: boolean } {
+  if (status === "game_over" && gameResult) {
+    if (gameResult.winner === "draw") {
+      const reasonLabel =
+        gameResult.reason === "stalemate" ? "Stalemate"
+        : gameResult.reason === "repetition" ? "Draw (Repetition)"
+        : gameResult.reason === "insufficient_material" ? "Draw (Insufficient Material)"
+        : "Draw";
+      return { text: reasonLabel };
+    }
+    return {
+      text: "Checkmate!",
+      color: "var(--mood-desperate)",
+    };
+  }
+
+  if (status === "paused") return { text: "⏸ Paused" };
+  if (status !== "playing") return { text: "Waiting" };
+
+  if (isCheck) {
+    return { text: "Check!", color: "var(--mood-desperate)", pulse: true };
+  }
+
+  if (thinking) {
+    return {
+      text: thinking.phase === "deliberation" ? "Thinking..." : "Moving...",
+      pulse: thinking.phase === "deliberation",
+    };
+  }
+
+  return { text: "Playing" };
+}
 
 export function StatusBar({
   status,
   moveCount,
   currentTurn,
   acpAvailable,
+  isCheck,
+  thinking,
+  gameResult,
 }: StatusBarProps) {
+  const state = getStateLabel(status, isCheck, thinking, gameResult);
+
   return (
     <div
       className="flex items-center justify-between px-4 py-1.5 text-xs text-[var(--text-tertiary)]"
@@ -35,14 +77,24 @@ export function StatusBar({
       }}
     >
       <div className="flex items-center gap-4">
-        <span>
-          {STATUS_LABELS[status]}
+        {/* Game state indicator */}
+        <span
+          className={state.pulse ? "animate-pulse" : ""}
+          style={state.color ? { color: state.color, fontWeight: 600 } : undefined}
+        >
+          {state.text}
         </span>
+
         {status === "playing" && (
           <>
-            <span>Move {moveCount}</span>
-            <span>
-              Turn:{" "}
+            <span className="tabular-nums">Move {moveCount}</span>
+            <span className="flex items-center gap-1.5">
+              <span
+                className="w-2 h-2 rounded-full inline-block"
+                style={{
+                  background: `var(--player-${currentTurn}-primary)`,
+                }}
+              />
               <span
                 style={{
                   color: `var(--player-${currentTurn}-primary)`,
@@ -53,7 +105,12 @@ export function StatusBar({
             </span>
           </>
         )}
+
+        {status === "game_over" && (
+          <span className="tabular-nums">{moveCount} moves</span>
+        )}
       </div>
+
       <div className="flex items-center gap-2">
         <span
           className="w-1.5 h-1.5 rounded-full"
@@ -68,3 +125,4 @@ export function StatusBar({
     </div>
   );
 }
+

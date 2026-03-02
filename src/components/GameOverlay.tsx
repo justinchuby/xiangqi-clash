@@ -1,23 +1,23 @@
 /**
- * Game overlay — covers the board for landing, config, paused, and game-over states.
+ * Game overlay — covers the board for paused and game-over states.
  *
- * Delegates to MottoEditor for the config flow. Handles pause and game-over screens.
+ * Phase 1: no mottos, no player cards. Shows winner (Red/Black wins by
+ * checkmate) or Draw/Stalemate, with a "New Game" button that resets
+ * to the GameSetup screen.
  */
 
-import type { GameResult, PlayerConfig } from "../types";
+import type { GameResult } from "../types";
 import { RED_CHARS, BLACK_CHARS } from "../types";
+import type { PieceType } from "../types";
 
 export interface GameOverlayProps {
-  status: "landing" | "configuring" | "ready" | "paused" | "game_over";
+  status: "paused" | "game_over";
   result: GameResult | null;
-  players: { red: PlayerConfig; black: PlayerConfig };
   capturedPieces: { red: string[]; black: string[] };
   gameDuration: number | null;
   moveCount: number;
-  onStartGame: () => void;
-  onResetGame: () => void;
-  onNewChampions: () => void;
-  onTogglePause: () => void;
+  onResumeGame: () => void;
+  onNewGame: () => void;
 }
 
 function formatDuration(seconds: number): string {
@@ -26,10 +26,10 @@ function formatDuration(seconds: number): string {
   return `${m}m ${s.toString().padStart(2, "0")}s`;
 }
 
-function getResultText(result: GameResult): string {
+function getResultTitle(result: GameResult): string {
   if (result.winner === "draw") {
     switch (result.reason) {
-      case "stalemate": return "Draw by Stalemate";
+      case "stalemate": return "Stalemate";
       case "repetition": return "Draw by Repetition";
       case "insufficient_material": return "Draw — Insufficient Material";
       default: return "Draw";
@@ -38,17 +38,20 @@ function getResultText(result: GameResult): string {
   return "Checkmate!";
 }
 
+function getResultEmoji(result: GameResult): string {
+  if (result.winner === "draw") return "🤝";
+  return "👑";
+}
+
 export function GameOverlay({
   status,
   result,
-  players,
   capturedPieces,
   gameDuration,
   moveCount,
-  onStartGame,
-  onNewChampions,
-  onTogglePause,
-}: Omit<GameOverlayProps, "onResetGame">) {
+  onResumeGame,
+  onNewGame,
+}: GameOverlayProps) {
   // Paused overlay
   if (status === "paused") {
     return (
@@ -58,7 +61,7 @@ export function GameOverlay({
             ⏸ PAUSED
           </p>
           <button
-            onClick={onTogglePause}
+            onClick={onResumeGame}
             className="px-6 py-2 rounded-full text-white font-medium cursor-pointer"
             style={{
               background:
@@ -74,10 +77,7 @@ export function GameOverlay({
 
   // Game over overlay
   if (status === "game_over" && result) {
-    const winner =
-      result.winner !== "draw" ? players[result.winner] : null;
     const winnerSide = result.winner !== "draw" ? result.winner : null;
-    // Winner chars are used in the captured pieces stats below
 
     return (
       <div className="absolute inset-0 flex items-center justify-center bg-black/70 backdrop-blur-sm z-30 rounded-xl">
@@ -85,36 +85,25 @@ export function GameOverlay({
           className="text-center max-w-sm"
           style={{ animation: "slide-up 400ms ease-out" }}
         >
-          <p className="text-4xl mb-2">👑</p>
+          <p className="text-4xl mb-2">{getResultEmoji(result)}</p>
           <p className="text-2xl font-bold text-[var(--text-primary)] mb-1">
-            {result.winner === "draw" ? "DRAW" : "CHECKMATE!"}
+            {getResultTitle(result)}
           </p>
 
-          {winner && (
-            <>
-              <p
-                className="text-lg font-semibold mb-1"
-                style={{
-                  color: `var(--player-${winnerSide}-primary)`,
-                }}
-              >
-                {winner.name} Wins
-              </p>
-              <p
-                className="text-sm italic mb-4"
-                style={{
-                  color: `var(--player-${winnerSide}-primary)`,
-                  opacity: 0.8,
-                }}
-              >
-                "{winner.motto}"
-              </p>
-            </>
+          {winnerSide && (
+            <p
+              className="text-lg font-semibold mb-4"
+              style={{
+                color: `var(--player-${winnerSide}-primary)`,
+              }}
+            >
+              {winnerSide === "red" ? "Red" : "Black"} Wins!
+            </p>
           )}
 
-          {!winner && (
+          {!winnerSide && (
             <p className="text-sm text-[var(--text-secondary)] mb-4">
-              {getResultText(result)}
+              {getResultTitle(result)}
             </p>
           )}
 
@@ -128,7 +117,7 @@ export function GameOverlay({
           >
             <div className="flex justify-between mb-1">
               <span className="text-[var(--text-tertiary)]">Moves:</span>
-              <span className="text-[var(--text-primary)]">{moveCount}</span>
+              <span className="text-[var(--text-primary)] tabular-nums">{moveCount}</span>
             </div>
             {gameDuration !== null && (
               <div className="flex justify-between mb-1">
@@ -142,7 +131,7 @@ export function GameOverlay({
               <span className="text-[var(--text-tertiary)]">Red captured:</span>
               <span className="text-[var(--text-primary)]">
                 {capturedPieces.red
-                  .map((p) => RED_CHARS[p as keyof typeof RED_CHARS] ?? p)
+                  .map((p) => RED_CHARS[p as PieceType] ?? p)
                   .join(" ") || "—"}
               </span>
             </div>
@@ -150,31 +139,24 @@ export function GameOverlay({
               <span className="text-[var(--text-tertiary)]">Black captured:</span>
               <span className="text-[var(--text-primary)]">
                 {capturedPieces.black
-                  .map((p) => BLACK_CHARS[p as keyof typeof BLACK_CHARS] ?? p)
+                  .map((p) => BLACK_CHARS[p as PieceType] ?? p)
                   .join(" ") || "—"}
               </span>
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="flex flex-col gap-2">
-            <button
-              onClick={onStartGame}
-              className="px-6 py-2.5 rounded-full text-white font-medium cursor-pointer"
-              style={{
-                background:
-                  "linear-gradient(135deg, var(--player-red-primary), var(--player-black-primary))",
-              }}
-            >
-              ▶ Play Again
-            </button>
-            <button
-              onClick={onNewChampions}
-              className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              ✏️ New Champions
-            </button>
-          </div>
+          {/* New Game button — resets to GameSetup */}
+          <button
+            onClick={onNewGame}
+            className="px-8 py-3 rounded-full text-white font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
+            style={{
+              background:
+                "linear-gradient(135deg, var(--player-red-primary), var(--player-black-primary))",
+              boxShadow: "0 4px 24px rgba(239, 68, 68, 0.3)",
+            }}
+          >
+            ⚔ New Game
+          </button>
         </div>
       </div>
     );
