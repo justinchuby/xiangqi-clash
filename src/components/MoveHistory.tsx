@@ -7,7 +7,7 @@
 
 import { useEffect, useRef } from "react";
 import type { MoveRecord, Side } from "../types";
-import { QUALITY_BADGE, formatDelta, getDeltaColor, isNotableQuality } from "../engine/move-quality-display";
+import { QUALITY_BADGE, QUALITY_LABEL, formatDelta, getDeltaColor, isNotableQuality } from "../engine/move-quality-display";
 
 export interface MoveHistoryProps {
   moves: MoveRecord[];
@@ -112,7 +112,7 @@ export function MoveHistory({ moves }: MoveHistoryProps) {
 
             {/* Quality badge for notable moves */}
             {move.quality && isNotableQuality(move.quality) && (
-              <span title={move.quality} className="text-sm">
+              <span role="img" aria-label={QUALITY_LABEL[move.quality]} title={move.quality} className="text-sm">
                 {QUALITY_BADGE[move.quality]}
               </span>
             )}

@@ -219,6 +219,46 @@ describe("MoveHistory", () => {
     render(<MoveHistory moves={[]} />);
     expect(screen.getByText(/move history/i)).toBeInTheDocument();
   });
+
+  it("quality badges have role=img and aria-label", () => {
+    const movesWithQuality: MoveRecord[] = [
+      {
+        moveNumber: 1,
+        ucci: "h2e2",
+        fen: "test",
+        evaluation: 200,
+        player: "red",
+        isCapture: false,
+        isCheck: false,
+        commentary: null,
+        reasoning: null,
+        thinkingTime: 1000,
+        confidence: 0.8,
+        quality: "brilliant" as const,
+        evalDelta: 180,
+      },
+      {
+        moveNumber: 2,
+        ucci: "h7e7",
+        fen: "test2",
+        evaluation: -100,
+        player: "black",
+        isCapture: false,
+        isCheck: false,
+        commentary: null,
+        reasoning: null,
+        thinkingTime: 800,
+        confidence: 0.6,
+        quality: "blunder" as const,
+        evalDelta: -300,
+      },
+    ];
+    render(<MoveHistory moves={movesWithQuality} />);
+    const badges = screen.getAllByRole("img");
+    expect(badges.length).toBeGreaterThanOrEqual(2);
+    expect(badges[0]).toHaveAttribute("aria-label", "Brilliant");
+    expect(badges[1]).toHaveAttribute("aria-label", "Blunder");
+  });
 });
 
 // === GameOverlay ===

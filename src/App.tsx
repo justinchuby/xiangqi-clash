@@ -283,7 +283,11 @@ function App() {
       center={
         <div className="relative flex items-stretch gap-2">
           {/* AdvantageBar — left of board */}
-          <AdvantageBar evaluation={game.evaluation} />
+          <AdvantageBar
+            evaluation={game.evaluation}
+            isGameOver={game.status === "game_over"}
+            winner={game.gameResult?.winner}
+          />
           <div className="relative">
           <XiangqiBoard
             fen={game.fen}

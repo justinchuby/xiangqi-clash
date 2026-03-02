@@ -7,9 +7,12 @@
  */
 
 import { useState } from "react";
+import type { Side } from "../types";
 
 export interface AdvantageBarProps {
   evaluation: number; // centipawns (positive = Red advantage)
+  isGameOver?: boolean;
+  winner?: Side | "draw";
 }
 
 /** Sigmoid mapping: compress eval into [0, 1] range */
@@ -23,12 +26,20 @@ function formatEval(evalCp: number): string {
   return evalCp >= 0 ? `+${val}` : val;
 }
 
-export function AdvantageBar({ evaluation }: AdvantageBarProps) {
-  const redPercent = evalToPercent(evaluation);
+export function AdvantageBar({ evaluation, isGameOver, winner }: AdvantageBarProps) {
+  // Game over: snap to definitive position (no animation)
+  const redPercent = isGameOver
+    ? winner === "red" ? 100 : winner === "black" ? 0 : 50
+    : evalToPercent(evaluation);
   const [showTooltip, setShowTooltip] = useState(false);
 
-  const evalLabel =
-    Math.abs(evaluation) < 10
+  const evalLabel = isGameOver
+    ? winner === "red"
+      ? "Red wins"
+      : winner === "black"
+        ? "Black wins"
+        : "Draw"
+    : Math.abs(evaluation) < 10
       ? "Even position"
       : evaluation > 0
         ? `Red advantage: ${formatEval(evaluation)}`
@@ -60,7 +71,7 @@ export function AdvantageBar({ evaluation }: AdvantageBarProps) {
             height: `${redPercent}%`,
             background: "var(--player-red-primary)",
             borderRadius: 6,
-            transition: "height 300ms ease-out",
+            transition: isGameOver ? "none" : "height 300ms ease-out",
           }}
         />
         {/* Center line at 50% */}

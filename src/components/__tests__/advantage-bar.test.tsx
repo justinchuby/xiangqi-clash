@@ -118,4 +118,73 @@ describe("AdvantageBar", () => {
       }
     }
   });
+
+  // === Checkmate snap tests ===
+
+  it("snaps to 100% for red victory (no animation)", () => {
+    const { container } = render(
+      <AdvantageBar evaluation={500} isGameOver={true} winner="red" />,
+    );
+    const fills = container.querySelectorAll('[style*="height"]');
+    const redFill = Array.from(fills).find(
+      (el) => el.getAttribute("style")?.includes("red-primary"),
+    );
+    expect(redFill).toBeTruthy();
+    const style = redFill!.getAttribute("style") || "";
+    expect(style).toContain("height: 100%");
+    expect(style).toContain("transition: none");
+  });
+
+  it("snaps to 0% for black victory", () => {
+    const { container } = render(
+      <AdvantageBar evaluation={-500} isGameOver={true} winner="black" />,
+    );
+    const fills = container.querySelectorAll('[style*="height"]');
+    const redFill = Array.from(fills).find(
+      (el) => el.getAttribute("style")?.includes("red-primary"),
+    );
+    expect(redFill).toBeTruthy();
+    const style = redFill!.getAttribute("style") || "";
+    expect(style).toContain("height: 0%");
+  });
+
+  it("snaps to 50% for draw", () => {
+    const { container } = render(
+      <AdvantageBar evaluation={200} isGameOver={true} winner="draw" />,
+    );
+    const fills = container.querySelectorAll('[style*="height"]');
+    const redFill = Array.from(fills).find(
+      (el) => el.getAttribute("style")?.includes("red-primary"),
+    );
+    expect(redFill).toBeTruthy();
+    const style = redFill!.getAttribute("style") || "";
+    expect(style).toContain("height: 50%");
+  });
+
+  it("aria-label says 'Red wins' on red victory", () => {
+    const { container } = render(
+      <AdvantageBar evaluation={500} isGameOver={true} winner="red" />,
+    );
+    const meter = container.querySelector('[role="meter"]');
+    expect(meter!.getAttribute("aria-label")).toBe("Red wins");
+  });
+
+  it("aria-label says 'Draw' on draw", () => {
+    const { container } = render(
+      <AdvantageBar evaluation={0} isGameOver={true} winner="draw" />,
+    );
+    const meter = container.querySelector('[role="meter"]');
+    expect(meter!.getAttribute("aria-label")).toBe("Draw");
+  });
+
+  it("uses 300ms transition during active game", () => {
+    const { container } = render(<AdvantageBar evaluation={100} />);
+    const fills = container.querySelectorAll('[style*="height"]');
+    const redFill = Array.from(fills).find(
+      (el) => el.getAttribute("style")?.includes("red-primary"),
+    );
+    expect(redFill).toBeTruthy();
+    const style = redFill!.getAttribute("style") || "";
+    expect(style).toContain("300ms");
+  });
 });

@@ -1,50 +1,33 @@
 /**
- * Archetype roster — AI character profiles with visual identity.
+ * Client-side archetype definitions.
  *
- * Each archetype defines a behavioral profile (play style, voice),
- * visual identity (seal, aura color), and curated metadata.
- * These are prompt-engineered behavioral differences — NOT simulations.
- *
- * Archetypes are the CHARACTER layer (how the AI plays).
- * Mottos are the VOICE layer (how the AI talks).
- * Model selection (when available) is the BRAIN layer.
+ * Core data (id, name, seal, auraColor, etc.) imported from shared constants.
+ * This file adds client-specific fields: title, promptPrefix, and utility functions.
  */
 
-export interface Archetype {
-  /** Unique identifier */
-  id: ArchetypeId;
-  /** Display name */
-  name: string;
-  /** Chinese seal character */
-  seal: string;
-  /** Aura hex color */
-  auraColor: string;
-  /** One-line play style description */
-  playStyle: string;
+import {
+  ARCHETYPE_CORES,
+  ARCHETYPE_IDS as _IDS,
+  DEFAULT_ARCHETYPE_ID as _DEFAULT,
+  isValidArchetypeId,
+  type ArchetypeId,
+  type ArchetypeCore,
+} from "../shared/archetype-constants";
+
+export type { ArchetypeId };
+export { isValidArchetypeId };
+
+export interface Archetype extends ArchetypeCore {
   /** AI archetype subtitle (e.g. "The Philosopher") */
   title: string;
-  /** Short description for picker detail view */
-  description: string;
   /** Behavioral prompt prefix for LLM — shapes play style and voice */
   promptPrefix: string;
 }
 
-export type ArchetypeId =
-  | "philosopher"
-  | "tactician"
-  | "scholar"
-  | "trickster"
-  | "general";
-
-export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
+/** Client-specific extensions per archetype */
+const CLIENT_EXTENSIONS: Record<ArchetypeId, { title: string; promptPrefix: string }> = {
   philosopher: {
-    id: "philosopher",
-    name: "The Philosopher",
-    seal: "智",
-    auraColor: "#60A5FA",
-    playStyle: "Positional, patient — finds harmony in the position",
     title: "The Philosopher",
-    description: "Positional, patient — finds harmony in the position",
     promptPrefix:
       "You are The Philosopher. You value harmony and long-term positional advantage over short-term tactics. " +
       "Prefer moves that improve piece coordination and control key lines. " +
@@ -52,13 +35,7 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
       "You rarely sacrifice material unless the positional gain is overwhelming.",
   },
   tactician: {
-    id: "tactician",
-    name: "The Tactician",
-    seal: "勇",
-    auraColor: "#FBBF24",
-    playStyle: "Aggressive, tempo-focused — trades willingly for initiative",
     title: "The Tactician",
-    description: "Aggressive, tempo-focused — trades willingly for initiative",
     promptPrefix:
       "You are The Tactician. You prioritize initiative, tempo, and direct threats. " +
       "Prefer moves that create immediate tactical pressure — pins, forks, discovered attacks. " +
@@ -66,13 +43,7 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
       "You willingly sacrifice material for attacking chances and tempo.",
   },
   scholar: {
-    id: "scholar",
-    name: "The Scholar",
-    seal: "文",
-    auraColor: "#A78BFA",
-    playStyle: "Conservative, defensive — values every piece",
     title: "The Scholar",
-    description: "Conservative, defensive — values every piece",
     promptPrefix:
       "You are The Scholar. You value precision, safety, and material conservation above all. " +
       "Prefer moves that strengthen your defense and avoid unnecessary exchanges. " +
@@ -80,13 +51,7 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
       "You almost never sacrifice material — every piece is precious.",
   },
   trickster: {
-    id: "trickster",
-    name: "The Trickster",
-    seal: "變",
-    auraColor: "#34D399",
-    playStyle: "Unpredictable, creative — loves chaos and screen shots",
     title: "The Trickster",
-    description: "Unpredictable, creative — loves chaos and screen shots",
     promptPrefix:
       "You are The Trickster. You thrive on chaos, surprises, and unconventional play. " +
       "Prefer unexpected moves — Cannon screen shots, ambushes, piece sacrifices that create confusion. " +
@@ -94,13 +59,7 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
       "You love gambits and creating positions where calculation is impossible.",
   },
   general: {
-    id: "general",
-    name: "The General",
-    seal: "將",
-    auraColor: "#94A3B8",
-    playStyle: "Balanced, authoritative — adapts to any position",
     title: "The General",
-    description: "Balanced, authoritative — adapts to any position",
     promptPrefix:
       "You are The General. You command with authority and adapt your strategy to the position. " +
       "Balance attack and defense — use all pieces in coordination like an army. " +
@@ -109,17 +68,22 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
   },
 };
 
+/** Build full archetypes by merging shared core + client extensions */
+function buildArchetypes(): Record<ArchetypeId, Archetype> {
+  const result = {} as Record<ArchetypeId, Archetype>;
+  for (const id of _IDS) {
+    result[id] = { ...ARCHETYPE_CORES[id], ...CLIENT_EXTENSIONS[id] };
+  }
+  return result;
+}
+
+export const ARCHETYPES: Record<ArchetypeId, Archetype> = buildArchetypes();
+
 /** All archetype IDs in display order */
-export const ARCHETYPE_IDS: ArchetypeId[] = [
-  "philosopher",
-  "tactician",
-  "scholar",
-  "trickster",
-  "general",
-];
+export const ARCHETYPE_IDS: ArchetypeId[] = _IDS;
 
 /** Default archetype for new players */
-export const DEFAULT_ARCHETYPE: ArchetypeId = "general";
+export const DEFAULT_ARCHETYPE: ArchetypeId = _DEFAULT;
 
 /** Get archetype by ID, fallback to General */
 export function getArchetype(id: ArchetypeId | undefined): Archetype {

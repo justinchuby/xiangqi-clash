@@ -99,4 +99,16 @@ describe("MomentumAlert", () => {
     textEl = container2.querySelector("p[style*='color']");
     expect(textEl!.getAttribute("style")).toContain("rgb(239, 68, 68)");
   });
+
+  it("uses 2000ms scale-fade animation (not 800ms)", () => {
+    const { container } = render(
+      <MomentumAlert alert={{ type: "brilliant", player: "red" }} />,
+    );
+    const animated = container.querySelector("[style*='animation']");
+    expect(animated).toBeTruthy();
+    const style = animated!.getAttribute("style") || "";
+    expect(style).toContain("scale-fade");
+    expect(style).toContain("2000ms");
+    expect(style).not.toContain("800ms");
+  });
 });
