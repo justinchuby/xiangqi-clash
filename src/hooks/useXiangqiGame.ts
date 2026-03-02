@@ -231,7 +231,10 @@ export function useXiangqiGame(
       // Delta from the mover's perspective: positive = good for mover
       const rawDelta = eval_ - prevEval;
       const moverDelta = side === "red" ? rawDelta : -rawDelta;
-      const sacrifice = isMaterialSacrifice(prevFen, newFen, side);
+      // FEN from 2 moves ago (before opponent's last move) for sacrifice detection
+      const history = moveHistoryRef.current;
+      const fenTwoMovesAgo = history.length >= 2 ? history[history.length - 2].fen : undefined;
+      const sacrifice = isMaterialSacrifice(prevFen, newFen, side, fenTwoMovesAgo);
       const quality = classifyMoveQuality(moverDelta, moveResult.isCapture, sacrifice);
 
       const record: MoveRecord = {

@@ -70,24 +70,41 @@ describe("classifyMoveQuality", () => {
 // =============================================================================
 
 describe("isMaterialSacrifice", () => {
-  it("detects sacrifice when mover loses material", () => {
-    // Starting position vs position with Red missing a Chariot
-    const before = "rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RHEAKAEHR w - - 0 1";
-    // Red's Chariot captured (uppercase R removed)
-    const after = "rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/1HEAKAEHR b - - 0 1";
-    expect(isMaterialSacrifice(before, after, "red")).toBe(true);
+  // Starting position FEN
+  const startFen = "rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RHEAKAEHR w - - 0 1";
+
+  it("detects sacrifice via fenTwoMovesAgo (mover lost material over 2 plies)", () => {
+    // 2 moves ago: Red had both Chariots
+    const fenTwoMovesAgo = startFen;
+    // Before this move: Black captured Red's Chariot on their turn
+    const fenBefore = "rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/1HEAKAEHR b - - 0 2";
+    // After Red's move: Red still missing a Chariot (material hasn't recovered)
+    const fenAfter = "rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/1HEAKAE1R w - - 0 3";
+    expect(isMaterialSacrifice(fenBefore, fenAfter, "red", fenTwoMovesAgo)).toBe(true);
   });
 
-  it("returns false when mover gains material", () => {
-    // Black loses a piece (lowercase r removed)
-    const before = "rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RHEAKAEHR w - - 0 1";
-    const after = "1heakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RHEAKAEHR b - - 0 1";
-    expect(isMaterialSacrifice(before, after, "red")).toBe(false);
+  it("returns false when material is same as 2 plies ago", () => {
+    // No material was lost — quiet moves
+    expect(isMaterialSacrifice(startFen, startFen, "red", startFen)).toBe(false);
   });
 
-  it("returns false when material is unchanged", () => {
-    const fen = "rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RHEAKAEHR w - - 0 1";
-    expect(isMaterialSacrifice(fen, fen, "red")).toBe(false);
+  it("returns false when mover gained material over 2 plies", () => {
+    const fenTwoMovesAgo = startFen;
+    // Black lost a piece (lowercase r removed), Red material unchanged
+    const fenAfter = "1heakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RHEAKAEHR b - - 0 2";
+    expect(isMaterialSacrifice(startFen, fenAfter, "red", fenTwoMovesAgo)).toBe(false);
+  });
+
+  it("fallback: detects sacrifice when behind in material (no fenTwoMovesAgo)", () => {
+    // Red missing a Chariot, behind by >50cp
+    const fenBefore = "rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/1HEAKAEHR b - - 0 1";
+    // Same material after the move (quiet move while behind)
+    const fenAfter = "rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/1H7/2EAKAER1 w - - 0 2";
+    expect(isMaterialSacrifice(fenBefore, fenAfter, "red")).toBe(true);
+  });
+
+  it("fallback: returns false when material is equal and unchanged", () => {
+    expect(isMaterialSacrifice(startFen, startFen, "red")).toBe(false);
   });
 });
 

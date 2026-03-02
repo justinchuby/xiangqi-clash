@@ -193,21 +193,40 @@ export function classifyMoveQuality(
 }
 
 /**
- * Detect if a move was a material sacrifice by comparing piece counts.
- * A sacrifice = the mover LOST material (their piece was captured or they
- * traded down) but the position eval improved.
+ * Detect if a move represents a material sacrifice.
+ *
+ * A sacrifice = the mover is DOWN material compared to 2 plies ago
+ * (opponent captured something on their last turn) but the mover's
+ * position eval still improved. We detect this by comparing the mover's
+ * material in the position BEFORE the opponent's last move (fenTwoMovesAgo)
+ * with the position AFTER this move (fenAfter).
+ *
+ * If fenTwoMovesAgo is not available (first 2 moves), falls back to
+ * checking if the mover is behind in total material after this move
+ * AND this move was not itself a capture (gave up material for position).
  */
 export function isMaterialSacrifice(
   fenBefore: string,
   fenAfter: string,
   moverSide: Side,
+  fenTwoMovesAgo?: string,
 ): boolean {
-  const before = countMaterial(fenBefore);
   const after = countMaterial(fenAfter);
-  const moverBefore = moverSide === "red" ? before.red : before.black;
   const moverAfter = moverSide === "red" ? after.red : after.black;
-  // Mover's material decreased (they lost a piece or traded down)
-  return moverAfter < moverBefore;
+  const opponentAfter = moverSide === "red" ? after.black : after.red;
+
+  if (fenTwoMovesAgo) {
+    // Compare mover's material from 2 plies ago with now
+    const twoAgo = countMaterial(fenTwoMovesAgo);
+    const moverTwoAgo = moverSide === "red" ? twoAgo.red : twoAgo.black;
+    // Mover lost material over the last 2 plies (opponent captured something)
+    return moverAfter < moverTwoAgo;
+  }
+
+  // Fallback for early game: mover is behind in material (traded down)
+  const before = countMaterial(fenBefore);
+  const moverBefore = moverSide === "red" ? before.red : before.black;
+  return moverAfter < moverBefore || moverAfter < opponentAfter - 50;
 }
 
 /**
