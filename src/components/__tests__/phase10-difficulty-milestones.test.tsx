@@ -13,7 +13,7 @@
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 // @ts-expect-error — unused but kept for future JSX usage
 import React from "react";
 import { MILESTONES, computeMilestones } from "../../engine/milestones";
@@ -522,7 +522,7 @@ describe("DifficultyBreakdown in StatsOverlay", () => {
     ];
     render(<StatsOverlay {...baseProps} matchEntries={entries} totalGames={3} />);
     const breakdown = screen.getByTestId("difficulty-breakdown");
-    expect(breakdown.textContent).toContain("Challenging");
+    expect(within(breakdown).getByText(/Challenging/)).toBeInTheDocument();
   });
 
   it("shows game count alongside win rate", () => {
@@ -537,7 +537,7 @@ describe("DifficultyBreakdown in StatsOverlay", () => {
     render(<StatsOverlay {...baseProps} matchEntries={entries} totalGames={5} />);
     const breakdown = screen.getByTestId("difficulty-breakdown");
     // Standard: 2 wins / 3 total = 67%
-    expect(breakdown.textContent).toContain("67%");
+    expect(within(breakdown).getByText(/67%/)).toBeInTheDocument();
   });
 
   it("only shows difficulties with ≥1 game played", () => {
@@ -549,11 +549,11 @@ describe("DifficultyBreakdown in StatsOverlay", () => {
     ];
     render(<StatsOverlay {...baseProps} matchEntries={entries} totalGames={3} />);
     const breakdown = screen.getByTestId("difficulty-breakdown");
-    expect(breakdown.textContent).toContain("Challenging");
-    expect(breakdown.textContent).toContain("Casual");
-    expect(breakdown.textContent).toContain("Standard");
+    expect(within(breakdown).getByText(/Challenging/)).toBeInTheDocument();
+    expect(within(breakdown).getByText(/Casual/)).toBeInTheDocument();
+    expect(within(breakdown).getByText(/Standard/)).toBeInTheDocument();
     // Master should NOT appear (no games at that difficulty)
-    expect(breakdown.textContent).not.toContain("Master");
+    expect(within(breakdown).queryByText(/Master/)).not.toBeInTheDocument();
   });
 
   it("collapsed by default when ≤2 difficulty levels played (SC #35)", () => {

@@ -52,3 +52,13 @@ export function saveDifficulty(level: DifficultyLevel): void {
 export function getDifficultyInfo(level: DifficultyLevel): DifficultyInfo {
   return DIFFICULTY_LEVELS.find((d) => d.key === level) ?? DIFFICULTY_LEVELS[1]; // fallback to standard
 }
+
+// === Derived constants (canonical source for engine/UI consumers) ===
+
+/** Ordered difficulty keys for progression logic */
+export const DIFFICULTY_KEYS: DifficultyLevel[] = DIFFICULTY_LEVELS.map((d) => d.key);
+
+/** Display metadata by level key */
+export const DIFFICULTY_META: Record<DifficultyLevel, { emoji: string; label: string }> =
+  Object.fromEntries(DIFFICULTY_LEVELS.map((d) => [d.key, { emoji: d.emoji, label: d.label }])) as
+  Record<DifficultyLevel, { emoji: string; label: string }>;

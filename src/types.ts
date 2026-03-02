@@ -12,6 +12,10 @@ export type AppMode = "full" | "engine-only";
 /** Game play mode */
 export type GameMode = "watch" | "play";
 
+// Difficulty types — canonical source is src/difficulty.ts
+export type { DifficultyLevel as Difficulty } from "./difficulty";
+export { DIFFICULTY_KEYS as DIFFICULTY_LEVELS, DIFFICULTY_META } from "./difficulty";
+
 // === Player Config ===
 
 export interface PlayerConfig {
