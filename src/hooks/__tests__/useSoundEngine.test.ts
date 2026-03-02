@@ -369,6 +369,16 @@ describe("useSoundEngine", () => {
       expect(lastCreatedCtx!._oscillators.length).toBe(1);
     });
 
+    it("plays draw sound (creates 2 oscillators: descending tones)", () => {
+      const { result } = setupUnmuted();
+
+      act(() => {
+        result.current.playSound("draw");
+      });
+
+      expect(lastCreatedCtx!._oscillators.length).toBe(2);
+    });
+
     it("resumes suspended AudioContext before playing", () => {
       const { result } = setupUnmuted();
       lastCreatedCtx!.state = "suspended";
@@ -417,7 +427,7 @@ describe("useSoundEngine", () => {
 
     it("move has lowest volume", () => {
       const allEvents: SoundEvent[] = [
-        "move", "capture", "check", "checkmate",
+        "move", "capture", "check", "checkmate", "draw",
         "brilliant", "blunder", "great", "milestone", "gameStart",
       ];
       for (const event of allEvents) {
@@ -550,6 +560,13 @@ describe("useSoundEngine", () => {
       expect(ctx._oscillators.length).toBe(2);
       expect(ctx._oscillators[0].frequency.setValueAtTime).toHaveBeenCalledWith(440, 0);
       expect(ctx._oscillators[1].frequency.setValueAtTime).toHaveBeenCalledWith(554, 0);
+    });
+
+    it("draw creates two descending tones at 440Hz and 330Hz", () => {
+      const ctx = setupAndPlay("draw");
+      expect(ctx._oscillators.length).toBe(2);
+      expect(ctx._oscillators[0].frequency.setValueAtTime).toHaveBeenCalledWith(440, 0);
+      expect(ctx._oscillators[1].frequency.setValueAtTime).toHaveBeenCalledWith(330, 0.12);
     });
 
     it("brilliant creates main + chorus detune + shimmer", () => {
