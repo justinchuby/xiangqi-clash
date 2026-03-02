@@ -1,0 +1,185 @@
+/**
+ * Player card — AI identity, mood, thinking indicator, captured pieces.
+ *
+ * Extended from Chess Clash with motto display, confidence-based mood,
+ * overconfident state (border flicker), and ThinkingBubble integration.
+ */
+
+import { ThinkingBubble } from "./ThinkingBubble";
+import type { Side, PlayerConfig, Mood, PieceType } from "../types";
+import { RED_CHARS, BLACK_CHARS } from "../types";
+
+const MOOD_CONFIG: Record<Mood, { emoji: string; label: string }> = {
+  dominant: { emoji: "😎", label: "Dominant" },
+  confident: { emoji: "😐", label: "Confident" },
+  focused: { emoji: "🧐", label: "Focused" },
+  nervous: { emoji: "😰", label: "Nervous" },
+  desperate: { emoji: "😱", label: "Desperate" },
+  overconfident: { emoji: "😏", label: "Overconfident" },
+};
+
+const MOOD_BAR: Record<Mood, number> = {
+  dominant: 95,
+  confident: 70,
+  focused: 55,
+  nervous: 35,
+  desperate: 10,
+  overconfident: 80,
+};
+
+/** Piece value ordering for captured display */
+const PIECE_ORDER: PieceType[] = ["r", "c", "n", "a", "b", "p"];
+
+export interface PlayerCardProps {
+  player: PlayerConfig;
+  playerColor: Side;
+  isActive: boolean;
+  isThinking: boolean;
+  thinkingPhase: "engine" | "deliberation" | null;
+  thinkingTime: number | null;
+  mood: Mood;
+  capturedPieces: string[];
+  materialAdvantage: number;
+  deliberation: string;
+  isDeliberationStreaming: boolean;
+}
+
+export function PlayerCard({
+  player,
+  playerColor,
+  isActive,
+  isThinking,
+  thinkingPhase,
+  thinkingTime,
+  mood,
+  capturedPieces,
+  materialAdvantage,
+  deliberation,
+  isDeliberationStreaming,
+}: PlayerCardProps) {
+  const moodInfo = MOOD_CONFIG[mood];
+  const moodColor = `var(--mood-${mood})`;
+  const playerPrimary = `var(--player-${playerColor}-primary)`;
+  const barPercent = MOOD_BAR[mood];
+  const charMap = playerColor === "red" ? RED_CHARS : BLACK_CHARS;
+
+  const isOverconfident = mood === "overconfident";
+
+  return (
+    <div className="relative">
+      {/* Thinking Bubble */}
+      {isActive && deliberation && (
+        <ThinkingBubble
+          text={deliberation}
+          isStreaming={isDeliberationStreaming}
+          player={playerColor}
+        />
+      )}
+
+      <div
+        className="rounded-xl p-4 transition-all duration-300"
+        style={{
+          background: "var(--bg-secondary)",
+          border: `2px solid ${isActive ? playerPrimary : "var(--border-subtle)"}`,
+          boxShadow: isActive
+            ? `0 0 20px color-mix(in srgb, ${playerPrimary} 20%, transparent)`
+            : undefined,
+          animation: isOverconfident
+            ? "overconfident-flicker 1.5s ease-in-out infinite"
+            : undefined,
+        }}
+      >
+        {/* Header */}
+        <div className="flex items-center gap-3 mb-2">
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-lg"
+            style={{ background: playerPrimary }}
+          >
+            {playerColor === "red" ? "🔴" : "🟣"}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-[var(--text-primary)] truncate">
+                {player.name}
+              </span>
+              <span className="text-lg">{moodInfo.emoji}</span>
+            </div>
+            {/* Motto */}
+            <p
+              className="text-xs italic truncate"
+              style={{ color: playerPrimary, opacity: 0.8 }}
+              title={player.motto}
+            >
+              "{player.motto}"
+            </p>
+          </div>
+        </div>
+
+        {/* Thinking Indicator */}
+        {isActive && isThinking && (
+          <div className="flex items-center gap-2 mb-2 text-xs text-[var(--text-secondary)]">
+            <span style={{ color: playerPrimary }}>●</span>
+            <span>
+              {thinkingPhase === "engine" ? "Analyzing" : "Deliberating"}
+              <span className="inline-block w-6">...</span>
+            </span>
+            {thinkingTime !== null && (
+              <span className="text-[var(--text-tertiary)]">
+                {(thinkingTime / 1000).toFixed(1)}s
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Mood Bar */}
+        <div className="flex items-center gap-2 mb-2">
+          <div
+            className="flex-1 h-1.5 rounded-full overflow-hidden"
+            style={{ background: "var(--bg-tertiary)" }}
+          >
+            <div
+              className="h-full rounded-full transition-all duration-500"
+              style={{
+                width: `${barPercent}%`,
+                background: moodColor,
+              }}
+            />
+          </div>
+          <span className="text-xs text-[var(--text-tertiary)] w-20 text-right">
+            {moodInfo.label}
+          </span>
+        </div>
+
+        {/* Captured Pieces */}
+        {capturedPieces.length > 0 && (
+          <div className="flex items-center gap-1 text-sm">
+            <span className="text-[var(--text-tertiary)] text-xs mr-1">
+              Captured:
+            </span>
+            {PIECE_ORDER.filter((p) =>
+              capturedPieces.includes(p),
+            ).map((p, i) => (
+              <span key={`${p}-${i}`} className="text-[var(--text-secondary)]">
+                {charMap[p]}
+              </span>
+            ))}
+            {materialAdvantage !== 0 && (
+              <span
+                className="text-xs ml-1"
+                style={{
+                  color:
+                    materialAdvantage > 0
+                      ? "var(--mood-confident)"
+                      : "var(--mood-desperate)",
+                }}
+              >
+                {materialAdvantage > 0 ? "+" : ""}
+                {materialAdvantage}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
