@@ -11,8 +11,11 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { MOTTO_PRESETS, MOTTO_MAX_LENGTH } from "./MottoPresets";
 import { ArchetypePicker } from "./ArchetypePicker";
 import { ChineseSeal } from "./ChineseSeal";
+import { TimeControlSelector } from "./TimeControlSelector";
 import { DEFAULT_ARCHETYPE, getArchetype, getRandomArchetype, getContrastingArchetype, type ArchetypeId } from "../archetypes";
 import type { Side, PlayerConfig, SpeedSetting } from "../types";
+import { TIME_PRESETS } from "../hooks/useChessClock";
+import type { TimeControlConfig, TimePreset } from "../hooks/useChessClock";
 import type { ArchetypeWLD } from "../hooks/useArchetypeStats";
 
 export type ConfigScreen = "landing" | "configure" | "rival-reveal" | "ready" | "human-setup";
@@ -22,6 +25,7 @@ export interface MottoEditorProps {
     red: PlayerConfig,
     black: PlayerConfig,
     speed: SpeedSetting,
+    timeControl?: TimeControlConfig,
   ) => void;
   /** Whether ACP is available for rival generation */
   acpAvailable: boolean;
@@ -85,6 +89,8 @@ export function MottoEditor({
   const [rivalArchetypeId, setRivalArchetypeId] = useState<ArchetypeId | null>(null);
   const [isEditingRival, setIsEditingRival] = useState(false);
   const [speed, setSpeed] = useState<SpeedSetting>("medium");
+  const [timePreset, setTimePreset] = useState<TimePreset>("none");
+  const [timeConfig, setTimeConfig] = useState<TimeControlConfig>(TIME_PRESETS.none);
   const [regenerateCount, setRegenerateCount] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
   const [playerName, setPlayerName] = useState("You");
@@ -131,7 +137,7 @@ export function MottoEditor({
       };
       const red = humanSide === "red" ? humanConfig : aiConfig;
       const black = humanSide === "black" ? humanConfig : aiConfig;
-      onStartGame(red, black, speed);
+      onStartGame(red, black, speed, timeConfig);
     } else {
       // Quick Start in Watch mode: AI vs AI
       onStartGame(
@@ -140,7 +146,7 @@ export function MottoEditor({
         speed,
       );
     }
-  }, [onStartGame, speed, gameMode, playerName]);
+  }, [onStartGame, speed, gameMode, playerName, timeConfig]);
 
   /** Start a human vs AI game */
   const handleStartHumanGame = useCallback(() => {
@@ -159,8 +165,8 @@ export function MottoEditor({
     };
     const red = userSide === "red" ? humanConfig : aiConfig;
     const black = userSide === "black" ? humanConfig : aiConfig;
-    onStartGame(red, black, speed);
-  }, [playerName, userSide, userArchetype, rivalArchetypeId, speed, onStartGame]);
+    onStartGame(red, black, speed, timeConfig);
+  }, [playerName, userSide, userArchetype, rivalArchetypeId, speed, onStartGame, timeConfig]);
 
   const handleSummonRival = useCallback(() => {
     if (!userMotto.trim()) return;
@@ -400,6 +406,17 @@ export function MottoEditor({
             onSelect={setRivalArchetypeId}
             getRecord={getArchetypeRecord}
           />
+
+          {/* Time Control */}
+          <div className="mt-4">
+            <TimeControlSelector
+              value={timePreset}
+              onChange={(preset, config) => {
+                setTimePreset(preset);
+                setTimeConfig(config);
+              }}
+            />
+          </div>
 
           {/* Navigation */}
           <div className="flex items-center justify-between mt-6">

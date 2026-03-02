@@ -242,6 +242,17 @@ export const MILESTONES: Milestone[] = [
           e.highlights.blunders >= 2,
       ),
   },
+  // === Phase 9: Time control milestone ===
+  {
+    id: "under-pressure",
+    name: "Under Pressure",
+    description: "Win a timed game",
+    emoji: "🕐",
+    check: (entries) =>
+      humanWins(entries).some(
+        (e) => e.timeControl != null && e.timeControl.preset !== "none",
+      ),
+  },
 ];
 
 /** Compute which milestones are achieved and which are new since last check */

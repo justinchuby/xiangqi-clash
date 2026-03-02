@@ -26,7 +26,11 @@ export function getNextChallenge(entries: MatchEntry[]): string | null {
   const collectionChallenge = getCollectionChallenge(entries);
   if (collectionChallenge) return collectionChallenge;
 
-  // 4. Generic encouragement
+  // 4. Time control progression — nudge untimed winners toward timed play
+  const timeChallenge = getTimeChallenge(entries);
+  if (timeChallenge) return timeChallenge;
+
+  // 5. Generic encouragement
   const playCount = entries.filter((e) => e.mode === "play").length;
   if (playCount < 5) return "Every battle sharpens the blade. Play again?";
   return null;
@@ -90,6 +94,47 @@ function getCollectionChallenge(entries: MatchEntry[]): string | null {
     if (unbeaten.length <= 2) {
       const names = unbeaten.map((id) => ARCHETYPES[id].name).join(" and ");
       return `You haven't beaten ${names} yet. Complete the collection!`;
+    }
+  }
+
+  return null;
+}
+
+/** Suggest time control progression based on match history */
+function getTimeChallenge(entries: MatchEntry[]): string | null {
+  const last = entries[entries.length - 1];
+  if (!last || last.mode !== "play" || !last.humanSide) return null;
+
+  const isTimedGame = last.timeControl != null && last.timeControl.preset !== "none";
+  const isWin = last.winner === last.humanSide;
+  const isTimeout = last.isTimeout === true;
+
+  // After timeout loss: suggest more time
+  if (isTimeout && !isWin) {
+    return "You ran out of time. Try Rapid for more breathing room!";
+  }
+
+  // After untimed win: suggest trying timed play (only if never tried time controls and 3+ wins)
+  if (!isTimedGame && isWin) {
+    const hasPlayedTimed = entries.some(
+      (e) => e.timeControl != null && e.timeControl.preset !== "none",
+    );
+    if (!hasPlayedTimed) {
+      const playEntries = entries.filter((e) => e.mode === "play" && e.humanSide);
+      const wins = playEntries.filter((e) => e.winner === e.humanSide);
+      if (wins.length >= 3) {
+        return "Ready for a timed challenge? Try Rapid!";
+      }
+    }
+  }
+
+  // After timed win with lots of time remaining: suggest faster preset
+  if (isTimedGame && isWin && last.humanTimeRemainingMs != null) {
+    const totalMs = last.timeControl!.initialMs;
+    if (totalMs > 0 && last.humanTimeRemainingMs > totalMs * 0.5) {
+      if (last.timeControl!.preset !== "blitz") {
+        return "You won with time to spare. Ready for Blitz?";
+      }
     }
   }
 

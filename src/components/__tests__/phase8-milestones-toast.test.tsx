@@ -509,7 +509,7 @@ describe("Milestone edge cases", () => {
   it("empty entries returns all milestones as unachieved", () => {
     const { achieved, unachieved } = computeMilestones([]);
     expect(achieved).toHaveLength(0);
-    expect(unachieved).toHaveLength(15);
+    expect(unachieved).toHaveLength(16);
   });
 
   it("draw game doesn't trigger win-dependent milestones", () => {

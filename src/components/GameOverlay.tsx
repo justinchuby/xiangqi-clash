@@ -30,6 +30,12 @@ export interface GameOverlayProps {
   onOpenStats?: () => void;
   /** Match highlights from the just-completed game */
   matchHighlights?: { brilliantMoves: number; blunders: number; captureCount: number } | null;
+  /** Clock: human remaining time in ms (for game-over display) */
+  clockHumanTimeMs?: number;
+  /** Clock: AI final elapsed time in ms */
+  clockAiElapsedMs?: number;
+  /** Clock: whether time control was enabled */
+  clockIsEnabled?: boolean;
 }
 
 function formatDuration(seconds: number): string {
@@ -47,11 +53,13 @@ function getResultTitle(result: GameResult): string {
       default: return "Draw";
     }
   }
+  if (result.reason === "timeout") return "Time's Up! ⏰";
   return "Checkmate!";
 }
 
 function getResultEmoji(result: GameResult): string {
   if (result.winner === "draw") return "🤝";
+  if (result.reason === "timeout") return "⏰";
   return "👑";
 }
 
@@ -69,6 +77,9 @@ export function GameOverlay({
   nextChallenge,
   onOpenStats,
   matchHighlights,
+  clockHumanTimeMs,
+  clockAiElapsedMs,
+  clockIsEnabled,
 }: GameOverlayProps) {
   // Paused overlay
   if (status === "paused") {
@@ -158,6 +169,22 @@ export function GameOverlay({
                   {formatDuration(gameDuration)}
                 </span>
               </div>
+            )}
+            {clockIsEnabled && (
+              <>
+                <div className="flex justify-between mb-1">
+                  <span className="text-[var(--text-tertiary)]">Your time:</span>
+                  <span className={`text-[var(--text-primary)] tabular-nums font-mono ${(clockHumanTimeMs ?? 0) <= 0 ? "text-red-400" : ""}`}>
+                    {formatDuration(Math.ceil((clockHumanTimeMs ?? 0) / 1000))}
+                  </span>
+                </div>
+                <div className="flex justify-between mb-1">
+                  <span className="text-[var(--text-tertiary)]">AI thinking:</span>
+                  <span className="text-[var(--text-secondary)] tabular-nums font-mono">
+                    {((clockAiElapsedMs ?? 0) / 1000).toFixed(1)}s
+                  </span>
+                </div>
+              </>
             )}
             <div className="flex justify-between mb-1">
               <span className="text-[var(--text-tertiary)]">Red captured:</span>

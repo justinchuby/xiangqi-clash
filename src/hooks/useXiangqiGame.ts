@@ -95,6 +95,8 @@ interface UseXiangqiGameReturn {
   requestNextMove: () => void;
   /** Submit a human move (UCCI format). Only valid when awaitingHumanMove is true. */
   submitHumanMove: (ucciMove: string) => boolean;
+  /** Force game over from external source (e.g., clock timeout) */
+  forceGameOver: (result: GameResult) => void;
 }
 
 export function useXiangqiGame(
@@ -155,6 +157,8 @@ export function useXiangqiGame(
   const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Guard: true while a human move is being processed (prevents double-submit) */
   const isSubmittingRef = useRef(false);
+  /** Timestamp when human turn began — for measuring human thinking time */
+  const humanTurnStartRef = useRef<number>(0);
 
   fenRef.current = fen;
   statusRef.current = status;
@@ -319,6 +323,7 @@ export function useXiangqiGame(
           // Refresh legal moves for the NEW position before awaiting human input
           currentLegalMovesRef.current = getLegalMoves(newFen);
           isSubmittingRef.current = false;
+          humanTurnStartRef.current = performance.now();
           setAwaitingHumanMove(true);
         } else {
           // AI's turn — schedule move request with adaptive delay
@@ -472,13 +477,16 @@ export function useXiangqiGame(
 
       isSubmittingRef.current = true;
       setAwaitingHumanMove(false);
+      const humanThinkMs = humanTurnStartRef.current > 0
+        ? Math.round(performance.now() - humanTurnStartRef.current)
+        : 0;
       applyMoveToStateSafe(
         ucciMove,
         currentTurnRef.current,
         null, // no commentary for human moves
         null, // no reasoning
         null, // no confidence
-        0,    // no thinking time
+        humanThinkMs,
       );
       return true;
     },
@@ -565,6 +573,7 @@ export function useXiangqiGame(
       const isHumanFirst = gameMode === "play" && humanSide === "red";
       if (isHumanFirst) {
         // Human plays first — wait for board click
+        humanTurnStartRef.current = performance.now();
         setAwaitingHumanMove(true);
       } else {
         // AI plays first — small delay so state is settled
@@ -583,6 +592,17 @@ export function useXiangqiGame(
       if (gameLoopTimerRef.current) { clearTimeout(gameLoopTimerRef.current); gameLoopTimerRef.current = null; }
       if (moveTimeoutRef.current) { clearTimeout(moveTimeoutRef.current); moveTimeoutRef.current = null; }
     };
+  }, []);
+
+  /** Force game over from external source (e.g., clock timeout) */
+  const forceGameOver = useCallback((result: GameResult) => {
+    if (statusRef.current === "game_over") return;
+    setGameResult(result);
+    setStatus("game_over");
+    setThinking(null);
+    setAwaitingHumanMove(false);
+    if (gameLoopTimerRef.current) { clearTimeout(gameLoopTimerRef.current); gameLoopTimerRef.current = null; }
+    if (moveTimeoutRef.current) { clearTimeout(moveTimeoutRef.current); moveTimeoutRef.current = null; }
   }, []);
 
   return {
@@ -611,6 +631,7 @@ export function useXiangqiGame(
     handleServerMessage,
     requestNextMove,
     submitHumanMove,
+    forceGameOver,
   };
 }
 

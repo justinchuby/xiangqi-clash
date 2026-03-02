@@ -25,6 +25,8 @@ import { AdvantageBar } from "./components/AdvantageBar";
 import { Commentary, type CommentaryEntry } from "./components/Commentary";
 import { MoveHistory } from "./components/MoveHistory";
 import { useSoundEngine } from "./hooks/useSoundEngine";
+import { useChessClock, TIME_PRESETS as CLOCK_PRESETS } from "./hooks/useChessClock";
+import type { TimeControlConfig } from "./hooks/useChessClock";
 import type { PlayerConfig, Side, SpeedSetting, WSServerMessage, GameMode } from "./types";
 
 const DEFAULT_PLAYERS: { red: PlayerConfig; black: PlayerConfig } = {
@@ -41,6 +43,7 @@ function App() {
   const [players, setPlayers] = useState(DEFAULT_PLAYERS);
   const [gameMode, setGameMode] = useState<GameMode>("watch");
   const [humanSide, setHumanSide] = useState<Side>("red");
+  const [timeControl, setTimeControl] = useState<TimeControlConfig>(CLOCK_PRESETS.none);
 
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
   const lastUserSideRef = useRef<Side>("red");
@@ -107,6 +110,53 @@ function App() {
   });
 
   gameHandlerRef.current = game.handleServerMessage;
+
+  // === Chess clock ===
+  const aiSide: Side = humanSide === "red" ? "black" : "red";
+  const [clockSnapshot, clockActions] = useChessClock(
+    timeControl,
+    humanSide,
+    game.currentTurn,
+    useCallback(() => {
+      // Timeout → forfeit: human loses
+      game.forceGameOver?.({ winner: aiSide, reason: "timeout" });
+    }, [game.forceGameOver, aiSide]),
+  );
+
+  // Start clock on first move
+  const clockStartedRef = useRef(false);
+  useEffect(() => {
+    if (game.status === "playing" && game.moveCount === 1 && !clockStartedRef.current) {
+      clockStartedRef.current = true;
+      clockActions.start();
+    }
+  }, [game.status, game.moveCount, clockActions]);
+
+  // Apply increment on each move
+  const prevMoveCountClockRef = useRef(0);
+  useEffect(() => {
+    if (game.moveCount > prevMoveCountClockRef.current && clockStartedRef.current) {
+      const lastMover = game.moveCount % 2 === 1 ? "red" : "black";
+      clockActions.onMove(lastMover as Side);
+    }
+    prevMoveCountClockRef.current = game.moveCount;
+  }, [game.moveCount, clockActions]);
+
+  // Pause/resume clock with game
+  useEffect(() => {
+    if (game.isPaused && clockSnapshot.state === "running") {
+      clockActions.pause();
+    } else if (!game.isPaused && clockSnapshot.state === "paused") {
+      clockActions.resume();
+    }
+  }, [game.isPaused, clockSnapshot.state, clockActions]);
+
+  // Stop clock on game over
+  useEffect(() => {
+    if (game.status === "game_over" && clockSnapshot.state !== "stopped" && clockSnapshot.state !== "idle") {
+      clockActions.stop();
+    }
+  }, [game.status, clockSnapshot.state, clockActions]);
 
   // === Derived state ===
   const capturedPieces = useMemo(() => {
@@ -268,9 +318,11 @@ function App() {
     if (game.status === "playing" && prevStatusRef.current !== "playing") {
       sound.playSound("gameStart");
     }
-    // Play checkmate sound when game ends with checkmate, draw sound for draws
+    // Play checkmate sound when game ends with checkmate, draw sound for draws, timeout buzzer for time forfeit
     if (game.status === "game_over" && prevStatusRef.current !== "game_over") {
-      if (game.gameResult?.reason === "checkmate") {
+      if (game.gameResult?.reason === "timeout") {
+        sound.playSound("timeout");
+      } else if (game.gameResult?.reason === "checkmate") {
         sound.playSound("checkmate");
       } else if (game.gameResult?.winner === "draw") {
         sound.playSound("draw");
@@ -278,6 +330,25 @@ function App() {
     }
     prevStatusRef.current = game.status;
   }, [game.status, game.gameResult, sound]);
+
+  // === Tick sound: plays every second when human clock ≤ 10s ===
+  const lastTickSecondRef = useRef<number>(-1);
+  useEffect(() => {
+    if (!clockSnapshot.isEnabled || game.status !== "playing") {
+      lastTickSecondRef.current = -1;
+      return;
+    }
+    const ms = clockSnapshot.humanTimeMs;
+    if (ms <= 10000 && ms > 0) {
+      const sec = Math.ceil(ms / 1000);
+      if (sec !== lastTickSecondRef.current) {
+        lastTickSecondRef.current = sec;
+        sound.playSound("tick");
+      }
+    } else {
+      lastTickSecondRef.current = -1;
+    }
+  }, [clockSnapshot.humanTimeMs, clockSnapshot.isEnabled, game.status, sound]);
 
   // === Config callbacks ===
 
@@ -315,6 +386,19 @@ function App() {
             longestCombo: hl.longestCombo,
             averageMoveQuality: hl.averageMoveQuality,
           },
+          // Phase 9: time control data
+          ...(clockSnapshot.isEnabled ? {
+            timeControl: {
+              preset: timeControl.initialTime === 180 && timeControl.increment === 2 ? "blitz"
+                : timeControl.initialTime === 600 && timeControl.increment === 5 ? "rapid"
+                : timeControl.initialTime === 1800 && timeControl.increment === 0 ? "classical"
+                : "custom",
+              initialMs: timeControl.initialTime * 1000,
+              incrementMs: timeControl.increment * 1000,
+            },
+            humanTimeRemainingMs: clockSnapshot.humanTimeMs,
+            isTimeout: game.gameResult.reason === "timeout",
+          } : {}),
         });
 
         // Per-game milestone toast detection (Play mode only)
@@ -377,9 +461,15 @@ function App() {
   );
 
   const handleStartGame = useCallback(
-    async (red: PlayerConfig, black: PlayerConfig, speed: SpeedSetting) => {
+    async (red: PlayerConfig, black: PlayerConfig, speed: SpeedSetting, tc?: TimeControlConfig) => {
       setPlayers({ red, black });
       lastUserArchetypeRef.current = red.archetypeId ?? black.archetypeId;
+
+      // Set time control (default to none)
+      const clockConfig = tc ?? CLOCK_PRESETS.none;
+      setTimeControl(clockConfig);
+      clockActions.reset(clockConfig);
+      clockStartedRef.current = false;
 
       // Detect human play mode from PlayerConfig.isHuman
       const humanPlayer = red.isHuman ? red : black.isHuman ? black : null;
@@ -400,7 +490,7 @@ function App() {
       gameStartTimeRef.current = Date.now();
       game.startGame();
     },
-    [ws.setMottos, ws.setGameConfig, game.setSpeed, game.startGame],
+    [ws.setMottos, ws.setGameConfig, game.setSpeed, game.startGame, clockActions],
   );
 
   const handleQuickRematch = useCallback(async () => {
@@ -415,16 +505,20 @@ function App() {
     }
     await ws.setMottos(players.red.motto, players.black.motto, players.red.archetypeId, players.black.archetypeId);
     gameStartTimeRef.current = Date.now();
+    clockActions.reset();
+    clockStartedRef.current = false;
     game.startGame();
-  }, [ws.setMottos, ws.setGameConfig, players, game.startGame]);
+  }, [ws.setMottos, ws.setGameConfig, players, game.startGame, clockActions]);
 
   const handleNewChampions = useCallback(() => {
     setRivalMottoStream("");
     setRivalReady(false);
     setRivalName("");
     setGameMode("watch");
+    clockActions.reset(CLOCK_PRESETS.none);
+    clockStartedRef.current = false;
     game.resetGame();
-  }, [game.resetGame]);
+  }, [game.resetGame, clockActions]);
 
   // === Motto config screen ===
   if (game.status === "landing") {
@@ -527,6 +621,11 @@ function App() {
                     game.thinking?.player === topSide && deliberation.isStreaming
                   }
                   humanMoveCount={humanMoveCountFor(topSide)}
+                  clockTimeMs={topSide === humanSide ? clockSnapshot.humanTimeMs : clockSnapshot.aiElapsedMs}
+                  clockIsHuman={topSide === humanSide}
+                  clockIsActive={game.currentTurn === topSide && clockSnapshot.state === "running"}
+                  clockLastIncrement={topSide === humanSide ? clockSnapshot.lastIncrement : null}
+                  clockIsEnabled={clockSnapshot.isEnabled}
                 />
                 <PlayerCard
                   player={players[bottomSide]}
@@ -545,6 +644,11 @@ function App() {
                     game.thinking?.player === bottomSide && deliberation.isStreaming
                   }
                   humanMoveCount={humanMoveCountFor(bottomSide)}
+                  clockTimeMs={bottomSide === humanSide ? clockSnapshot.humanTimeMs : clockSnapshot.aiElapsedMs}
+                  clockIsHuman={bottomSide === humanSide}
+                  clockIsActive={game.currentTurn === bottomSide && clockSnapshot.state === "running"}
+                  clockLastIncrement={bottomSide === humanSide ? clockSnapshot.lastIncrement : null}
+                  clockIsEnabled={clockSnapshot.isEnabled}
                 />
               </>
             );
@@ -624,6 +728,9 @@ function App() {
               nextChallenge={nextChallenge}
               onOpenStats={handleOpenStats}
               matchHighlights={matchHighlightsForOverlay}
+              clockHumanTimeMs={clockSnapshot.humanTimeMs}
+              clockAiElapsedMs={clockSnapshot.aiElapsedMs}
+              clockIsEnabled={clockSnapshot.isEnabled}
             />
           )}
           </div>

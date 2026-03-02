@@ -36,6 +36,12 @@ export interface MatchEntry {
   duration?: number;
   /** Computed match highlights from move history */
   highlights?: MatchEntryHighlights;
+  /** Time control used for this game (Phase 9) */
+  timeControl?: { preset: string; initialMs: number; incrementMs: number };
+  /** Human's remaining time in ms at game end */
+  humanTimeRemainingMs?: number;
+  /** Whether game ended by timeout */
+  isTimeout?: boolean;
 }
 
 const STORAGE_KEY = "xiangqi-clash-match-history";

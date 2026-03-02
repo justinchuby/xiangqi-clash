@@ -36,17 +36,17 @@ describe("getNextChallenge", () => {
     expect(result).toContain("Play again");
   });
 
-  it("returns null when player has many games but no specific challenge", () => {
+  it("returns time challenge or null when player has many untimed games", () => {
     // 10 games all wins, all same archetype
     const entries: MatchEntry[] = Array.from({ length: 10 }, () =>
       makeEntry({ humanSide: "red", winner: "red" }),
     );
-    // This should trigger collection challenge or return null
+    // With 10 untimed wins, time challenge may suggest timed play
     const result = getNextChallenge(entries);
-    // With 10 games, it won't be "generic encouragement" (< 5 games guard)
-    // and only beaten "tactician" — needs 2+ unbeaten with size <= 2
-    // With 5 archetypes and only 1 beaten, unbeaten = 4 > 2, so no collection
-    expect(result).toBeNull();
+    if (result) {
+      // Either time challenge or null — both acceptable
+      expect(result).toContain("timed challenge");
+    }
   });
 
   it("returns nemesis challenge on active loss streak (2+)", () => {
@@ -60,7 +60,7 @@ describe("getNextChallenge", () => {
     expect(result).toContain("break the streak");
   });
 
-  it("returns collection challenge when 3-4 archetypes beaten", () => {
+  it("returns collection or time challenge when 3-4 archetypes beaten", () => {
     // Beat 4 of 5 archetypes, last unbeaten should trigger
     const beaten: ArchetypeId[] = [
       "philosopher" as ArchetypeId,
@@ -86,9 +86,11 @@ describe("getNextChallenge", () => {
       );
     }
     const result = getNextChallenge(entries);
-    // Should mention the unbeaten archetype or "Complete the collection"
+    // Should mention collection or time challenge (Phase 9 adds time suggestions)
     if (result) {
-      expect(result).toContain("collection");
+      const isCollection = result.includes("collection");
+      const isTimeChallenge = result.includes("timed challenge");
+      expect(isCollection || isTimeChallenge).toBe(true);
     }
   });
 

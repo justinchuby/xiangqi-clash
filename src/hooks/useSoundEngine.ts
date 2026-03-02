@@ -24,7 +24,9 @@ export type SoundEvent =
   | "blunder"
   | "great"
   | "milestone"
-  | "gameStart";
+  | "gameStart"
+  | "tick"
+  | "timeout";
 
 export interface UseSoundEngineReturn {
   /** Play a sound event. No-op if muted or AudioContext unavailable. */
@@ -50,7 +52,9 @@ export const VOLUME: Record<SoundEvent, number> = {
   blunder: 0.5,
   great: 0.45,
   capture: 0.4,
+  tick: 0.35,
   move: 0.3,
+  timeout: 0.7,
 };
 
 /** Mode gain multiplier */
@@ -171,6 +175,8 @@ const SYNTH_MAP: Record<
   great: synthGreat,
   milestone: synthMilestone,
   gameStart: synthGameStart,
+  tick: synthTick,
+  timeout: synthTimeout,
 };
 
 /** Helper: create oscillator → gain → destination, auto-stop after duration */
@@ -285,6 +291,28 @@ function synthGameStart(ctx: AudioContext, dest: AudioNode, t: number, vol: numb
   osc.frequency.exponentialRampToValueAtTime(800, t + 0.3);
   gain.gain.setValueAtTime(vol, t);
   gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+  osc.connect(gain);
+  gain.connect(dest);
+  osc.start(t);
+  osc.stop(t + 0.35);
+}
+
+/** Tick: 30ms rhythmic click at 660Hz — fires each second when clock ≤10s */
+function synthTick(ctx: AudioContext, dest: AudioNode, t: number, vol: number) {
+  const { gain } = makeOsc(ctx, dest, "sine", 660, t, 0.03, vol);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+}
+
+/** Timeout: 300ms descending sawtooth 440→220Hz — finality without triumph */
+function synthTimeout(ctx: AudioContext, dest: AudioNode, t: number, vol: number) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(440, t);
+  osc.frequency.exponentialRampToValueAtTime(220, t + 0.3);
+  gain.gain.setValueAtTime(vol * 0.3, t);
+  gain.gain.linearRampToValueAtTime(vol * 0.5, t + 0.05);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
   osc.connect(gain);
   gain.connect(dest);
   osc.start(t);

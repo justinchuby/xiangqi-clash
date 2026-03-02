@@ -352,9 +352,9 @@ describe("usePlayerProfile — utility functions", () => {
 // === Milestones ===
 
 describe("Milestones", () => {
-  it("has 15 milestones (8 safe + 7 heuristic)", () => {
-    expect(MILESTONES).toHaveLength(15);
-    expect(MILESTONES.filter((m) => !m.isHeuristic)).toHaveLength(8);
+  it("has 16 milestones (9 safe + 7 heuristic)", () => {
+    expect(MILESTONES).toHaveLength(16);
+    expect(MILESTONES.filter((m) => !m.isHeuristic)).toHaveLength(9);
     expect(MILESTONES.filter((m) => m.isHeuristic)).toHaveLength(7);
   });
 
