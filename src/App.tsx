@@ -17,7 +17,7 @@ import { PlayerCard } from "./components/PlayerCard";
 import { AdvantageBar } from "./components/AdvantageBar";
 import { Commentary, type CommentaryEntry } from "./components/Commentary";
 import { MoveHistory } from "./components/MoveHistory";
-import type { PlayerConfig, Side, SpeedSetting, WSServerMessage } from "./types";
+import type { PlayerConfig, Side, SpeedSetting, WSServerMessage, GameMode } from "./types";
 
 const DEFAULT_PLAYERS: { red: PlayerConfig; black: PlayerConfig } = {
   red: { name: "Red Champion", motto: "", side: "red" },
@@ -31,6 +31,8 @@ function App() {
   const [rivalReady, setRivalReady] = useState(false);
   const [rivalName, setRivalName] = useState("");
   const [players, setPlayers] = useState(DEFAULT_PLAYERS);
+  const [gameMode, setGameMode] = useState<GameMode>("watch");
+  const [humanSide, setHumanSide] = useState<Side>("red");
 
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
   const lastUserSideRef = useRef<Side>("red");
@@ -65,6 +67,8 @@ function App() {
 
   // === Game loop ===
   const game = useXiangqiGame({
+    gameMode,
+    humanSide: gameMode === "play" ? humanSide : undefined,
     onRequestMove: useCallback(
       (params: Parameters<typeof ws.requestMove>[0]) => {
         ws.requestMove(params);
@@ -190,22 +194,47 @@ function App() {
     async (red: PlayerConfig, black: PlayerConfig, speed: SpeedSetting) => {
       setPlayers({ red, black });
       lastUserArchetypeRef.current = red.archetypeId ?? black.archetypeId;
+
+      // Detect human play mode from PlayerConfig.isHuman
+      const humanPlayer = red.isHuman ? red : black.isHuman ? black : null;
+      if (humanPlayer) {
+        setGameMode("play");
+        setHumanSide(humanPlayer.side);
+        ws.setGameConfig({
+          gameMode: "human_vs_ai",
+          humanSide: humanPlayer.side,
+          humanArchetypeId: humanPlayer.archetypeId,
+        });
+      } else {
+        setGameMode("watch");
+      }
+
       await ws.setMottos(red.motto, black.motto, red.archetypeId, black.archetypeId);
       game.setSpeed(speed);
       game.startGame();
     },
-    [ws.setMottos, game.setSpeed, game.startGame],
+    [ws.setMottos, ws.setGameConfig, game.setSpeed, game.startGame],
   );
 
   const handleQuickRematch = useCallback(async () => {
+    // Re-send game config on rematch (server state per connection)
+    const humanPlayer = players.red.isHuman ? players.red : players.black.isHuman ? players.black : null;
+    if (humanPlayer) {
+      ws.setGameConfig({
+        gameMode: "human_vs_ai",
+        humanSide: humanPlayer.side,
+        humanArchetypeId: humanPlayer.archetypeId,
+      });
+    }
     await ws.setMottos(players.red.motto, players.black.motto, players.red.archetypeId, players.black.archetypeId);
     game.startGame();
-  }, [ws.setMottos, players, game.startGame]);
+  }, [ws.setMottos, ws.setGameConfig, players, game.startGame]);
 
   const handleNewChampions = useCallback(() => {
     setRivalMottoStream("");
     setRivalReady(false);
     setRivalName("");
+    setGameMode("watch");
     game.resetGame();
   }, [game.resetGame]);
 
@@ -223,6 +252,7 @@ function App() {
         initialSide={lastUserSideRef.current}
         initialArchetype={lastUserArchetypeRef.current}
         getArchetypeRecord={archetypeStats.getRecord}
+        initialMode={gameMode}
       />
     );
   }
@@ -243,41 +273,60 @@ function App() {
       }
       leftPanel={
         <>
-          {/* Black on top — matches board orientation (Black at top, Red at bottom) */}
-          <PlayerCard
-            player={players.black}
-            playerColor="black"
-            isActive={game.currentTurn === "black"}
-            isThinking={!!game.thinking && game.thinking.player === "black"}
-            thinkingPhase={game.thinking?.player === "black" ? game.thinking.phase : null}
-            thinkingTime={null}
-            mood={blackMood.name}
-            capturedPieces={capturedPieces.black}
-            materialAdvantage={-game.evaluation}
-            deliberation={
-              game.thinking?.player === "black" ? deliberation.displayText : ""
-            }
-            isDeliberationStreaming={
-              game.thinking?.player === "black" && deliberation.isStreaming
-            }
-          />
-          <PlayerCard
-            player={players.red}
-            playerColor="red"
-            isActive={game.currentTurn === "red"}
-            isThinking={!!game.thinking && game.thinking.player === "red"}
-            thinkingPhase={game.thinking?.player === "red" ? game.thinking.phase : null}
-            thinkingTime={null}
-            mood={redMood.name}
-            capturedPieces={capturedPieces.red}
-            materialAdvantage={game.evaluation}
-            deliberation={
-              game.thinking?.player === "red" ? deliberation.displayText : ""
-            }
-            isDeliberationStreaming={
-              game.thinking?.player === "red" && deliberation.isStreaming
-            }
-          />
+          {/* Top card matches top of board. When flipped, Red is at top. */}
+          {(() => {
+            const isFlipped = gameMode === "play" && humanSide === "black";
+            const topSide: Side = isFlipped ? "red" : "black";
+            const bottomSide: Side = isFlipped ? "black" : "red";
+            const topMood = topSide === "red" ? redMood : blackMood;
+            const bottomMood = bottomSide === "red" ? redMood : blackMood;
+            const topEval = topSide === "red" ? game.evaluation : -game.evaluation;
+            const bottomEval = bottomSide === "red" ? game.evaluation : -game.evaluation;
+            const humanMoveCountFor = (side: Side) =>
+              players[side].isHuman
+                ? game.moveHistory.filter(m => m.player === side).length
+                : undefined;
+            return (
+              <>
+                <PlayerCard
+                  player={players[topSide]}
+                  playerColor={topSide}
+                  isActive={game.currentTurn === topSide}
+                  isThinking={!!game.thinking && game.thinking.player === topSide}
+                  thinkingPhase={game.thinking?.player === topSide ? game.thinking.phase : null}
+                  thinkingTime={null}
+                  mood={topMood.name}
+                  capturedPieces={capturedPieces[topSide]}
+                  materialAdvantage={topEval}
+                  deliberation={
+                    game.thinking?.player === topSide ? deliberation.displayText : ""
+                  }
+                  isDeliberationStreaming={
+                    game.thinking?.player === topSide && deliberation.isStreaming
+                  }
+                  humanMoveCount={humanMoveCountFor(topSide)}
+                />
+                <PlayerCard
+                  player={players[bottomSide]}
+                  playerColor={bottomSide}
+                  isActive={game.currentTurn === bottomSide}
+                  isThinking={!!game.thinking && game.thinking.player === bottomSide}
+                  thinkingPhase={game.thinking?.player === bottomSide ? game.thinking.phase : null}
+                  thinkingTime={null}
+                  mood={bottomMood.name}
+                  capturedPieces={capturedPieces[bottomSide]}
+                  materialAdvantage={bottomEval}
+                  deliberation={
+                    game.thinking?.player === bottomSide ? deliberation.displayText : ""
+                  }
+                  isDeliberationStreaming={
+                    game.thinking?.player === bottomSide && deliberation.isStreaming
+                  }
+                  humanMoveCount={humanMoveCountFor(bottomSide)}
+                />
+              </>
+            );
+          })()}
         </>
       }
       center={
@@ -305,6 +354,11 @@ function App() {
             }
             redAuraColor={getArchetype(players.red.archetypeId).auraColor}
             blackAuraColor={getArchetype(players.black.archetypeId).auraColor}
+            isInteractive={gameMode === "play" && game.awaitingHumanMove}
+            humanSide={gameMode === "play" ? humanSide : undefined}
+            legalMoves={gameMode === "play" ? game.currentLegalMoves : undefined}
+            onHumanMove={gameMode === "play" ? game.submitHumanMove : undefined}
+            flipped={gameMode === "play" && humanSide === "black"}
           />
           {/* Momentum alert overlay — BRILLIANT!/BLUNDER! etc. */}
           <MomentumAlert
@@ -334,6 +388,10 @@ function App() {
                   ? getArchetype(players[game.gameResult.winner].archetypeId).auraColor
                   : undefined
               }
+              players={{
+                red: { name: players.red.name, isHuman: players.red.isHuman },
+                black: { name: players.black.name, isHuman: players.black.isHuman },
+              }}
             />
           )}
           </div>

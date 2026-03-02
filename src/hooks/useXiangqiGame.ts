@@ -102,7 +102,7 @@ export function useXiangqiGame(
 ): UseXiangqiGameReturn {
   const {
     speed: initialSpeed = "medium",
-    gameMode = "spectator",
+    gameMode = "watch",
     humanSide,
     onRequestMove,
   } = options;

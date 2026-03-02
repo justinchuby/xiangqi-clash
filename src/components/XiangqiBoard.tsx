@@ -81,8 +81,8 @@ export function XiangqiBoard({
   const height = innerHeight + PADDING * 2;
 
   // Coordinate mapping for board flip (Black at bottom when flipped)
-  // TODO: Wire displayFile/displayRank into render loop once board flip is fully implemented
-  void flipped;
+  const displayFile = (fileIdx: number) => flipped ? 8 - fileIdx : fileIdx;
+  const displayRank = (rankIdx: number) => flipped ? 9 - rankIdx : rankIdx;
 
   const { board } = useMemo(() => parseFen(fen), [fen]);
 
@@ -397,6 +397,10 @@ export function XiangqiBoard({
             const piece = FEN_TO_PIECE[fenChar];
             if (!piece) return null;
 
+            // Display coordinates (flipped when human plays Black)
+            const dx = displayFile(fileIdx) * cellW;
+            const dy = displayRank(rankIdx) * cellH;
+
             const isHighlighted =
               lastMoveSquares != null &&
               ((lastMoveSquares.from.file === fileIdx &&
@@ -425,8 +429,8 @@ export function XiangqiBoard({
                 {/* Hover affordance glow for own pieces */}
                 {isOwnPiece && isHovered && !isSelected && (
                   <circle
-                    cx={fileIdx * cellW}
-                    cy={rankIdx * cellH}
+                    cx={dx}
+                    cy={dy}
                     r={pieceRadius + 4}
                     fill="none"
                     stroke={playerColor}
@@ -438,8 +442,8 @@ export function XiangqiBoard({
                 {/* Selection glow ring */}
                 {isSelected && (
                   <circle
-                    cx={fileIdx * cellW}
-                    cy={rankIdx * cellH}
+                    cx={dx}
+                    cy={dy}
                     r={pieceRadius + 5}
                     fill="none"
                     stroke={playerColor}
@@ -453,9 +457,9 @@ export function XiangqiBoard({
                   style={{
                     // Selection: scale up 1.12
                     transform: isSelected
-                      ? `translate(${fileIdx * cellW}px, ${rankIdx * cellH}px) scale(1.12) translate(${-fileIdx * cellW}px, ${-rankIdx * cellH}px)`
+                      ? `translate(${dx}px, ${dy}px) scale(1.12) translate(${-dx}px, ${-dy}px)`
                       : isOwnPiece && isHovered
-                        ? `translate(${fileIdx * cellW}px, ${rankIdx * cellH}px) scale(1.08) translate(${-fileIdx * cellW}px, ${-rankIdx * cellH}px)`
+                        ? `translate(${dx}px, ${dy}px) scale(1.08) translate(${-dx}px, ${-dy}px)`
                         : isShaking
                           ? undefined // shake handled by CSS animation
                           : undefined,
@@ -475,8 +479,8 @@ export function XiangqiBoard({
                   <XiangqiPiece
                     type={piece.type}
                     color={piece.color}
-                    cx={fileIdx * cellW}
-                    cy={rankIdx * cellH}
+                    cx={dx}
+                    cy={dy}
                     radius={pieceRadius}
                     highlighted={isHighlighted}
                     entranceDelay={delay}
@@ -492,10 +496,9 @@ export function XiangqiBoard({
         {isInteractive && selectedSquare && Array.from(selectedLegalDestinations.entries()).map(
           ([key, _move]) => {
             const [file, rank] = key.split(",").map(Number);
-            const rankIdx = 9 - rank;
-            const cx = file * cellW;
-            const cy = rankIdx * cellH;
-            const targetFenChar = board[rankIdx]?.[file];
+            const cx = displayFile(file) * cellW;
+            const cy = displayRank(9 - rank) * cellH;
+            const targetFenChar = board[9 - rank]?.[file];
             const isCapture = targetFenChar != null && FEN_TO_PIECE[targetFenChar] != null;
             const isHoveredDest = hoveredSquare?.file === file && hoveredSquare?.rank === rank;
             const pieceRadius = Math.min(cellW, cellH) * 0.4;
