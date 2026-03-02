@@ -7,6 +7,7 @@
  */
 
 import { ChineseSeal } from "./ChineseSeal";
+import { ClockDisplay } from "./ClockDisplay";
 import { ThinkingBubble } from "./ThinkingBubble";
 import { getArchetype } from "../archetypes";
 import type { Side, PlayerConfig, Mood, PieceType, ThinkingPhase } from "../types";
@@ -49,6 +50,16 @@ export interface PlayerCardProps {
   humanMoveCount?: number;
   /** Profile name override (from persistent profile) */
   profileName?: string;
+  /** Clock: time in ms (remaining for human, elapsed for AI) */
+  clockTimeMs?: number;
+  /** Clock: whether this player is human */
+  clockIsHuman?: boolean;
+  /** Clock: whether this player's clock is active */
+  clockIsActive?: boolean;
+  /** Clock: last Fischer increment applied */
+  clockLastIncrement?: number | null;
+  /** Clock: whether time control is enabled */
+  clockIsEnabled?: boolean;
 }
 
 export function PlayerCard({
@@ -65,6 +76,11 @@ export function PlayerCard({
   isDeliberationStreaming,
   humanMoveCount,
   profileName,
+  clockTimeMs,
+  clockIsHuman,
+  clockIsActive,
+  clockLastIncrement,
+  clockIsEnabled,
 }: PlayerCardProps) {
   const moodInfo = MOOD_CONFIG[mood];
   const moodColor = `var(--mood-${mood})`;
@@ -111,6 +127,18 @@ export function PlayerCard({
               </p>
             </div>
           </div>
+
+          {/* Clock display */}
+          {clockIsEnabled && (
+            <ClockDisplay
+              timeMs={clockTimeMs ?? 0}
+              side={playerColor}
+              isHuman={clockIsHuman ?? true}
+              isActive={clockIsActive ?? false}
+              lastIncrement={clockLastIncrement ?? null}
+              isEnabled={clockIsEnabled ?? false}
+            />
+          )}
 
           {/* Turn indicator */}
           {isActive && (
@@ -236,6 +264,18 @@ export function PlayerCard({
             </p>
           </div>
         </div>
+
+        {/* Clock display (AI: elapsed time) */}
+        {clockIsEnabled && (
+          <ClockDisplay
+            timeMs={clockTimeMs ?? 0}
+            side={playerColor}
+            isHuman={clockIsHuman ?? false}
+            isActive={clockIsActive ?? false}
+            lastIncrement={clockLastIncrement ?? null}
+            isEnabled={clockIsEnabled ?? false}
+          />
+        )}
 
         {/* Thinking Indicator */}
         {isActive && isThinking && (
