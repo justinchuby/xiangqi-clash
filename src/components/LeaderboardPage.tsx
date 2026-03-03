@@ -110,7 +110,7 @@ export function LeaderboardPage({
     setSelectedArchetype((prev) => (prev === id ? null : id));
   }, []);
 
-  const selectedEntry = rankings.find((r) => r.id === selectedArchetype);
+  const selectedEntry = rankings?.find((r) => r.id === selectedArchetype) ?? null;
 
   // Fetch per-difficulty breakdown when archetype expanded
   const [diffBreakdown, setDiffBreakdown] = useState<DifficultyBreakdownEntry[]>([]);
@@ -123,7 +123,7 @@ export function LeaderboardPage({
   }, [selectedArchetype]);
 
   // === Error state ===
-  if (error && rankings.length === 0) {
+  if (error && (rankings?.length ?? 0) === 0) {
     return (
       <div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center">
         <div className="text-center p-8" data-testid="leaderboard-error">
@@ -156,7 +156,7 @@ export function LeaderboardPage({
   }
 
   // === Empty state (0 games) ===
-  if (!isLoading && rankings.length === 0 && totalGames === 0) {
+  if (!isLoading && (rankings?.length ?? 0) === 0 && totalGames === 0) {
     return (
       <div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center">
         <div className="text-center p-8" data-testid="leaderboard-empty">
@@ -191,7 +191,7 @@ export function LeaderboardPage({
   }
 
   // === Loading skeleton ===
-  if (isLoading && rankings.length === 0) {
+  if (isLoading && (rankings?.length ?? 0) === 0) {
     return (
       <div className="min-h-screen bg-[var(--bg-primary)] p-4" data-testid="leaderboard-skeleton">
         {/* Header */}

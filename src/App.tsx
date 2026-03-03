@@ -963,6 +963,22 @@ function App() {
     }
   }, []);
 
+  // === Next Challenge line for game-over ===
+  const nextChallenge = useMemo(
+    () => getNextChallenge(matchHistory.entries),
+    [matchHistory.entries],
+  );
+
+  // === Match highlights for game-over bridge card ===
+  const matchHighlightsForOverlay = useMemo(() => {
+    if (game.status !== "game_over" || game.moveHistory.length === 0) return null;
+    return extractMatchHighlights(
+      game.moveHistory,
+      gameStartTimeRef.current,
+      Date.now(),
+    );
+  }, [game.status, game.moveHistory]);
+
   // === Spectator mode (Phase 14) ===
   if (spectatorMode && spectatorRoomCode) {
     return (
@@ -1091,22 +1107,6 @@ function App() {
       </>
     );
   }
-
-  // === Next Challenge line for game-over ===
-  const nextChallenge = useMemo(
-    () => getNextChallenge(matchHistory.entries),
-    [matchHistory.entries],
-  );
-
-  // === Match highlights for game-over bridge card ===
-  const matchHighlightsForOverlay = useMemo(() => {
-    if (game.status !== "game_over" || game.moveHistory.length === 0) return null;
-    return extractMatchHighlights(
-      game.moveHistory,
-      gameStartTimeRef.current,
-      Date.now(),
-    );
-  }, [game.status, game.moveHistory]);
 
   // === Full 3-column layout for active game ===
   return (
