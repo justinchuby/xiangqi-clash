@@ -15,7 +15,7 @@
  * - useMottoGallery hook (10)
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, cleanup, fireEvent, screen, waitFor, act, renderHook } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { MottoCard } from "../MottoCard";
@@ -29,7 +29,7 @@ import {
   SORT_OPTIONS,
   MOTTO_MAX_CHARS,
 } from "../../data/gallery-types";
-import type { GalleryMotto, GallerySortBy } from "../../data/gallery-types";
+import type { GalleryMotto } from "../../data/gallery-types";
 import type { ArchetypeId } from "../../archetypes";
 
 // === Test data factories ===
@@ -389,7 +389,7 @@ describe("GalleryPage filters", () => {
     mf.mockClear();
     fireEvent.click(screen.getByTestId("filter-tactician"));
     await waitFor(() => {
-      const calls = mf.mock.calls.map((c: [string]) => c[0]);
+      const calls = mf.mock.calls.map((c: unknown[]) => c[0] as string);
       expect(calls.some((url: string) => url.includes("archetype=tactician"))).toBe(true);
     });
   });
@@ -421,7 +421,7 @@ describe("GalleryPage filters", () => {
     mf.mockClear();
     fireEvent.click(screen.getByTestId("sort-newest"));
     await waitFor(() => {
-      const calls = mf.mock.calls.map((c: [string]) => c[0]);
+      const calls = mf.mock.calls.map((c: unknown[]) => c[0] as string);
       expect(calls.some((url: string) => url.includes("sort=newest"))).toBe(true);
     });
   });
@@ -471,7 +471,7 @@ describe("GalleryPage pagination", () => {
     mf.mockClear();
     fireEvent.click(screen.getByTestId("gallery-load-more"));
     await waitFor(() => {
-      const calls = mf.mock.calls.map((c: [string]) => c[0]);
+      const calls = mf.mock.calls.map((c: unknown[]) => c[0] as string);
       expect(calls.some((url: string) => url.includes("page=2"))).toBe(true);
     });
   });
@@ -510,7 +510,7 @@ describe("GalleryPage search", () => {
 
     // After debounce (300ms), fetch with search param should fire
     await waitFor(() => {
-      const calls = mf.mock.calls.map((c: [string]) => c[0]);
+      const calls = mf.mock.calls.map((c: unknown[]) => c[0] as string);
       return expect(calls.some((url: string) => url.includes("search=lightning"))).toBe(true);
     }, { timeout: 2000 });
   });
@@ -575,8 +575,8 @@ describe("GalleryPage flag flow", () => {
 
     await waitFor(() => {
       const calls = mf.mock.calls;
-      expect(calls.some((c: [string, { method: string }]) =>
-        c[0].includes("/flag") && c[1]?.method === "POST"
+      expect(calls.some((c: unknown[]) =>
+        (c[0] as string).includes("/flag") && (c[1] as { method: string })?.method === "POST"
       )).toBe(true);
     });
   });
@@ -658,8 +658,8 @@ describe("GalleryPage import", () => {
     fireEvent.click(screen.getByTestId("import-btn-m1"));
     await waitFor(() => {
       const calls = mf.mock.calls;
-      expect(calls.some((c: [string, { method: string }]) =>
-        c[0].includes("/import") && c[1]?.method === "POST"
+      expect(calls.some((c: unknown[]) =>
+        (c[0] as string).includes("/import") && (c[1] as { method: string })?.method === "POST"
       )).toBe(true);
     });
   });
@@ -675,8 +675,8 @@ describe("GalleryPage import", () => {
     fireEvent.click(screen.getByTestId("import-btn-m1"));
     await waitFor(() => {
       const calls = mf.mock.calls;
-      expect(calls.some((c: [string, { method: string }]) =>
-        c[0].includes("/import") && c[1]?.method === "POST"
+      expect(calls.some((c: unknown[]) =>
+        (c[0] as string).includes("/import") && (c[1] as { method: string })?.method === "POST"
       )).toBe(true);
     });
   });
@@ -712,7 +712,7 @@ describe("useMottoGallery", () => {
     vi.stubGlobal("fetch", mf);
     renderHook(() => useMottoGallery({ archetype: "tactician" }));
     await waitFor(() => {
-      const calls = mf.mock.calls.map((c: [string]) => c[0]);
+      const calls = mf.mock.calls.map((c: unknown[]) => c[0] as string);
       expect(calls.some((url: string) => url.includes("archetype=tactician"))).toBe(true);
     });
   });
@@ -722,7 +722,7 @@ describe("useMottoGallery", () => {
     vi.stubGlobal("fetch", mf);
     renderHook(() => useMottoGallery({ sort: "newest" }));
     await waitFor(() => {
-      const calls = mf.mock.calls.map((c: [string]) => c[0]);
+      const calls = mf.mock.calls.map((c: unknown[]) => c[0] as string);
       expect(calls.some((url: string) => url.includes("sort=newest"))).toBe(true);
     });
   });
@@ -785,7 +785,7 @@ describe("useMottoGallery", () => {
     mf.mockClear();
     await act(async () => { result.current.refresh(); });
     await waitFor(() => {
-      const calls = mf.mock.calls.map((c: [string]) => c[0]);
+      const calls = mf.mock.calls.map((c: unknown[]) => c[0] as string);
       expect(calls.some((url: string) => url.includes("page=1"))).toBe(true);
     });
   });

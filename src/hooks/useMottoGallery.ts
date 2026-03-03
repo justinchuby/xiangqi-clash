@@ -8,7 +8,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import type { GalleryMotto, GalleryFilters, GallerySortBy } from "../data/gallery-types";
+import type { GalleryMotto, GallerySortBy } from "../data/gallery-types";
 import type { ArchetypeId } from "../archetypes";
 import {
   GALLERY_API,

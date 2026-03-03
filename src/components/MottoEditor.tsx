@@ -105,9 +105,24 @@ export function MottoEditor({
   const [isGenerating, setIsGenerating] = useState(false);
   const [playerName, setPlayerName] = useState("You");
   const [gameMode, setGameMode] = useState<"watch" | "play">(initialMode ?? "watch");
+  const [importedFromGallery, setImportedFromGallery] = useState(false);
   const mottoInputRef = useRef<HTMLTextAreaElement>(null);
 
   const rivalSide: Side = userSide === "red" ? "black" : "red";
+
+  // Read sessionStorage for gallery import (Phase 13)
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("xiangqi-gallery-import");
+      if (!raw) return;
+      const data = JSON.parse(raw) as { motto: string; archetypeId: string };
+      if (data.motto) setUserMotto(data.motto);
+      if (data.archetypeId) setUserArchetype(data.archetypeId as ArchetypeId);
+      setImportedFromGallery(true);
+      setScreen("configure");
+      sessionStorage.removeItem("xiangqi-gallery-import");
+    } catch { /* ignore parse errors */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only
 
   // Sync streamed rival motto
   useEffect(() => {
@@ -558,6 +573,7 @@ export function MottoEditor({
               onChange={(e) => {
                 if (e.target.value.length <= MOTTO_MAX_LENGTH) {
                   setUserMotto(e.target.value);
+                  if (importedFromGallery) setImportedFromGallery(false);
                 }
               }}
               placeholder="Enter a motto to shape your AI's personality..."
@@ -573,6 +589,16 @@ export function MottoEditor({
               {userMotto.length}/{MOTTO_MAX_LENGTH}
             </span>
           </div>
+
+          {/* Imported from gallery indicator (Phase 13) */}
+          {importedFromGallery && (
+            <p
+              className="text-xs text-[var(--text-tertiary)] italic mb-2"
+              data-testid="imported-indicator"
+            >
+              📜 Imported from gallery
+            </p>
+          )}
 
           {/* Preset Pills */}
           <p className="text-sm text-[var(--text-secondary)] mb-2 mt-4">

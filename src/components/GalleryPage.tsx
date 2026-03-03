@@ -15,7 +15,7 @@ import { MottoCard } from "./MottoCard";
 import { FlagConfirmDialog } from "./FlagConfirmDialog";
 import { ChineseSeal } from "./ChineseSeal";
 import { ARCHETYPE_IDS, getArchetype, type ArchetypeId } from "../archetypes";
-import type { GallerySortBy, GalleryMotto } from "../data/gallery-types";
+import type { GallerySortBy } from "../data/gallery-types";
 import { SORT_OPTIONS } from "../data/gallery-types";
 
 export interface GalleryPageProps {

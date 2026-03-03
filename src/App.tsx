@@ -757,7 +757,7 @@ function App() {
   }, []);
 
   /** Import motto from gallery — navigate to editor with pre-fill */
-  const handleGalleryImport = useCallback((motto: string, archetypeId: ArchetypeId) => {
+  const handleGalleryImport = useCallback((_motto: string, _archetypeId: ArchetypeId) => {
     setGalleryMode(false);
     if (window.location.hash === "#/gallery") {
       history.replaceState(null, "", window.location.pathname);
