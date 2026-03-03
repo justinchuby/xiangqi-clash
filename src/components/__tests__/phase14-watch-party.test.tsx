@@ -511,7 +511,7 @@ describe("SpectatorView", () => {
   it("creates WebSocket with room code", () => {
     const { calledWith } = createMockWS("open");
     render(<SpectatorView roomCode="ABC123" onBack={vi.fn()} />);
-    expect(calledWith.some(url => url.includes("/ws/room/ABC123"))).toBe(true);
+    expect(calledWith.some(url => url.includes("/ws/watch/ABC123"))).toBe(true);
   });
 
   it("passes displayName in WebSocket URL", () => {

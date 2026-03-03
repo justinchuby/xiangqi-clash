@@ -70,7 +70,7 @@ export function useWatchParty(options: UseWatchPartyOptions): UseWatchPartyResul
 
     setConnectionState("connecting");
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws/room/${roomCode}?name=${encodeURIComponent(displayName)}`);
+    const ws = new WebSocket(`${protocol}//${window.location.host}/ws/watch/${roomCode}?name=${encodeURIComponent(displayName)}`);
     wsRef.current = ws;
 
     ws.onopen = () => {
