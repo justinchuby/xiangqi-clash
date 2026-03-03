@@ -36,6 +36,8 @@ import { buildReplayUrl, encodeReplay, parseReplayFromHash } from "./data/replay
 import { SharePrompt } from "./components/SharePrompt";
 import { WatchPartyPanel } from "./components/WatchPartyPanel";
 import { OpeningBadge } from "./components/OpeningBadge";
+import { InstallPrompt } from "./components/InstallPrompt";
+import { OfflineIndicator } from "./components/OfflineIndicator";
 import { useHostRoom } from "./hooks/useHostRoom";
 import { submitGameResult } from "./hooks/useLeaderboard";
 import type { GameSubmission } from "./data/leaderboard-types";
@@ -1095,6 +1097,7 @@ function App() {
   // === Full 3-column layout for active game ===
   return (
     <>
+    <OfflineIndicator />
     <Layout
       header={
         <Header
@@ -1363,6 +1366,7 @@ function App() {
       onWatchReplay={handleWatchReplay}
     />
     <MilestoneToast queue={toastQueue.queue} onDismiss={toastQueue.dismiss} />
+    <InstallPrompt isPlaying={game.status === "playing" || game.status === "paused"} />
     </>
   );
 }
