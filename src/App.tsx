@@ -32,6 +32,7 @@ import { buildReplayData, type ReplayData, replayDataToGameReplay } from "./data
 import { buildReplayUrl, encodeReplay, parseReplayFromHash } from "./data/replay-codec";
 import { SharePrompt } from "./components/SharePrompt";
 import { WatchPartyPanel } from "./components/WatchPartyPanel";
+import { OpeningBadge } from "./components/OpeningBadge";
 import { useHostRoom } from "./hooks/useHostRoom";
 import { submitGameResult } from "./hooks/useLeaderboard";
 import type { GameSubmission } from "./data/leaderboard-types";
@@ -1153,6 +1154,12 @@ function App() {
                 : null
             }
           />
+          {/* Opening badge — shows detected opening name below board */}
+          <OpeningBadge
+            opening={game.recognizedOpening}
+            moveCount={game.moveCount}
+            archetypeId={players[game.currentTurn === "red" ? "red" : "black"].archetypeId as ArchetypeId}
+          />
           {/* Pause / Game Over overlay */}
           {(game.status === "paused" || game.status === "game_over") && (
             <GameOverlay
@@ -1181,6 +1188,7 @@ function App() {
               clockIsEnabled={clockSnapshot.isEnabled}
               difficulty={difficulty}
               replayUrl={currentReplayUrl}
+              openingName={game.recognizedOpening?.name}
             />
           )}
           {/* Share motto prompt (Phase 13) — shown at game-over when motto not yet shared */}
