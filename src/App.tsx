@@ -1330,7 +1330,7 @@ function App() {
       rightPanel={
         <div className="flex flex-col h-full gap-3">
           <div
-            className="flex-[2] min-h-0 overflow-hidden rounded-lg"
+            className="flex-1 min-h-0 overflow-hidden rounded-lg"
             style={{ background: "var(--bg-secondary)" }}
           >
             <Commentary entries={commentaryEntries} isSpeaking={voice.isSpeaking} />
