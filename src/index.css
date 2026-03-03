@@ -76,6 +76,15 @@ body {
   overflow-x: hidden;
 }
 
+/* Base button padding — prevents overly tight touch/click targets */
+button {
+  padding: 8px 16px;
+}
+/* Compact icon-only buttons (overridden by Tailwind utilities) */
+button:has(> span:only-child) {
+  padding: 6px 10px;
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 6px;
@@ -300,9 +309,13 @@ body {
   border-width: 0;
 }
 
-/* === High-Contrast Theme (Phase 19) === */
+/* === High-Contrast Theme (Phase 19) ===
+ * NOTE: Two identical blocks below are intentional — @media handles CSS-only
+ * rendering before JS hydrates, [data-theme] handles manual toggle via JS.
+ * Cannot be deduplicated in plain CSS since media queries can't share selectors.
+ */
 
-/* Auto-detect: OS-level high contrast preference */
+/* Auto-detect: OS-level high contrast preference (CSS-only fallback) */
 @media (prefers-contrast: more) {
   :root {
     --bg-primary: #000000;

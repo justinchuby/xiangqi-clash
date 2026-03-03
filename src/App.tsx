@@ -14,10 +14,8 @@ import { computeMilestones, MILESTONES } from "./engine/milestones";
 import { extractMatchHighlights } from "./data/match-types";
 import { XiangqiBoard } from "./components/XiangqiBoard";
 import { Layout } from "./components/Layout";
-import { StatsOverlay } from "./components/StatsOverlay";
 import { Header } from "./components/Header";
 import { StatusBar } from "./components/StatusBar";
-import { MottoEditor } from "./components/MottoEditor";
 import { GameOverlay } from "./components/GameOverlay";
 import { MomentumAlert } from "./components/MomentumAlert";
 import { MilestoneToast, useMilestoneToastQueue } from "./components/MilestoneToast";
@@ -52,6 +50,8 @@ const LeaderboardPage = lazy(() => import("./components/LeaderboardPage").then(m
 const GalleryPage = lazy(() => import("./components/GalleryPage").then(m => ({ default: m.GalleryPage })));
 const SpectatorView = lazy(() => import("./components/SpectatorView").then(m => ({ default: m.SpectatorView })));
 const TournamentView = lazy(() => import("./components/TournamentView").then(m => ({ default: m.TournamentView })));
+const MottoEditor = lazy(() => import("./components/MottoEditor").then(m => ({ default: m.MottoEditor })));
+const StatsOverlay = lazy(() => import("./components/StatsOverlay").then(m => ({ default: m.StatsOverlay })));
 
 const DEFAULT_PLAYERS: { red: PlayerConfig; black: PlayerConfig } = {
   red: { name: "Red Champion", motto: "", side: "red" },
@@ -193,8 +193,8 @@ function App() {
           gameHandlerRef.current?.(msg);
       }
     }, []),
-    onConnectionChange: useCallback((connected: boolean) => {
-      console.log(`WebSocket ${connected ? "connected" : "disconnected"}`);
+    onConnectionChange: useCallback((_connected: boolean) => {
+      // WebSocket connection state tracked via ws.isConnected
     }, []),
   });
 
@@ -1053,7 +1053,7 @@ function App() {
   // === Motto config screen ===
   if (game.status === "landing") {
     return (
-      <>
+      <Suspense fallback={<div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-tertiary)] text-sm">Loading…</div>}>
         <MottoEditor
           onStartGame={handleStartGame}
           acpAvailable={acpAvailable}
@@ -1104,7 +1104,7 @@ function App() {
             {galleryToast}
           </div>
         )}
-      </>
+      </Suspense>
     );
   }
 
@@ -1330,13 +1330,13 @@ function App() {
       rightPanel={
         <div className="flex flex-col h-full gap-3">
           <div
-            className="flex-1 min-h-0 overflow-hidden rounded-lg"
+            className="flex-1 min-h-[200px] overflow-hidden rounded-lg"
             style={{ background: "var(--bg-secondary)" }}
           >
             <Commentary entries={commentaryEntries} isSpeaking={voice.isSpeaking} />
           </div>
           <div
-            className="flex-shrink-0 max-h-[40%] overflow-hidden rounded-lg"
+            className="flex-shrink-0 max-h-[35%] overflow-hidden rounded-lg"
             style={{ background: "var(--bg-secondary)" }}
           >
             <MoveHistory moves={game.moveHistory} />
@@ -1370,19 +1370,21 @@ function App() {
       }
       breakpoint={breakpoint}
     />
-    <StatsOverlay
-      isOpen={showStats}
-      onClose={handleCloseStats}
-      profile={playerProfile.profile}
-      matchEntries={matchHistory.entries}
-      getArchetypeRecord={archetypeStats.getRecord}
-      favoriteArchetype={playerProfile.favoriteArchetype}
-      favoriteRival={playerProfile.favoriteRival}
-      totalGames={playerProfile.totalGames}
-      archetypeStats={archetypeStats.stats}
-      getReplayUrl={getReplayUrl}
-      onWatchReplay={handleWatchReplay}
-    />
+    <Suspense fallback={null}>
+      <StatsOverlay
+        isOpen={showStats}
+        onClose={handleCloseStats}
+        profile={playerProfile.profile}
+        matchEntries={matchHistory.entries}
+        getArchetypeRecord={archetypeStats.getRecord}
+        favoriteArchetype={playerProfile.favoriteArchetype}
+        favoriteRival={playerProfile.favoriteRival}
+        totalGames={playerProfile.totalGames}
+        archetypeStats={archetypeStats.stats}
+        getReplayUrl={getReplayUrl}
+        onWatchReplay={handleWatchReplay}
+      />
+    </Suspense>
     <MilestoneToast queue={toastQueue.queue} onDismiss={toastQueue.dismiss} />
     <InstallPrompt isPlaying={game.status === "playing" || game.status === "paused"} />
     <ScreenReaderAnnouncer message={gameAnnouncer.announcement} politeness="polite" />
