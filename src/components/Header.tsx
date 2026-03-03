@@ -40,6 +40,14 @@ export interface HeaderProps {
   onToggleVoice?: () => void;
   /** Called on first voice enable (for toast) */
   onVoiceFirstEnable?: () => void;
+  /** High-contrast mode active */
+  isHighContrast?: boolean;
+  /** Toggle high-contrast mode */
+  onToggleHighContrast?: () => void;
+  /** Color-blind mode active */
+  isColorBlind?: boolean;
+  /** Toggle color-blind mode */
+  onToggleColorBlind?: () => void;
   /** Current breakpoint for responsive rendering */
   breakpoint?: Breakpoint;
 }
@@ -61,6 +69,10 @@ export function Header({
   isVoiceAvailable = true,
   onToggleVoice,
   onVoiceFirstEnable,
+  isHighContrast = false,
+  onToggleHighContrast,
+  isColorBlind = false,
+  onToggleColorBlind,
   breakpoint = "desktop",
 }: HeaderProps) {
   const { t } = useTranslation();
@@ -133,6 +145,40 @@ export function Header({
           />
         )}
         <LanguageSwitcher compact={isMobile} />
+        {onToggleHighContrast && (
+          <button
+            onClick={onToggleHighContrast}
+            className={`rounded cursor-pointer transition-colors hover:bg-[var(--bg-tertiary)] ${
+              isMobile
+                ? "min-w-[44px] min-h-[44px] flex items-center justify-center"
+                : "text-sm px-2 py-1"
+            }`}
+            style={{ opacity: isHighContrast ? 1 : 0.5 }}
+            aria-label={t("a11y.toggleHighContrast")}
+            aria-pressed={isHighContrast}
+            title={t("a11y.highContrast")}
+            data-testid="toggle-high-contrast"
+          >
+            <span className="text-base">◑</span>
+          </button>
+        )}
+        {onToggleColorBlind && (
+          <button
+            onClick={onToggleColorBlind}
+            className={`rounded cursor-pointer transition-colors hover:bg-[var(--bg-tertiary)] ${
+              isMobile
+                ? "min-w-[44px] min-h-[44px] flex items-center justify-center"
+                : "text-sm px-2 py-1"
+            }`}
+            style={{ opacity: isColorBlind ? 1 : 0.5 }}
+            aria-label={t("a11y.toggleColorBlind")}
+            aria-pressed={isColorBlind}
+            title={t("a11y.colorBlind")}
+            data-testid="toggle-color-blind"
+          >
+            <span className="text-base">👁</span>
+          </button>
+        )}
       </div>
 
       <GameControls

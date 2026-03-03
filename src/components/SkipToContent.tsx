@@ -7,24 +7,24 @@
  * Phase 19: Accessibility.
  */
 
+import { useTranslation } from "react-i18next";
+
 export interface SkipToContentProps {
   /** Target element ID to skip to (default: "main-board") */
   targetId?: string;
-  /** Link text (default: "Skip to board") */
-  label?: string;
 }
 
 export function SkipToContent({
   targetId = "main-board",
-  label = "Skip to board",
 }: SkipToContentProps) {
+  const { t } = useTranslation();
   return (
     <a
       href={`#${targetId}`}
       className="skip-link"
       data-testid="skip-to-content"
     >
-      {label}
+      {t("a11y.skipToBoard")}
     </a>
   );
 }

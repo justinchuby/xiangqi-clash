@@ -143,21 +143,20 @@ describe("E2E Smoke Tests", () => {
       });
     });
 
-    // Server should respond (even if it's an error for unknown type)
+    // Server responds with ERROR for unknown message type
     const parsed = JSON.parse(result);
-    expect(parsed).toHaveProperty("type");
+    expect(parsed).toHaveProperty("type", "ERROR");
+    expect(parsed).toHaveProperty("message");
   });
 
   it("spectator WebSocket connects to room endpoint", async () => {
     const { default: WebSocket } = await import("ws");
 
     const connected = await new Promise<boolean>((resolve, reject) => {
-      void reject; // spectator room may not exist — resolve in all paths
       const ws = new WebSocket(`ws://127.0.0.1:${testPort}/ws/watch/test-room`);
       const timeout = setTimeout(() => {
         ws.close();
-        // Connection timeout is OK — room doesn't exist but WS should connect
-        resolve(false);
+        reject(new Error("Spectator WebSocket: neither connected nor errored within 3s"));
       }, 3000);
 
       ws.on("open", () => {
@@ -169,12 +168,16 @@ describe("E2E Smoke Tests", () => {
       ws.on("error", (err: Error) => {
         clearTimeout(timeout);
         // 404 upgrade error is acceptable — means server handled the route
-        resolve(err.message.includes("404") || err.message.includes("Unexpected"));
+        if (err.message.includes("404") || err.message.includes("Unexpected")) {
+          resolve(true); // Server recognized the route
+        } else {
+          reject(new Error(`Unexpected WS error: ${err.message}`));
+        }
       });
     });
 
-    // Either connected or got a handled error (not ECONNABORTED)
-    expect(connected).toBeDefined();
+    // Must have connected or received a route-aware error
+    expect(connected).toBe(true);
   });
 
   it("invalid API route returns proper 404", async () => {

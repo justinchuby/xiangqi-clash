@@ -28,6 +28,7 @@ import { MoveHistory } from "./components/MoveHistory";
 import { useSoundEngine } from "./hooks/useSoundEngine";
 import { useVoiceEngine } from "./hooks/useVoiceEngine";
 import { useHapticEngine } from "./hooks/useHapticEngine";
+import { useAccessibilityPrefs } from "./hooks/useAccessibilityPrefs";
 import { useGameAnnouncer } from "./hooks/useGameAnnouncer";
 import { useChessClock, TIME_PRESETS as CLOCK_PRESETS } from "./hooks/useChessClock";
 import type { TimeControlConfig } from "./hooks/useChessClock";
@@ -108,6 +109,9 @@ function App() {
 
   // === Haptic engine (Phase 18) ===
   const haptic = useHapticEngine();
+
+  // === Accessibility preferences (Phase 19) — sets DOM attributes for CSS themes ===
+  const a11yPrefs = useAccessibilityPrefs();
 
   // === Board size (Phase 18 — responsive) ===
   const { boardWidth, breakpoint } = useBoardSize();
@@ -1108,7 +1112,6 @@ function App() {
   return (
     <>
     <OfflineIndicator />
-    <a href="#main-board" className="skip-link">Skip to board</a>
     <Layout
       header={
         <Header
@@ -1127,6 +1130,10 @@ function App() {
           isVoiceAvailable={voice.availability === "available"}
           onToggleVoice={voice.toggleVoice}
           onVoiceFirstEnable={handleVoiceFirstEnable}
+          isHighContrast={a11yPrefs.isHighContrast}
+          onToggleHighContrast={a11yPrefs.toggleHighContrast}
+          isColorBlind={a11yPrefs.isColorBlind}
+          onToggleColorBlind={a11yPrefs.toggleColorBlind}
           difficultyBadge={difficulty !== "standard" ? getDifficultyInfo(difficulty).emoji + " " + getDifficultyInfo(difficulty).label : undefined}
           breakpoint={breakpoint}
         />

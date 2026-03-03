@@ -21,7 +21,7 @@ export function ScreenReaderAnnouncer({
 }: ScreenReaderAnnouncerProps) {
   return (
     <div
-      role="status"
+      {...(politeness === "polite" ? { role: "status" } : {})}
       aria-live={politeness}
       aria-atomic="true"
       className="sr-only"
