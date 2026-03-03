@@ -1,0 +1,166 @@
+{
+  "app": {
+    "title": "Xiangqi Clash",
+    "titleShort": "Xiangqi",
+    "titleWithIcon": "⚔ Xiangqi Clash",
+    "titleShortWithIcon": "⚔ Xiangqi"
+  },
+  "header": {
+    "engineOnly": "⚡ Engine-only mode",
+    "stats": "📊 Stats",
+    "statsAriaLabel": "View battle stats",
+    "statsTitle": "Battle Stats",
+    "toggleSound": "Toggle sound",
+    "muteSound": "Mute sound",
+    "unmuteSound": "Unmute sound"
+  },
+  "controls": {
+    "slow": "Slow",
+    "medium": "Med",
+    "fast": "Fast",
+    "slowIcon": "🐢 Slow",
+    "medIcon": "🏃 Med",
+    "fastIcon": "⚡ Fast",
+    "resume": "▶ Resume",
+    "pause": "⏸ Pause",
+    "newGame": "↻ New Game",
+    "speedTapHint": "Speed: {{speed}}. Tap to change."
+  },
+  "status": {
+    "playing": "Playing",
+    "paused": "⏸ Paused",
+    "waiting": "Waiting",
+    "check": "Check!",
+    "thinking": "Thinking...",
+    "deciding": "Deciding...",
+    "checkmate": "Checkmate!",
+    "stalemate": "Stalemate",
+    "drawRepetition": "Draw (Repetition)",
+    "drawInsufficient": "Draw (Insufficient Material)",
+    "draw": "Draw",
+    "timeout": "Time's Up! ⏰",
+    "moveCount": "Move {{count}}",
+    "moveCountSummary": "{{count}} moves",
+    "red": "Red",
+    "black": "Black",
+    "redTurn": "Red's turn",
+    "blackTurn": "Black's turn",
+    "llmConnected": "LLM Connected",
+    "engineOnlyStatus": "Engine Only"
+  },
+  "gameOver": {
+    "paused": "⏸ PAUSED",
+    "youWin": "You Win! 🎉",
+    "playerWins": "{{name}} Wins!",
+    "redWins": "Red Wins!",
+    "blackWins": "Black Wins!",
+    "drawTitle": "Draw — A Battle of Equals",
+    "drawByRepetition": "Draw by Repetition",
+    "drawInsufficientMaterial": "Draw — Insufficient Material",
+    "onDifficulty": "on {{difficulty}} difficulty",
+    "moves": "Moves:",
+    "opening": "Opening:",
+    "duration": "Duration:",
+    "yourTime": "Your time:",
+    "aiThinking": "AI thinking:",
+    "redCaptured": "Red captured:",
+    "blackCaptured": "Black captured:",
+    "matchRecorded": "Match Recorded",
+    "quickRematch": "⚔ Quick Rematch",
+    "newChampions": "✏️ New Champions",
+    "viewStats": "View Stats →"
+  },
+  "mood": {
+    "confident": "Confident",
+    "focused": "Focused",
+    "neutral": "Neutral",
+    "nervous": "Nervous",
+    "desperate": "Desperate",
+    "overconfident": "Overconfident"
+  },
+  "player": {
+    "ready": "Ready",
+    "moveCount": "#{{count}} moves",
+    "yourTurn": "Your turn, {{archetype}}...",
+    "captured": "Captured:",
+    "revealing": "Revealing",
+    "thinking": "Thinking"
+  },
+  "commentary": {
+    "title": "Commentary",
+    "showThinking": "Show thinking...",
+    "hideThinking": "Hide thinking"
+  },
+  "moveHistory": {
+    "title": "Move History",
+    "empty": "No moves yet",
+    "capture": "Capture",
+    "check": "Check"
+  },
+  "tabs": {
+    "chat": "Chat",
+    "moves": "Moves",
+    "controls": "Controls",
+    "panelNavigation": "Panel navigation"
+  },
+  "stats": {
+    "title": "⚔ Battle Stats",
+    "closeAriaLabel": "Close stats",
+    "commanderOf": "Commander of {{count}} Battle(s)",
+    "noArchetype": "No archetype yet",
+    "favoriteRival": "Favorite rival: {{name}} ({{count}} games)",
+    "archetypeStats": "Archetype Stats",
+    "nemesisInsight": "💡 Nemesis Insight — vs {{name}}",
+    "difficultyStats": "Difficulty Stats",
+    "showingBattles": "Showing your last {{count}} battles",
+    "noBattles": "No battles yet. Your legacy begins with the first move.",
+    "drawResult": "Draw",
+    "redWin": "Red Win",
+    "blackWin": "Black Win",
+    "matchHistory": "Match History"
+  },
+  "opening": {
+    "favored": "Favored",
+    "unfamiliar": "Unfamiliar",
+    "unexpected": "↗️ Unexpected",
+    "discovered": "{{count}} unique opening(s) discovered"
+  },
+  "classification": {
+    "aggressive": "Aggressive",
+    "positional": "Positional",
+    "defensive": "Defensive",
+    "flexible": "Flexible",
+    "sharp": "Sharp",
+    "unorthodox": "Unorthodox"
+  },
+  "archetype": {
+    "philosopher": "The Philosopher",
+    "tactician": "The Tactician",
+    "scholar": "The Scholar",
+    "trickster": "The Trickster",
+    "general": "The General"
+  },
+  "difficulty": {
+    "casual": "🌱 Casual",
+    "standard": "⚔️ Standard",
+    "challenging": "🔥 Challenging",
+    "master": "👑 Master"
+  },
+  "language": {
+    "label": "Language",
+    "ariaLabel": "Select language"
+  },
+  "voice": {
+    "enable": "Enable voice",
+    "disable": "Disable voice",
+    "speaking": "Voice speaking",
+    "unavailable": "Voice unavailable",
+    "enableTitle": "Enable voice narration",
+    "disableTitle": "Disable voice narration",
+    "speakingTitle": "Voice narrating — click to disable",
+    "unavailableTitle": "Voice narration requires a browser with Web Speech API support (try Chrome or Edge)"
+  },
+  "a11y": {
+    "skipToBoard": "Skip to board"
+  }
+}

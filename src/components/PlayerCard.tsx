@@ -6,6 +6,7 @@
  * Mood glow is transient (300ms decision), archetype aura is persistent.
  */
 
+import { useTranslation } from "react-i18next";
 import { ChineseSeal } from "./ChineseSeal";
 import { ClockDisplay } from "./ClockDisplay";
 import { ThinkingBubble } from "./ThinkingBubble";
@@ -14,13 +15,13 @@ import { getDifficultyInfo } from "../difficulty";
 import type { Side, PlayerConfig, Mood, PieceType, ThinkingPhase } from "../types";
 import { RED_CHARS, BLACK_CHARS } from "../types";
 
-const MOOD_CONFIG: Record<Mood, { emoji: string; label: string }> = {
-  confident: { emoji: "😎", label: "Confident" },
-  focused: { emoji: "🤔", label: "Focused" },
-  neutral: { emoji: "😐", label: "Neutral" },
-  nervous: { emoji: "😰", label: "Nervous" },
-  desperate: { emoji: "😱", label: "Desperate" },
-  overconfident: { emoji: "😏", label: "Overconfident" },
+const MOOD_CONFIG: Record<Mood, { emoji: string; labelKey: string }> = {
+  confident: { emoji: "😎", labelKey: "mood.confident" },
+  focused: { emoji: "🤔", labelKey: "mood.focused" },
+  neutral: { emoji: "😐", labelKey: "mood.neutral" },
+  nervous: { emoji: "😰", labelKey: "mood.nervous" },
+  desperate: { emoji: "😱", labelKey: "mood.desperate" },
+  overconfident: { emoji: "😏", labelKey: "mood.overconfident" },
 };
 
 const MOOD_BAR: Record<Mood, number> = {
@@ -86,6 +87,7 @@ export function PlayerCard({
   clockIsEnabled,
   difficulty,
 }: PlayerCardProps) {
+  const { t } = useTranslation();
   const moodInfo = MOOD_CONFIG[mood];
   const moodColor = `var(--mood-${mood})`;
   const playerPrimary = `var(--player-${playerColor}-primary)`;
@@ -154,20 +156,20 @@ export function PlayerCard({
                   animation: "pulse 1.5s ease-in-out infinite",
                 }}
               />
-              <span>Your turn, {archetype.name}...</span>
+              <span>{t("player.yourTurn", { archetype: archetype.name })}</span>
             </div>
           )}
 
           {/* Move count + captured pieces */}
           <div className="flex items-center gap-2 text-xs text-[var(--text-tertiary)] mb-1">
-            <span>{(humanMoveCount ?? 0) === 0 ? "Ready" : `#${humanMoveCount} moves`}</span>
+            <span>{(humanMoveCount ?? 0) === 0 ? t("player.ready") : t("player.moveCount", { count: humanMoveCount })}</span>
           </div>
 
           {/* Captured Pieces */}
           {capturedPieces.length > 0 && (
             <div className="flex items-center gap-1 text-sm">
               <span className="text-[var(--text-tertiary)] text-xs mr-1">
-                Captured:
+                {t("player.captured")}
               </span>
               {[...capturedPieces]
                 .sort(
@@ -296,7 +298,7 @@ export function PlayerCard({
           <div className="flex items-center gap-2 mb-2 text-xs text-[var(--text-secondary)]">
             <span style={{ color: playerPrimary }}>●</span>
             <span>
-              {thinkingPhase === "revealing" ? "Revealing" : "Thinking"}
+              {thinkingPhase === "revealing" ? t("player.revealing") : t("player.thinking")}
               <span className="inline-block w-6">...</span>
             </span>
             {thinkingTime !== null && (
@@ -322,7 +324,7 @@ export function PlayerCard({
             />
           </div>
           <span className="text-xs text-[var(--text-tertiary)] w-20 text-right">
-            {moodInfo.label}
+            {t(moodInfo.labelKey)}
           </span>
         </div>
 
@@ -330,7 +332,7 @@ export function PlayerCard({
         {capturedPieces.length > 0 && (
           <div className="flex items-center gap-1 text-sm">
             <span className="text-[var(--text-tertiary)] text-xs mr-1">
-              Captured:
+              {t("player.captured")}
             </span>
             {[...capturedPieces]
               .sort(

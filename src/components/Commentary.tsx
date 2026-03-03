@@ -7,6 +7,7 @@
  */
 
 import { useRef, useEffect, useState, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { SpeakingIndicator } from "./SpeakingIndicator";
 import type { Side } from "../types";
 
@@ -26,6 +27,7 @@ export interface CommentaryProps {
 }
 
 export function Commentary({ entries, isSpeaking = false }: CommentaryProps) {
+  const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const [isAutoScroll, setIsAutoScroll] = useState(true);
   const [hasNew, setHasNew] = useState(false);
@@ -58,7 +60,7 @@ export function Commentary({ entries, isSpeaking = false }: CommentaryProps) {
       <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-1.5">
           <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            Commentary
+            {t("commentary.title")}
           </h3>
           {isSpeaking && (
             <span className="hidden md:inline-flex" data-testid="commentary-speaking-indicator">
@@ -108,6 +110,7 @@ export function Commentary({ entries, isSpeaking = false }: CommentaryProps) {
 }
 
 function CommentaryItem({ entry }: { entry: CommentaryEntry }) {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const playerColor = `var(--player-${entry.player}-primary)`;
 
@@ -119,7 +122,7 @@ function CommentaryItem({ entry }: { entry: CommentaryEntry }) {
           className="flex items-center gap-1 text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] cursor-pointer"
         >
           <span>💭</span>
-          <span>{expanded ? "Hide thinking" : "Show thinking..."}</span>
+          <span>{expanded ? t("commentary.hideThinking") : t("commentary.showThinking")}</span>
         </button>
         {expanded && (
           <p

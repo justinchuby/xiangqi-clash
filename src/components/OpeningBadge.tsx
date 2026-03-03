@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ArchetypeId } from "../archetypes";
 import type {
   RecognizedOpening,
@@ -48,14 +49,15 @@ export interface OpeningBadgeProps {
 function getAffinityIndicator(
   opening: RecognizedOpening,
   archetypeId: ArchetypeId | undefined,
+  t: (key: string) => string,
 ): { text: string; emoji: string } | null {
   if (!archetypeId) return null;
   const affinity = opening.entry.archetypeAffinity[archetypeId];
   if (affinity >= AFFINITY_FAVORED_THRESHOLD) {
-    return { text: "Favored", emoji: "💪" };
+    return { text: t("opening.favored"), emoji: "💪" };
   }
   if (affinity < AFFINITY_UNFAMILIAR_THRESHOLD) {
-    return { text: "Unfamiliar", emoji: "⚡" };
+    return { text: t("opening.unfamiliar"), emoji: "⚡" };
   }
   return null;
 }
@@ -87,6 +89,7 @@ export function OpeningBadge({
   archetypeId,
   compact = false,
 }: OpeningBadgeProps) {
+  const { t } = useTranslation();
   const [phase, setPhase] = useState<BadgePhase>("detecting");
   const [opacity, setOpacity] = useState(0);
   const [discoveryCount, setDiscoveryCount] = useState(0);
@@ -151,7 +154,7 @@ export function OpeningBadge({
   const isVisible = phase !== "detecting" && opening !== null;
 
   const chip = isVisible ? classificationChip(opening.entry.classification) : null;
-  const affinity = isVisible ? getAffinityIndicator(opening, archetypeId) : null;
+  const affinity = isVisible ? getAffinityIndicator(opening, archetypeId, t) : null;
   const deviation = isVisible ? isDeviation(opening, archetypeId) : false;
   const fadeDuration = phase === "recognized"
     ? BADGE_FADE_IN_MS
@@ -249,7 +252,7 @@ export function OpeningBadge({
           className="text-[9px] text-[var(--text-tertiary)] whitespace-nowrap"
           data-testid="deviation-indicator"
         >
-          ↗️ Unexpected
+          {t("opening.unexpected")}
         </span>
       )}
 
@@ -266,7 +269,7 @@ export function OpeningBadge({
         <span
           className="text-[8px] text-[var(--text-tertiary)] ml-auto whitespace-nowrap"
           data-testid="discovery-counter"
-          title={`${discoveryCount} unique opening${discoveryCount !== 1 ? "s" : ""} discovered`}
+          title={t("opening.discovered", { count: discoveryCount })}
         >
           🔍 {discoveryCount}
         </span>

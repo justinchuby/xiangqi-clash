@@ -4,6 +4,7 @@
  * Phase 18: touch-friendly (min-h-[44px] on mobile), speed cycle button on small screens.
  */
 
+import { useTranslation } from "react-i18next";
 import type { SpeedSetting } from "../types";
 
 export interface GameControlsProps {
@@ -33,6 +34,7 @@ export function GameControls({
   onTogglePause,
   onReset,
 }: GameControlsProps) {
+  const { t } = useTranslation();
   if (!isPlaying) return null;
 
   const cycleSpeed = () => {
@@ -64,7 +66,7 @@ export function GameControls({
       <button
         onClick={cycleSpeed}
         className="sm:hidden px-3 min-h-[44px] rounded text-xs cursor-pointer transition-colors bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--player-red-primary)]"
-        aria-label={`Speed: ${speed}. Tap to change.`}
+        aria-label={t("controls.speedTapHint", { speed })}
         data-testid="speed-cycle-btn"
       >
         {SPEED_LABELS[speed]}
@@ -75,7 +77,7 @@ export function GameControls({
         onClick={onTogglePause}
         className="px-3 py-1 min-h-[44px] rounded text-xs cursor-pointer bg-[var(--bg-secondary)] text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)]"
       >
-        {isPaused ? "▶ Resume" : "⏸ Pause"}
+        {isPaused ? t("controls.resume") : t("controls.pause")}
       </button>
 
       {/* Reset */}
@@ -83,7 +85,7 @@ export function GameControls({
         onClick={onReset}
         className="px-3 py-1 min-h-[44px] rounded text-xs cursor-pointer bg-[var(--bg-secondary)] text-[var(--text-tertiary)] border border-[var(--border-subtle)] hover:text-[var(--text-secondary)]"
       >
-        ↻ New Game
+        {t("controls.newGame")}
       </button>
     </div>
   );

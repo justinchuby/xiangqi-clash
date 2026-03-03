@@ -1,0 +1,166 @@
+{
+  "app": {
+    "title": "象棋對戰",
+    "titleShort": "象棋",
+    "titleWithIcon": "⚔ 象棋對戰",
+    "titleShortWithIcon": "⚔ 象棋"
+  },
+  "header": {
+    "engineOnly": "⚡ 純引擎模式",
+    "stats": "📊 統計",
+    "statsAriaLabel": "查看對戰統計",
+    "statsTitle": "對戰統計",
+    "toggleSound": "切換聲音",
+    "muteSound": "關閉聲音",
+    "unmuteSound": "開啟聲音"
+  },
+  "controls": {
+    "slow": "慢",
+    "medium": "中",
+    "fast": "快",
+    "slowIcon": "🐢 慢速",
+    "medIcon": "🏃 中速",
+    "fastIcon": "⚡ 快速",
+    "resume": "▶ 繼續",
+    "pause": "⏸ 暫停",
+    "newGame": "↻ 新局",
+    "speedTapHint": "速度：{{speed}}。點擊切換。"
+  },
+  "status": {
+    "playing": "對局中",
+    "paused": "⏸ 已暫停",
+    "waiting": "等待中",
+    "check": "將軍！",
+    "thinking": "思考中...",
+    "deciding": "決策中...",
+    "checkmate": "將殺！",
+    "stalemate": "困斃",
+    "drawRepetition": "和棋（重複局面）",
+    "drawInsufficient": "和棋（子力不足）",
+    "draw": "和棋",
+    "timeout": "超時！⏰",
+    "moveCount": "第 {{count}} 步",
+    "moveCountSummary": "共 {{count}} 步",
+    "red": "紅方",
+    "black": "黑方",
+    "redTurn": "紅方走棋",
+    "blackTurn": "黑方走棋",
+    "llmConnected": "LLM 已連接",
+    "engineOnlyStatus": "純引擎"
+  },
+  "gameOver": {
+    "paused": "⏸ 已暫停",
+    "youWin": "你贏了！🎉",
+    "playerWins": "{{name}} 獲勝！",
+    "redWins": "紅方獲勝！",
+    "blackWins": "黑方獲勝！",
+    "drawTitle": "和棋 — 勢均力敵",
+    "drawByRepetition": "和棋（重複局面）",
+    "drawInsufficientMaterial": "和棋 — 子力不足",
+    "onDifficulty": "{{difficulty}}難度",
+    "moves": "步數：",
+    "opening": "開局：",
+    "duration": "時長：",
+    "yourTime": "你的用時：",
+    "aiThinking": "AI思考：",
+    "redCaptured": "紅方吃子：",
+    "blackCaptured": "黑方吃子：",
+    "matchRecorded": "對局已記錄",
+    "quickRematch": "⚔ 快速再戰",
+    "newChampions": "✏️ 換將再戰",
+    "viewStats": "查看統計 →"
+  },
+  "mood": {
+    "confident": "自信",
+    "focused": "專注",
+    "neutral": "平和",
+    "nervous": "緊張",
+    "desperate": "絕望",
+    "overconfident": "輕敵"
+  },
+  "player": {
+    "ready": "就緒",
+    "moveCount": "#{{count}} 步",
+    "yourTurn": "輪到你了，{{archetype}}...",
+    "captured": "吃子：",
+    "revealing": "揭示中",
+    "thinking": "思考中"
+  },
+  "commentary": {
+    "title": "解說",
+    "showThinking": "顯示思路...",
+    "hideThinking": "隱藏思路"
+  },
+  "moveHistory": {
+    "title": "走棋記錄",
+    "empty": "暫無走棋",
+    "capture": "吃子",
+    "check": "將軍"
+  },
+  "tabs": {
+    "chat": "解說",
+    "moves": "走棋",
+    "controls": "控制",
+    "panelNavigation": "面板導航"
+  },
+  "stats": {
+    "title": "⚔ 對戰統計",
+    "closeAriaLabel": "關閉統計",
+    "commanderOf": "指揮 {{count}} 場對戰",
+    "noArchetype": "暫無棋風",
+    "favoriteRival": "最常對手：{{name}}（{{count}} 局）",
+    "archetypeStats": "棋風統計",
+    "nemesisInsight": "💡 剋星分析 — 對陣 {{name}}",
+    "difficultyStats": "難度統計",
+    "showingBattles": "顯示最近 {{count}} 場對戰",
+    "noBattles": "暫無對戰記錄。傳奇始於第一步棋。",
+    "drawResult": "和棋",
+    "redWin": "紅方勝",
+    "blackWin": "黑方勝",
+    "matchHistory": "對局歷史"
+  },
+  "opening": {
+    "favored": "擅長",
+    "unfamiliar": "生疏",
+    "unexpected": "↗️ 意料之外",
+    "discovered": "已發現 {{count}} 種開局"
+  },
+  "classification": {
+    "aggressive": "攻擊型",
+    "positional": "陣地型",
+    "defensive": "防禦型",
+    "flexible": "靈活型",
+    "sharp": "鋒利型",
+    "unorthodox": "非常規"
+  },
+  "archetype": {
+    "philosopher": "哲學家",
+    "tactician": "戰術家",
+    "scholar": "學者",
+    "trickster": "詭計師",
+    "general": "將軍"
+  },
+  "difficulty": {
+    "casual": "🌱 休閒",
+    "standard": "⚔️ 標準",
+    "challenging": "🔥 挑戰",
+    "master": "👑 大師"
+  },
+  "language": {
+    "label": "語言",
+    "ariaLabel": "選擇語言"
+  },
+  "voice": {
+    "enable": "開啟語音",
+    "disable": "關閉語音",
+    "speaking": "語音播放中",
+    "unavailable": "語音不可用",
+    "enableTitle": "開啟語音解說",
+    "disableTitle": "關閉語音解說",
+    "speakingTitle": "語音解說中 — 點擊關閉",
+    "unavailableTitle": "此瀏覽器不支援語音"
+  },
+  "a11y": {
+    "skipToBoard": "跳到棋盤"
+  }
+}

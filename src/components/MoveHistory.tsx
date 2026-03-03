@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import type { MoveRecord, Side } from "../types";
 import { QUALITY_BADGE, QUALITY_LABEL, formatDelta, getDeltaColor, isNotableQuality } from "../engine/move-quality-display";
 
@@ -26,6 +27,7 @@ function sideLabel(side: Side): string {
 }
 
 export function MoveHistory({ moves }: MoveHistoryProps) {
+  const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom on new moves
@@ -52,7 +54,7 @@ export function MoveHistory({ moves }: MoveHistoryProps) {
           borderBottom: "1px solid var(--border-subtle)",
         }}
       >
-        Move History
+        {t("moveHistory.title")}
       </div>
 
       {/* Move list */}
@@ -63,7 +65,7 @@ export function MoveHistory({ moves }: MoveHistoryProps) {
       >
         {moves.length === 0 && (
           <p className="text-xs text-[var(--text-tertiary)] text-center py-4">
-            No moves yet
+            {t("moveHistory.empty")}
           </p>
         )}
 
@@ -100,12 +102,12 @@ export function MoveHistory({ moves }: MoveHistoryProps) {
 
             {/* Capture/Check indicators */}
             {move.isCapture && (
-              <span className="text-[var(--mood-nervous)]" title="Capture">
+              <span className="text-[var(--mood-nervous)]" title={t("moveHistory.capture")}>
                 ×
               </span>
             )}
             {move.isCheck && (
-              <span className="text-[var(--mood-desperate)]" title="Check">
+              <span className="text-[var(--mood-desperate)]" title={t("moveHistory.check")}>
                 +
               </span>
             )}

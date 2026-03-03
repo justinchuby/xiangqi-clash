@@ -6,6 +6,7 @@
  * to the GameSetup screen.
  */
 
+import { useTranslation } from "react-i18next";
 import type { GameResult } from "../types";
 import { RED_CHARS, BLACK_CHARS } from "../types";
 import type { PieceType } from "../types";
@@ -59,17 +60,17 @@ function formatDuration(seconds: number): string {
   return `${m}m ${s.toString().padStart(2, "0")}s`;
 }
 
-function getResultTitle(result: GameResult): string {
+function getResultTitle(result: GameResult, t: (key: string) => string): string {
   if (result.winner === "draw") {
     switch (result.reason) {
-      case "stalemate": return "Stalemate";
-      case "repetition": return "Draw by Repetition";
-      case "insufficient_material": return "Draw — Insufficient Material";
-      default: return "Draw";
+      case "stalemate": return t("status.stalemate");
+      case "repetition": return t("gameOver.drawByRepetition");
+      case "insufficient_material": return t("gameOver.drawInsufficientMaterial");
+      default: return t("status.draw");
     }
   }
-  if (result.reason === "timeout") return "Time's Up! ⏰";
-  return "Checkmate!";
+  if (result.reason === "timeout") return t("status.timeout");
+  return t("status.checkmate");
 }
 
 function getResultEmoji(result: GameResult): string {
@@ -99,13 +100,15 @@ export function GameOverlay({
   replayUrl,
   openingName,
 }: GameOverlayProps) {
+  const { t } = useTranslation();
+
   // Paused overlay
   if (status === "paused") {
     return (
       <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm z-30 rounded-xl">
         <div className="text-center">
           <p className="text-2xl font-bold text-[var(--text-primary)] mb-4">
-            ⏸ PAUSED
+            {t("gameOver.paused")}
           </p>
           <button
             onClick={onResumeGame}
@@ -115,7 +118,7 @@ export function GameOverlay({
                 "linear-gradient(135deg, var(--player-red-primary), var(--player-black-primary))",
             }}
           >
-            ▶ Resume
+            {t("controls.resume")}
           </button>
         </div>
       </div>
@@ -144,7 +147,7 @@ export function GameOverlay({
         >
           <p className="text-4xl mb-2">{getResultEmoji(result)}</p>
           <p className="text-2xl font-bold text-[var(--text-primary)] mb-1">
-            {getResultTitle(result)}
+            {getResultTitle(result, t)}
           </p>
 
           {winnerSide && (
@@ -155,10 +158,10 @@ export function GameOverlay({
               }}
             >
               {players?.[winnerSide]?.isHuman
-                ? "You Win! 🎉"
+                ? t("gameOver.youWin")
                 : players
-                  ? `${players[winnerSide].name} Wins!`
-                  : `${winnerSide === "red" ? "Red" : "Black"} Wins!`}
+                  ? t("gameOver.playerWins", { name: players[winnerSide].name })
+                  : winnerSide === "red" ? t("gameOver.redWins") : t("gameOver.blackWins")}
             </p>
           )}
 
@@ -166,8 +169,8 @@ export function GameOverlay({
           {difficulty && difficulty !== "standard" && winnerSide && players && (
             <p className="text-xs text-[var(--text-secondary)] mb-4" data-testid="difficulty-context">
               {players[winnerSide]?.isHuman
-                ? `on ${DIFFICULTY_LABELS[difficulty]} difficulty!`
-                : `on ${DIFFICULTY_LABELS[difficulty]} difficulty`}
+                ? `${t("gameOver.onDifficulty", { difficulty: DIFFICULTY_LABELS[difficulty] })}!`
+                : t("gameOver.onDifficulty", { difficulty: DIFFICULTY_LABELS[difficulty] })}
             </p>
           )}
           {/* Spacer when no difficulty shown */}
@@ -177,7 +180,7 @@ export function GameOverlay({
 
           {!winnerSide && result && players && (
             <p className="text-sm text-[var(--text-secondary)] mb-4">
-              Draw — A Battle of Equals
+              {t("gameOver.drawTitle")}
             </p>
           )}
 
@@ -190,18 +193,18 @@ export function GameOverlay({
             }}
           >
             <div className="flex justify-between mb-1">
-              <span className="text-[var(--text-tertiary)]">Moves:</span>
+              <span className="text-[var(--text-tertiary)]">{t("gameOver.moves")}</span>
               <span className="text-[var(--text-primary)] tabular-nums">{moveCount}</span>
             </div>
             {openingName && (
               <div className="flex justify-between mb-1" data-testid="opening-summary">
-                <span className="text-[var(--text-tertiary)]">Opening:</span>
+                <span className="text-[var(--text-tertiary)]">{t("gameOver.opening")}</span>
                 <span className="text-[var(--text-primary)] text-xs truncate ml-2">{openingName}</span>
               </div>
             )}
             {gameDuration !== null && (
               <div className="flex justify-between mb-1">
-                <span className="text-[var(--text-tertiary)]">Duration:</span>
+                <span className="text-[var(--text-tertiary)]">{t("gameOver.duration")}</span>
                 <span className="text-[var(--text-primary)]">
                   {formatDuration(gameDuration)}
                 </span>
@@ -210,13 +213,13 @@ export function GameOverlay({
             {clockIsEnabled && (
               <>
                 <div className="flex justify-between mb-1">
-                  <span className="text-[var(--text-tertiary)]">Your time:</span>
+                  <span className="text-[var(--text-tertiary)]">{t("gameOver.yourTime")}</span>
                   <span className={`text-[var(--text-primary)] tabular-nums font-mono ${(clockHumanTimeMs ?? 0) <= 0 ? "text-red-400" : ""}`}>
                     {formatDuration(Math.ceil((clockHumanTimeMs ?? 0) / 1000))}
                   </span>
                 </div>
                 <div className="flex justify-between mb-1">
-                  <span className="text-[var(--text-tertiary)]">AI thinking:</span>
+                  <span className="text-[var(--text-tertiary)]">{t("gameOver.aiThinking")}</span>
                   <span className="text-[var(--text-secondary)] tabular-nums font-mono">
                     {((clockAiElapsedMs ?? 0) / 1000).toFixed(1)}s
                   </span>
@@ -224,7 +227,7 @@ export function GameOverlay({
               </>
             )}
             <div className="flex justify-between mb-1">
-              <span className="text-[var(--text-tertiary)]">Red captured:</span>
+              <span className="text-[var(--text-tertiary)]">{t("gameOver.redCaptured")}</span>
               <span className="text-[var(--text-primary)]">
                 {capturedPieces.red
                   .map((p) => RED_CHARS[p as PieceType] ?? p)
@@ -232,7 +235,7 @@ export function GameOverlay({
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--text-tertiary)]">Black captured:</span>
+              <span className="text-[var(--text-tertiary)]">{t("gameOver.blackCaptured")}</span>
               <span className="text-[var(--text-primary)]">
                 {capturedPieces.black
                   .map((p) => BLACK_CHARS[p as PieceType] ?? p)
@@ -252,7 +255,7 @@ export function GameOverlay({
           >
             <span className="text-emerald-400">✅</span>
             <span className="text-[var(--text-secondary)]">
-              Match Recorded
+              {t("gameOver.matchRecorded")}
               {matchHighlights && (
                 <span className="ml-1 text-[var(--text-tertiary)]">
                   — {moveCount} moves
@@ -277,7 +280,7 @@ export function GameOverlay({
                   boxShadow: "0 4px 24px rgba(239, 68, 68, 0.3)",
                 }}
               >
-                ⚔ Quick Rematch
+                {t("gameOver.quickRematch")}
               </button>
             )}
             <button
@@ -289,7 +292,7 @@ export function GameOverlay({
                 border: "1px solid var(--border-subtle)",
               }}
             >
-              ✏️ New Champions
+              {t("gameOver.newChampions")}
             </button>
           </div>
 
@@ -314,7 +317,7 @@ export function GameOverlay({
                 animation: "fade-in 500ms ease-out 2s both",
               }}
             >
-              View Stats →
+              {t("gameOver.viewStats")}
             </button>
           )}
         </div>

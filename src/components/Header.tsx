@@ -7,7 +7,9 @@
  * Phase 18: mobile compact mode.
  */
 
+import { useTranslation } from "react-i18next";
 import { GameControls } from "./GameControls";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 import { VoiceToggle } from "./VoiceToggle";
 import type { SpeedSetting } from "../types";
 import type { Breakpoint } from "../hooks/useBoardSize";
@@ -61,6 +63,7 @@ export function Header({
   onVoiceFirstEnable,
   breakpoint = "desktop",
 }: HeaderProps) {
+  const { t } = useTranslation();
   const isMobile = breakpoint === "mobile";
 
   return (
@@ -73,11 +76,11 @@ export function Header({
     >
       <div className="flex items-center gap-3">
         <h1 className={`font-bold text-[var(--text-primary)] ${isMobile ? "text-sm" : "text-lg"}`}>
-          {isMobile ? "⚔ Xiangqi" : "⚔ Xiangqi Clash"}
+          {isMobile ? t("app.titleShortWithIcon") : t("app.titleWithIcon")}
         </h1>
         {!isMobile && !acpAvailable && (
           <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-tertiary)]">
-            ⚡ Engine-only mode
+            {t("header.engineOnly")}
           </span>
         )}
         {!isMobile && difficultyBadge && (
@@ -97,10 +100,10 @@ export function Header({
                 ? "text-base min-w-[44px] min-h-[44px] flex items-center justify-center"
                 : "text-sm px-2 py-1"
             }`}
-            aria-label="View battle stats"
-            title="Battle Stats"
+            aria-label={t("header.statsAriaLabel")}
+            title={t("header.statsTitle")}
           >
-            {isMobile ? "📊" : "📊 Stats"}
+            {isMobile ? "📊" : t("header.stats")}
           </button>
         )}
         {onToggleMute && (
@@ -112,9 +115,9 @@ export function Header({
                 : "text-sm px-2 py-1"
             }`}
             style={{ opacity: isMuted ? 0.5 : 1 }}
-            aria-label="Toggle sound"
+            aria-label={t("header.toggleSound")}
             aria-pressed={!isMuted}
-            title={isMuted ? "Unmute sound" : "Mute sound"}
+            title={isMuted ? t("header.unmuteSound") : t("header.muteSound")}
           >
             <span className="text-base">{isMuted ? "🔇" : "🔊"}</span>
           </button>
@@ -129,6 +132,7 @@ export function Header({
             compact={isMobile}
           />
         )}
+        <LanguageSwitcher compact={isMobile} />
       </div>
 
       <GameControls

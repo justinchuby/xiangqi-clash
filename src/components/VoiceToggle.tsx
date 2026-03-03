@@ -11,6 +11,7 @@
  * Phase 17.
  */
 
+import { useTranslation } from "react-i18next";
 import { SpeakingIndicator } from "./SpeakingIndicator";
 
 // === Constants ===
@@ -50,22 +51,21 @@ export function getVoiceState(
   return "on-idle";
 }
 
-function getAriaLabel(state: VoiceState): string {
+function getAriaLabelKey(state: VoiceState): string {
   switch (state) {
-    case "off": return "Enable voice";
-    case "on-idle": return "Disable voice";
-    case "on-speaking": return "Voice speaking";
-    case "unavailable": return "Voice unavailable";
+    case "off": return "voice.enable";
+    case "on-idle": return "voice.disable";
+    case "on-speaking": return "voice.speaking";
+    case "unavailable": return "voice.unavailable";
   }
 }
 
-function getTitle(state: VoiceState): string {
+function getTitleKey(state: VoiceState): string {
   switch (state) {
-    case "off": return "Enable voice narration";
-    case "on-idle": return "Disable voice narration";
-    case "on-speaking": return "Voice narrating — click to disable";
-    case "unavailable":
-      return "Voice narration requires a browser with Web Speech API support (try Chrome or Edge)";
+    case "off": return "voice.enableTitle";
+    case "on-idle": return "voice.disableTitle";
+    case "on-speaking": return "voice.speakingTitle";
+    case "unavailable": return "voice.unavailableTitle";
   }
 }
 
@@ -118,6 +118,7 @@ export function VoiceToggle({
   onFirstEnable,
   compact = false,
 }: VoiceToggleProps) {
+  const { t } = useTranslation();
   const state = getVoiceState(isEnabled, isSpeaking, isAvailable);
   const isDisabled = state === "unavailable";
 
@@ -144,9 +145,9 @@ export function VoiceToggle({
         cursor: isDisabled ? "not-allowed" : "pointer",
         pointerEvents: isDisabled ? "none" : "auto",
       }}
-      aria-label={getAriaLabel(state)}
+      aria-label={t(getAriaLabelKey(state))}
       aria-pressed={isEnabled && isAvailable}
-      title={getTitle(state)}
+      title={t(getTitleKey(state))}
       disabled={isDisabled}
       data-testid="voice-toggle"
       data-voice-state={state}

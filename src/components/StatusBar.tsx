@@ -6,6 +6,7 @@
  * thinking pulse animation, ACP connection status.
  */
 
+import { useTranslation } from "react-i18next";
 import type { Side, GameStatus, GameResult, ThinkingPhase } from "../types";
 
 export interface StatusBarProps {
@@ -24,33 +25,34 @@ function getStateLabel(
   isCheck: boolean,
   thinking: StatusBarProps["thinking"],
   gameResult: GameResult | null,
+  t: (key: string) => string,
 ): { text: string; color?: string; pulse?: boolean } {
   if (status === "game_over" && gameResult) {
     if (gameResult.winner === "draw") {
       const reasonLabel =
-        gameResult.reason === "stalemate" ? "Stalemate"
-        : gameResult.reason === "repetition" ? "Draw (Repetition)"
-        : gameResult.reason === "insufficient_material" ? "Draw (Insufficient Material)"
-        : "Draw";
+        gameResult.reason === "stalemate" ? t("status.stalemate")
+        : gameResult.reason === "repetition" ? t("status.drawRepetition")
+        : gameResult.reason === "insufficient_material" ? t("status.drawInsufficient")
+        : t("status.draw");
       return { text: reasonLabel };
     }
     return {
-      text: "Checkmate!",
+      text: t("status.checkmate"),
       color: "var(--mood-desperate)",
     };
   }
 
-  if (status === "paused") return { text: "⏸ Paused" };
-  if (status !== "playing") return { text: "Waiting" };
+  if (status === "paused") return { text: t("status.paused") };
+  if (status !== "playing") return { text: t("status.waiting") };
 
   if (isCheck) {
-    return { text: "Check!", color: "var(--mood-desperate)", pulse: true };
+    return { text: t("status.check"), color: "var(--mood-desperate)", pulse: true };
   }
 
   if (thinking) {
     const phaseText =
-      thinking.phase === "deliberation" ? "Thinking..." :
-      thinking.phase === "decision_glow" ? "Deciding..." :
+      thinking.phase === "deliberation" ? t("status.thinking") :
+      thinking.phase === "decision_glow" ? t("status.deciding") :
       thinking.phase === "sacred_beat" ? "..." :
       "Moving...";
     return {
@@ -59,7 +61,7 @@ function getStateLabel(
     };
   }
 
-  return { text: "Playing" };
+  return { text: t("status.playing") };
 }
 
 export function StatusBar({
@@ -71,7 +73,8 @@ export function StatusBar({
   thinking,
   gameResult,
 }: StatusBarProps) {
-  const state = getStateLabel(status, isCheck, thinking, gameResult);
+  const { t } = useTranslation();
+  const state = getStateLabel(status, isCheck, thinking, gameResult, t);
 
   return (
     <div
@@ -92,7 +95,7 @@ export function StatusBar({
 
         {status === "playing" && (
           <>
-            <span className="tabular-nums">Move {moveCount}</span>
+            <span className="tabular-nums">{t("status.moveCount", { count: moveCount })}</span>
             <span className="flex items-center gap-1.5">
               <span
                 className="w-2 h-2 rounded-full inline-block"
@@ -105,14 +108,14 @@ export function StatusBar({
                   color: `var(--player-${currentTurn}-primary)`,
                 }}
               >
-                {currentTurn === "red" ? "Red" : "Black"}
+                {currentTurn === "red" ? t("status.red") : t("status.black")}
               </span>
             </span>
           </>
         )}
 
         {status === "game_over" && (
-          <span className="tabular-nums">{moveCount} moves</span>
+          <span className="tabular-nums">{t("status.moveCountSummary", { count: moveCount })}</span>
         )}
       </div>
 
@@ -125,7 +128,7 @@ export function StatusBar({
               : "var(--text-tertiary)",
           }}
         />
-        <span>{acpAvailable ? "LLM Connected" : "Engine Only"}</span>
+        <span>{acpAvailable ? t("status.llmConnected") : t("status.engineOnlyStatus")}</span>
       </div>
     </div>
   );

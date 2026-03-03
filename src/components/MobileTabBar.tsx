@@ -8,6 +8,7 @@
  */
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 
 // === Types ===
@@ -25,10 +26,10 @@ export interface MobileTabBarProps {
 
 // === Tab Config ===
 
-const TAB_CONFIG: { id: MobileTab; label: string; icon: string }[] = [
-  { id: "chat", label: "Chat", icon: "💬" },
-  { id: "moves", label: "Moves", icon: "📜" },
-  { id: "controls", label: "Controls", icon: "⚙️" },
+const TAB_CONFIG: { id: MobileTab; labelKey: string; icon: string }[] = [
+  { id: "chat", labelKey: "tabs.chat", icon: "💬" },
+  { id: "moves", labelKey: "tabs.moves", icon: "📜" },
+  { id: "controls", labelKey: "tabs.controls", icon: "⚙️" },
 ];
 
 // === Component ===
@@ -39,6 +40,7 @@ export function MobileTabBar({
   controlsPanel,
   defaultTab = "chat",
 }: MobileTabBarProps) {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<MobileTab>(defaultTab);
 
   const panels: Record<MobileTab, ReactNode> = {
@@ -57,7 +59,7 @@ export function MobileTabBar({
           borderTop: "1px solid var(--border-subtle)",
         }}
         role="tablist"
-        aria-label="Panel navigation"
+        aria-label={t("tabs.panelNavigation")}
       >
         {TAB_CONFIG.map((tab) => (
           <button
@@ -74,7 +76,7 @@ export function MobileTabBar({
             data-testid={`mobile-tab-${tab.id}`}
           >
             <span>{tab.icon}</span>
-            <span>{tab.label}</span>
+            <span>{t(tab.labelKey)}</span>
           </button>
         ))}
       </div>
