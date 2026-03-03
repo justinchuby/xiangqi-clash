@@ -274,7 +274,7 @@ describe("GET /api/games/recent", () => {
     const games = res.json().games;
     expect(games.length).toBe(1);
     expect(games[0]).toHaveProperty("id");
-    expect(games[0]).toHaveProperty("red_archetype");
+    expect(games[0]).toHaveProperty("redArchetype");
   });
 
   it("filters by mode", async () => {

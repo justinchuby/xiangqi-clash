@@ -198,7 +198,7 @@ describe("getLeaderboard", () => {
     const philIdx = lb.findIndex((e) => e.archetype === "philosopher");
     expect(philIdx).toBeLessThan(3);
     const phil = lb[philIdx];
-    expect(phil.winRate).toBeCloseTo(2 / 3, 2);
+    expect(phil.winRate).toBeCloseTo((2 / 3) * 100, 1);
   });
 
   it("calculates winRate correctly", () => {
@@ -207,7 +207,7 @@ describe("getLeaderboard", () => {
 
     const lb = getLeaderboard();
     const phil = lb.find((e) => e.archetype === "philosopher");
-    expect(phil?.winRate).toBeCloseTo(0.5, 2);
+    expect(phil?.winRate).toBeCloseTo(50, 1);
   });
 
   it("filters by difficulty", () => {
@@ -247,7 +247,7 @@ describe("getMatchups", () => {
     );
     expect(philVsTact?.wins).toBe(1);
     expect(philVsTact?.losses).toBe(0);
-    expect(philVsTact?.winRate).toBe(1);
+    expect(philVsTact?.winRate).toBe(100);
   });
 
   it("has symmetric entries (both sides)", () => {

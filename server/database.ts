@@ -262,7 +262,7 @@ export function getLeaderboard(options?: {
       losses: row.losses,
       draws: row.draws,
       games,
-      winRate: games > 0 ? row.wins / games : 0,
+      winRate: games > 0 ? (row.wins / games) * 100 : 0,
     };
   });
 }
@@ -304,9 +304,28 @@ export function getMatchups(options?: {
       losses: row.losses,
       draws: row.draws,
       games,
-      winRate: games > 0 ? row.wins / games : 0,
+      winRate: games > 0 ? (row.wins / games) * 100 : 0,
     };
   });
+}
+
+/** Map raw SQL row (snake_case) to RecentGame (camelCase) */
+function mapRecentGame(row: {
+  id: string; red_archetype: string; black_archetype: string;
+  winner: string; move_count: number; difficulty: string;
+  mode: string; duration: number; created_at: string;
+}): RecentGame {
+  return {
+    id: row.id,
+    redArchetype: row.red_archetype,
+    blackArchetype: row.black_archetype,
+    winner: row.winner,
+    moveCount: row.move_count,
+    difficulty: row.difficulty,
+    mode: row.mode,
+    duration: row.duration,
+    createdAt: row.created_at,
+  };
 }
 
 /** Get recent games, most recent first */
@@ -319,7 +338,7 @@ export function getRecentGames(options?: {
   const mode = options?.mode;
 
   if (mode) {
-    return database
+    const rows = database
       .prepare(`
         SELECT id, red_archetype, black_archetype, winner, move_count, difficulty, mode, duration, created_at
         FROM games
@@ -327,15 +346,25 @@ export function getRecentGames(options?: {
         ORDER BY created_at DESC
         LIMIT @limit
       `)
-      .all({ mode, limit }) as RecentGame[];
+      .all({ mode, limit }) as Array<{
+        id: string; red_archetype: string; black_archetype: string;
+        winner: string; move_count: number; difficulty: string;
+        mode: string; duration: number; created_at: string;
+      }>;
+    return rows.map(mapRecentGame);
   }
 
-  return database
+  const rows = database
     .prepare(`
       SELECT id, red_archetype, black_archetype, winner, move_count, difficulty, mode, duration, created_at
       FROM games
       ORDER BY created_at DESC
       LIMIT @limit
     `)
-    .all({ limit }) as RecentGame[];
+    .all({ limit }) as Array<{
+      id: string; red_archetype: string; black_archetype: string;
+      winner: string; move_count: number; difficulty: string;
+      mode: string; duration: number; created_at: string;
+    }>;
+  return rows.map(mapRecentGame);
 }

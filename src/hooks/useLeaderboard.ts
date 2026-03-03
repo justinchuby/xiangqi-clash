@@ -108,11 +108,11 @@ export function useLeaderboard(
   const fetchRecent = useCallback(async () => {
     setIsRecentLoading(true);
     try {
-      const data = await fetchJSON<RecentGame[]>(
+      const data = await fetchJSON<{ games: RecentGame[] }>(
         `${API_BASE}/games/recent?limit=${RECENT_GAMES_LIMIT}`,
       );
       if (!mountedRef.current) return;
-      setRecentGames(data);
+      setRecentGames(data.games);
     } catch {
       // Silent failure for recent feed — don't override main error
       if (!mountedRef.current) return;

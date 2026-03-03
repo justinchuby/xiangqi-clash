@@ -37,7 +37,7 @@ function mockFetchRoutes(opts: {
     if (url.includes("/leaderboard"))
       return Promise.resolve({ ok: true, json: () => Promise.resolve(opts.rankings ?? { archetypes: [], lastUpdated: null, totalGamesSubmitted: 0 }) });
     if (url.includes("/games/recent"))
-      return Promise.resolve({ ok: true, json: () => Promise.resolve(opts.recent ?? []) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ games: opts.recent ?? [] }) });
     return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
   });
 }
