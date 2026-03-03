@@ -33,7 +33,10 @@ import { buildReplayUrl, encodeReplay, parseReplayFromHash } from "./data/replay
 import { ReplayViewer } from "./components/ReplayViewer";
 import { LeaderboardPage } from "./components/LeaderboardPage";
 import { GalleryPage } from "./components/GalleryPage";
+import { SpectatorView } from "./components/SpectatorView";
 import { SharePrompt } from "./components/SharePrompt";
+import { WatchPartyPanel } from "./components/WatchPartyPanel";
+import { useHostRoom } from "./hooks/useHostRoom";
 import { submitGameResult } from "./hooks/useLeaderboard";
 import type { GameSubmission } from "./data/leaderboard-types";
 import type { PlayerConfig, Side, SpeedSetting, WSServerMessage, GameMode } from "./types";
@@ -69,6 +72,11 @@ function App() {
   const [galleryMode, setGalleryMode] = useState(false);
   const [mottoShared, setMottoShared] = useState(false);
   const [sharePromptDismissed, setSharePromptDismissed] = useState(false);
+  const [galleryToast, setGalleryToast] = useState<string | null>(null);
+
+  // === Watch Party state (Phase 14) ===
+  const [spectatorMode, setSpectatorMode] = useState(false);
+  const [spectatorRoomCode, setSpectatorRoomCode] = useState("");
 
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
   const lastUserSideRef = useRef<Side>("red");
@@ -98,13 +106,19 @@ function App() {
     achievedMilestonesRef.current = new Set(achieved.map((m) => m.id));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- init only
 
-  // === Hash-based routing (Phase 11 replay + Phase 12 leaderboard + Phase 13 gallery) ===
+  // === Hash-based routing (Phase 11-14) ===
   useEffect(() => {
     const hash = window.location.hash;
     if (hash === "#/leaderboard") {
       setLeaderboardMode(true);
     } else if (hash === "#/gallery") {
       setGalleryMode(true);
+    } else if (hash.startsWith("#/room/")) {
+      const code = hash.slice("#/room/".length);
+      if (code) {
+        setSpectatorMode(true);
+        setSpectatorRoomCode(code);
+      }
     } else if (hash.startsWith("#/replay/")) {
       const data = parseReplayFromHash(hash);
       if (data) {
@@ -765,12 +779,76 @@ function App() {
     // Pre-fill handled by MottoEditor reading sessionStorage
   }, []);
 
+  /** Exit spectator view (Phase 14) */
+  const handleSpectatorBack = useCallback(() => {
+    setSpectatorMode(false);
+    setSpectatorRoomCode("");
+    if (window.location.hash.startsWith("#/room/")) {
+      history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
+
   // Auto-dismiss leaderboard toast after 3s
   useEffect(() => {
     if (!leaderboardToast) return;
     const timer = setTimeout(() => setLeaderboardToast(null), 3000);
     return () => clearTimeout(timer);
   }, [leaderboardToast]);
+
+  // Auto-dismiss gallery toast after 3s (SC #33)
+  useEffect(() => {
+    if (!galleryToast) return;
+    const timer = setTimeout(() => setGalleryToast(null), 3000);
+    return () => clearTimeout(timer);
+  }, [galleryToast]);
+
+  /** Share motto to gallery (from MottoEditor or SharePrompt) — triggers first-time toast */
+  const handleShareMotto = useCallback(async (text: string, archetype: ArchetypeId): Promise<boolean> => {
+    try {
+      const CLIENT_ID_KEY = "xiangqi-clash-client-id";
+      let clientId: string;
+      try {
+        clientId = localStorage.getItem(CLIENT_ID_KEY) ?? "";
+        if (!clientId) {
+          clientId = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+          localStorage.setItem(CLIENT_ID_KEY, clientId);
+        }
+      } catch { clientId = `anon-${Date.now()}`; }
+
+      const res = await fetch("/api/mottos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          text, archetype, clientId,
+        }),
+      });
+      if (!res.ok) return false;
+
+      // First-time gallery toast (SC #33)
+      const toastKey = "xiangqi-clash-first-gallery-share";
+      try {
+        if (!localStorage.getItem(toastKey)) {
+          localStorage.setItem(toastKey, "1");
+          setGalleryToast("🎨 Your motto is now in the gallery!");
+        }
+      } catch { /* localStorage unavailable */ }
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  // === Spectator mode (Phase 14) ===
+  if (spectatorMode && spectatorRoomCode) {
+    return (
+      <SpectatorView
+        roomCode={spectatorRoomCode}
+        onBack={handleSpectatorBack}
+        playSound={sound.playSound}
+      />
+    );
+  }
 
   // === Gallery mode (Phase 13) ===
   if (galleryMode) {
@@ -829,6 +907,7 @@ function App() {
           onOpenStats={handleOpenStats}
           onOpenLeaderboard={handleOpenLeaderboard}
           onOpenGallery={handleOpenGallery}
+          onShareMotto={handleShareMotto}
         />
         <StatsOverlay
           isOpen={showStats}
@@ -850,6 +929,15 @@ function App() {
             data-testid="leaderboard-toast"
           >
             {leaderboardToast}
+          </div>
+        )}
+        {/* First-time gallery toast (SC #33) */}
+        {galleryToast && (
+          <div
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)] shadow-lg z-50"
+            data-testid="gallery-toast"
+          >
+            {galleryToast}
           </div>
         )}
       </>
@@ -1054,7 +1142,17 @@ function App() {
                   winner={game.gameResult.winner}
                   userSide={userSide}
                   isPlayMode={gameMode === "play"}
-                  onShared={() => setMottoShared(true)}
+                  onShared={() => {
+                    setMottoShared(true);
+                    // First-time gallery toast (SC #33)
+                    const toastKey = "xiangqi-clash-first-gallery-share";
+                    try {
+                      if (!localStorage.getItem(toastKey)) {
+                        localStorage.setItem(toastKey, "1");
+                        setGalleryToast("🎨 Your motto is now in the gallery!");
+                      }
+                    } catch { /* localStorage unavailable */ }
+                  }}
                   onDismiss={() => setSharePromptDismissed(true)}
                 />
               );

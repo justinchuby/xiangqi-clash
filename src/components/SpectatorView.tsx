@@ -1,0 +1,219 @@
+/**
+ * SpectatorView — main layout for watch party spectators.
+ *
+ * 4-column layout: board + sidebar + move list + chat panel (260px).
+ * Read-only board, no interaction.
+ * Includes: RoomBar, ChatPanel, PredictionPanel, EmojiReactions,
+ * JoinContextBanner, AdvantageBar, move history.
+ */
+
+import { useState, useCallback, useMemo, useRef } from "react";
+import { useWatchParty } from "../hooks/useWatchParty";
+import { RoomBar } from "./RoomBar";
+import { ChatPanel } from "./ChatPanel";
+import { EmojiReactions } from "./EmojiReactions";
+import { JoinContextBanner } from "./JoinContextBanner";
+import { XiangqiBoard } from "./XiangqiBoard";
+import { AdvantageBar } from "./AdvantageBar";
+import { ChineseSeal } from "./ChineseSeal";
+import { getArchetype, type ArchetypeId } from "../archetypes";
+
+export interface SpectatorViewProps {
+  roomCode: string;
+  onBack: () => void;
+  displayName?: string;
+  playSound?: (event: string) => void;
+}
+
+export function SpectatorView({ roomCode, onBack, displayName, playSound }: SpectatorViewProps) {
+  const [showBanner, setShowBanner] = useState(true);
+  const prevMoveCountRef = useRef(0);
+
+  const party = useWatchParty({
+    roomCode,
+    displayName: displayName ?? "Spectator",
+  });
+
+  const { room, gameState, chat, prediction, emojis, connectionState, error } = party;
+
+  // Spectator sounds at 0.3× gain (wired via playSound prop)
+  const lastMoveCount = gameState?.moveCount ?? 0;
+  if (lastMoveCount > prevMoveCountRef.current && playSound) {
+    const lastMove = gameState?.moveHistory[gameState.moveHistory.length - 1];
+    if (lastMove) {
+      if (gameState?.isCheck) playSound("check");
+      else playSound("move");
+    }
+    prevMoveCountRef.current = lastMoveCount;
+  }
+
+  // Copy room link
+  const handleCopyLink = useCallback(() => {
+    const url = `${window.location.origin}${window.location.pathname}#/room/${roomCode}`;
+    try { navigator.clipboard?.writeText(url); } catch { /* ignore */ }
+  }, [roomCode]);
+
+  // === Error / loading states ===
+  if (error && !gameState) {
+    return (
+      <div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center">
+        <div className="text-center p-8" data-testid="spectator-error">
+          <p className="text-4xl mb-4">⚠️</p>
+          <p className="text-sm text-[var(--text-secondary)] mb-2">
+            {error === "Room closed" ? "This room has been closed." : "Room unavailable."}
+          </p>
+          <button
+            onClick={onBack}
+            className="px-4 py-2 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)] cursor-pointer hover:bg-[var(--bg-tertiary)] mt-4"
+            data-testid="spectator-back"
+          >
+            ← Back to Game
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!gameState) {
+    return (
+      <div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center">
+        <div className="text-center p-8" data-testid="spectator-loading">
+          <p className="text-4xl mb-4 animate-pulse">⏳</p>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Joining room {roomCode}...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const redArch = getArchetype(gameState.redArchetype);
+  const blackArch = getArchetype(gameState.blackArchetype);
+  const evalMoves = gameState.moveHistory.map(m => ({
+    move: m.move,
+    player: m.player,
+    evaluation: m.evaluation,
+    commentary: m.commentary,
+    quality: undefined,
+  }));
+
+  return (
+    <div className="min-h-screen bg-[var(--bg-primary)] flex flex-col" data-testid="spectator-view">
+      {/* Room bar */}
+      <RoomBar
+        roomCode={roomCode}
+        spectatorCount={room?.spectatorCount ?? 0}
+        connectionState={connectionState}
+        onLeave={onBack}
+        onCopyLink={handleCopyLink}
+      />
+
+      {/* Join context banner (SC #44) */}
+      {showBanner && gameState.status === "playing" && gameState.moveCount > 0 && (
+        <JoinContextBanner
+          moveCount={gameState.moveCount}
+          redArchetype={gameState.redArchetype}
+          blackArchetype={gameState.blackArchetype}
+          difficulty={gameState.difficulty}
+          spectatorCount={room?.spectatorCount ?? 0}
+        />
+      )}
+
+      {/* Main content */}
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+        {/* Board area (with emoji overlay) */}
+        <div className="relative flex-shrink-0 flex flex-col items-center p-4">
+          {/* Player info - Black (top) */}
+          <div className="flex items-center gap-2 mb-2">
+            <ChineseSeal character={blackArch.seal} color={blackArch.auraColor} size={20} />
+            <span className="text-xs text-[var(--text-secondary)]">{gameState.blackName}</span>
+          </div>
+
+          <div className="relative">
+            <XiangqiBoard
+              fen={gameState.fen}
+              lastMove={gameState.lastMove}
+              isCheck={gameState.isCheck}
+              isInteractive={false}
+              redAuraColor={redArch.auraColor}
+              blackAuraColor={blackArch.auraColor}
+            />
+            <EmojiReactions emojis={emojis} />
+          </div>
+
+          {/* Player info - Red (bottom) */}
+          <div className="flex items-center gap-2 mt-2">
+            <ChineseSeal character={redArch.seal} color={redArch.auraColor} size={20} />
+            <span className="text-xs text-[var(--text-secondary)]">{gameState.redName}</span>
+          </div>
+        </div>
+
+        {/* Sidebar: eval bar + move list */}
+        <div className="flex flex-col flex-1 min-w-0">
+          {/* Advantage bar */}
+          <div className="px-4 py-2">
+            <AdvantageBar
+              evaluation={gameState.evaluation}
+              isGameOver={gameState.status === "game_over"}
+              winner={gameState.gameResult?.winner}
+            />
+          </div>
+
+          {/* Move list */}
+          <div className="flex-1 overflow-y-auto px-4" data-testid="spectator-moves">
+            {gameState.moveHistory.length === 0 ? (
+              <p className="text-xs text-[var(--text-tertiary)] italic text-center py-4">
+                Waiting for first move...
+              </p>
+            ) : (
+              <div className="space-y-0.5">
+                {gameState.moveHistory.map((move, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center gap-2 text-xs py-0.5"
+                    data-testid={`spectator-move-${i}`}
+                  >
+                    <span className="w-6 text-[var(--text-tertiary)] tabular-nums">
+                      {Math.floor(i / 2) + 1}.
+                    </span>
+                    <span className="font-mono text-[var(--text-primary)]">{move.move}</span>
+                    {move.commentary && (
+                      <span className="text-[var(--text-tertiary)] truncate">{move.commentary}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Game over overlay */}
+          {gameState.status === "game_over" && gameState.gameResult && (
+            <div className="px-4 py-3 bg-[var(--bg-secondary)] border-t border-[var(--border-subtle)]" data-testid="spectator-game-over">
+              <p className="text-sm font-medium text-[var(--text-primary)] text-center">
+                {gameState.gameResult.winner === "draw"
+                  ? "Game Drawn"
+                  : `${gameState.gameResult.winner === "red" ? "Red" : "Black"} Wins!`}
+              </p>
+              <p className="text-xs text-[var(--text-tertiary)] text-center">
+                {gameState.gameResult.reason} · {gameState.moveCount} moves
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Chat panel (fixed 260px width on desktop) */}
+        <div className="w-full md:w-[260px] flex-shrink-0 border-l border-[var(--border-subtle)] bg-[var(--bg-primary)]">
+          <ChatPanel
+            messages={chat}
+            prediction={prediction}
+            onSendChat={party.sendChat}
+            onPredict={party.makePrediction}
+            onSendEmoji={party.sendEmoji}
+            chatCooldown={party.chatCooldown}
+            isConnected={connectionState === "connected"}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
