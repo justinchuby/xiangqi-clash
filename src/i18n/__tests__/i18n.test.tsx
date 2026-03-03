@@ -6,7 +6,7 @@
  * @vitest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import i18n, { SUPPORTED_LANGUAGES, STORAGE_KEY } from "../index";
@@ -14,6 +14,16 @@ import en from "../locales/en.json";
 import zhCN from "../locales/zh-CN.json";
 import zhTW from "../locales/zh-TW.json";
 import { LanguageSwitcher } from "../../components/LanguageSwitcher";
+
+// Eagerly register Chinese resources for tests (config lazy-loads them at runtime)
+beforeAll(() => {
+  if (!i18n.hasResourceBundle("zh-CN", "translation")) {
+    i18n.addResourceBundle("zh-CN", "translation", zhCN, true, true);
+  }
+  if (!i18n.hasResourceBundle("zh-TW", "translation")) {
+    i18n.addResourceBundle("zh-TW", "translation", zhTW, true, true);
+  }
+});
 
 // === Helper: flatten nested JSON keys ===
 
@@ -38,10 +48,9 @@ describe("i18n config", () => {
   });
 
   it("has all 3 supported languages loaded", () => {
-    const loaded = Object.keys(i18n.options.resources ?? {});
-    expect(loaded).toContain("en");
-    expect(loaded).toContain("zh-CN");
-    expect(loaded).toContain("zh-TW");
+    expect(i18n.hasResourceBundle("en", "translation")).toBe(true);
+    expect(i18n.hasResourceBundle("zh-CN", "translation")).toBe(true);
+    expect(i18n.hasResourceBundle("zh-TW", "translation")).toBe(true);
   });
 
   it("exports SUPPORTED_LANGUAGES with correct shape", () => {
