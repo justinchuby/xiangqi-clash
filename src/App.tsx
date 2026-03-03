@@ -1288,7 +1288,7 @@ function App() {
             className="flex-1 min-h-0 overflow-hidden rounded-lg"
             style={{ background: "var(--bg-secondary)" }}
           >
-            <Commentary entries={commentaryEntries} />
+            <Commentary entries={commentaryEntries} isSpeaking={voice.isSpeaking} />
           </div>
           <div
             className="flex-shrink-0 max-h-[40%] overflow-hidden rounded-lg"
