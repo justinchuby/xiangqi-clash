@@ -54,6 +54,8 @@ export interface MottoEditorProps {
   onOpenStats?: () => void;
   /** Open the leaderboard page (Phase 12) */
   onOpenLeaderboard?: () => void;
+  /** Open the motto gallery (Phase 13) */
+  onOpenGallery?: () => void;
 }
 
 const DEFAULT_MOTTO = "Play with honor and strategy";
@@ -86,6 +88,7 @@ export function MottoEditor({
   initialMode,
   onOpenStats,
   onOpenLeaderboard,
+  onOpenGallery,
 }: MottoEditorProps) {
   const [screen, setScreen] = useState<ConfigScreen>(initialMotto ? "configure" : "landing");
   const [userSide, setUserSide] = useState<Side>(initialSide ?? "red");
@@ -318,6 +321,16 @@ export function MottoEditor({
               data-testid="leaderboard-link"
             >
               🏆 Leaderboard
+            </button>
+          )}
+
+          {onOpenGallery && (
+            <button
+              onClick={onOpenGallery}
+              className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer ml-4"
+              data-testid="gallery-link"
+            >
+              📜 Gallery
             </button>
           )}
 

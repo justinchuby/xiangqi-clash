@@ -32,6 +32,8 @@ import { buildReplayData, type ReplayData, replayDataToGameReplay } from "./data
 import { buildReplayUrl, encodeReplay, parseReplayFromHash } from "./data/replay-codec";
 import { ReplayViewer } from "./components/ReplayViewer";
 import { LeaderboardPage } from "./components/LeaderboardPage";
+import { GalleryPage } from "./components/GalleryPage";
+import { SharePrompt } from "./components/SharePrompt";
 import { submitGameResult } from "./hooks/useLeaderboard";
 import type { GameSubmission } from "./data/leaderboard-types";
 import type { PlayerConfig, Side, SpeedSetting, WSServerMessage, GameMode } from "./types";
@@ -63,6 +65,11 @@ function App() {
   const [leaderboardMode, setLeaderboardMode] = useState(false);
   const [leaderboardToast, setLeaderboardToast] = useState<string | null>(null);
 
+  // === Gallery state (Phase 13) ===
+  const [galleryMode, setGalleryMode] = useState(false);
+  const [mottoShared, setMottoShared] = useState(false);
+  const [sharePromptDismissed, setSharePromptDismissed] = useState(false);
+
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
   const lastUserSideRef = useRef<Side>("red");
   const lastUserArchetypeRef = useRef<ArchetypeId | undefined>(undefined);
@@ -91,11 +98,13 @@ function App() {
     achievedMilestonesRef.current = new Set(achieved.map((m) => m.id));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- init only
 
-  // === Hash-based replay routing (Phase 11) + leaderboard routing (Phase 12) ===
+  // === Hash-based routing (Phase 11 replay + Phase 12 leaderboard + Phase 13 gallery) ===
   useEffect(() => {
     const hash = window.location.hash;
     if (hash === "#/leaderboard") {
       setLeaderboardMode(true);
+    } else if (hash === "#/gallery") {
+      setGalleryMode(true);
     } else if (hash.startsWith("#/replay/")) {
       const data = parseReplayFromHash(hash);
       if (data) {
@@ -636,6 +645,8 @@ function App() {
   );
 
   const handleQuickRematch = useCallback(async () => {
+    setMottoShared(false);
+    setSharePromptDismissed(false);
     // Re-send game config on rematch (server state per connection)
     const humanPlayer = players.red.isHuman ? players.red : players.black.isHuman ? players.black : null;
     if (humanPlayer) {
@@ -659,6 +670,8 @@ function App() {
   }, [ws.setMottos, ws.setGameConfig, players, game.startGame, clockActions]);
 
   const handleNewChampions = useCallback(() => {
+    setMottoShared(false);
+    setSharePromptDismissed(false);
     setRivalMottoStream("");
     setRivalReady(false);
     setRivalName("");
@@ -729,12 +742,45 @@ function App() {
     }
   }, []);
 
+  /** Open gallery page (Phase 13) */
+  const handleOpenGallery = useCallback(() => {
+    setGalleryMode(true);
+    history.pushState(null, "", "#/gallery");
+  }, []);
+
+  /** Exit gallery page */
+  const handleGalleryBack = useCallback(() => {
+    setGalleryMode(false);
+    if (window.location.hash === "#/gallery") {
+      history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
+
+  /** Import motto from gallery — navigate to editor with pre-fill */
+  const handleGalleryImport = useCallback((motto: string, archetypeId: ArchetypeId) => {
+    setGalleryMode(false);
+    if (window.location.hash === "#/gallery") {
+      history.replaceState(null, "", window.location.pathname);
+    }
+    // Pre-fill handled by MottoEditor reading sessionStorage
+  }, []);
+
   // Auto-dismiss leaderboard toast after 3s
   useEffect(() => {
     if (!leaderboardToast) return;
     const timer = setTimeout(() => setLeaderboardToast(null), 3000);
     return () => clearTimeout(timer);
   }, [leaderboardToast]);
+
+  // === Gallery mode (Phase 13) ===
+  if (galleryMode) {
+    return (
+      <GalleryPage
+        onBack={handleGalleryBack}
+        onImportMotto={handleGalleryImport}
+      />
+    );
+  }
 
   // === Leaderboard mode (Phase 12) ===
   if (leaderboardMode) {
@@ -747,6 +793,16 @@ function App() {
           if (entry) handleWatchReplay(entry);
         }}
         favoriteArchetype={playerProfile.favoriteArchetype}
+      />
+    );
+  }
+
+  // === Gallery mode (Phase 13) ===
+  if (galleryMode) {
+    return (
+      <GalleryPage
+        onBack={handleGalleryBack}
+        onImportMotto={handleGalleryImport}
       />
     );
   }
@@ -782,6 +838,7 @@ function App() {
           initialMode={gameMode}
           onOpenStats={handleOpenStats}
           onOpenLeaderboard={handleOpenLeaderboard}
+          onOpenGallery={handleOpenGallery}
         />
         <StatsOverlay
           isOpen={showStats}
@@ -991,6 +1048,27 @@ function App() {
               difficulty={difficulty}
               replayUrl={currentReplayUrl}
             />
+          )}
+          {/* Share motto prompt (Phase 13) — shown at game-over when motto not yet shared */}
+          {game.status === "game_over" && game.gameResult && !mottoShared && !sharePromptDismissed && (
+            (() => {
+              const userSide = players.red.isHuman ? "red" as const : players.black.isHuman ? "black" as const : undefined;
+              const shareSide = userSide ?? "red";
+              const motto = players[shareSide].motto;
+              const archId = players[shareSide].archetypeId;
+              if (!motto || !archId) return null;
+              return (
+                <SharePrompt
+                  motto={motto}
+                  archetypeId={archId}
+                  winner={game.gameResult.winner}
+                  userSide={userSide}
+                  isPlayMode={gameMode === "play"}
+                  onShared={() => setMottoShared(true)}
+                  onDismiss={() => setSharePromptDismissed(true)}
+                />
+              );
+            })()
           )}
           </div>
         </div>
