@@ -1,15 +1,17 @@
 /**
- * Database module — SQLite setup, schema, and queries for leaderboard.
+ * Database module — SQLite setup, schema, and queries for leaderboard + motto gallery.
  *
  * Uses better-sqlite3 for synchronous, fast SQLite access.
  * WAL mode for concurrent reads during writes.
- * Two tables: `games` (raw submissions) + `leaderboard` (materialized aggregate).
+ * Schema managed by migrations.ts (versioned, forward-only).
  *
  * Phase 12 — Archetype Leaderboard.
+ * Phase 13 — Motto Gallery.
  */
 
 import Database from "better-sqlite3";
 import path from "path";
+import { runAllMigrations } from "./migrations.js";
 
 // === Types ===
 
@@ -56,6 +58,27 @@ export interface RecentGame {
   createdAt: string;
 }
 
+export interface MottoSubmission {
+  id: string;
+  text: string;
+  archetype: string;
+  displayName: string;
+  clientId: string;
+}
+
+export interface MottoEntry {
+  id: string;
+  text: string;
+  archetype: string;
+  displayName: string;
+  imports: number;
+  likes: number;
+  createdAt: number;
+  isOwn: boolean;
+  isLiked: boolean;
+  isFlagged: boolean;
+}
+
 // === Database setup ===
 
 const DB_PATH = path.join(
@@ -71,14 +94,14 @@ export function getDb(): Database.Database {
   db = new Database(DB_PATH);
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
-  runMigrations(db);
+  runAllMigrations(db);
   return db;
 }
 
 /** Initialize with a custom DB instance (for testing) */
 export function initDb(customDb: Database.Database): void {
   db = customDb;
-  runMigrations(db);
+  runAllMigrations(db);
 }
 
 /** Close the database */
@@ -87,39 +110,6 @@ export function closeDb(): void {
     db.close();
     db = null;
   }
-}
-
-// === Schema / Migrations ===
-
-function runMigrations(database: Database.Database): void {
-  database.exec(`
-    CREATE TABLE IF NOT EXISTS games (
-      id TEXT PRIMARY KEY,
-      red_archetype TEXT NOT NULL,
-      black_archetype TEXT NOT NULL,
-      winner TEXT NOT NULL CHECK(winner IN ('red', 'black', 'draw')),
-      move_count INTEGER NOT NULL,
-      difficulty TEXT NOT NULL DEFAULT 'standard',
-      time_control TEXT NOT NULL DEFAULT 'none',
-      mode TEXT NOT NULL DEFAULT 'watch' CHECK(mode IN ('watch', 'play')),
-      duration INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS leaderboard (
-      archetype TEXT NOT NULL,
-      opponent TEXT NOT NULL,
-      difficulty TEXT NOT NULL DEFAULT 'all',
-      mode TEXT NOT NULL DEFAULT 'all',
-      wins INTEGER NOT NULL DEFAULT 0,
-      losses INTEGER NOT NULL DEFAULT 0,
-      draws INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (archetype, opponent, difficulty, mode)
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_games_created_at ON games(created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_games_mode ON games(mode);
-  `);
 }
 
 // === Queries ===
@@ -367,4 +357,246 @@ export function getRecentGames(options?: {
       mode: string; duration: number; created_at: string;
     }>;
   return rows.map(mapRecentGame);
+}
+
+// === Motto Gallery Queries ===
+
+/** Raw motto row from SQLite */
+interface MottoRow {
+  id: string;
+  text: string;
+  archetype: string;
+  display_name: string;
+  imports: number;
+  likes: number;
+  created_at: number;
+  client_id: string;
+  is_liked: number;
+  is_flagged: number;
+}
+
+function mapMottoRow(row: MottoRow, clientId: string): MottoEntry {
+  return {
+    id: row.id,
+    text: row.text,
+    archetype: row.archetype,
+    displayName: row.display_name,
+    imports: row.imports,
+    likes: row.likes,
+    createdAt: row.created_at,
+    isOwn: row.client_id === clientId,
+    isLiked: row.is_liked === 1,
+    isFlagged: row.is_flagged === 1,
+  };
+}
+
+/** Submit a motto. Idempotent: duplicate ID returns false. */
+export function submitMotto(motto: MottoSubmission): boolean {
+  const database = getDb();
+  const existing = database
+    .prepare("SELECT id FROM mottos WHERE id = ?")
+    .get(motto.id);
+  if (existing) return false;
+
+  database
+    .prepare(`
+      INSERT INTO mottos (id, text, archetype, display_name, client_id)
+      VALUES (@id, @text, @archetype, @displayName, @clientId)
+    `)
+    .run(motto);
+  return true;
+}
+
+/** Browse mottos with filtering, sorting, pagination, and client-aware flags */
+export function getMottos(options?: {
+  archetype?: string;
+  sort?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+  clientId?: string;
+}): { mottos: MottoEntry[]; total: number; hasMore: boolean } {
+  const database = getDb();
+  const limit = Math.min(Math.max(1, options?.limit ?? 20), 50);
+  const offset = Math.max(0, options?.offset ?? 0);
+  const sort = options?.sort || "popular";
+  const clientId = options?.clientId || "";
+
+  // Build WHERE conditions
+  const conditions: string[] = ["m.hidden = 0"];
+  const params: Record<string, unknown> = { clientId, limit, offset };
+
+  if (options?.archetype) {
+    conditions.push("m.archetype = @archetype");
+    params.archetype = options.archetype;
+  }
+
+  if (options?.search) {
+    conditions.push("m.text LIKE @search");
+    params.search = `%${options.search}%`;
+  }
+
+  const where = conditions.join(" AND ");
+
+  // Sort order (rowid as tiebreaker for same-second inserts)
+  let orderBy: string;
+  if (sort === "newest") {
+    orderBy = "m.created_at DESC, m.rowid DESC";
+  } else if (sort === "hot") {
+    // Hot: last 24h sorted by likes, fallback to popular if <5 results
+    const hotWhere = `${where} AND m.created_at > unixepoch() - 86400`;
+    const hotCount = database
+      .prepare(`SELECT COUNT(*) as cnt FROM mottos m WHERE ${hotWhere}`)
+      .get(params) as { cnt: number };
+
+    if (hotCount.cnt >= 5) {
+      const hotRows = database
+        .prepare(`
+          SELECT m.*,
+            COALESCE((SELECT 1 FROM motto_interactions mi WHERE mi.motto_id = m.id AND mi.client_id = @clientId AND mi.interaction = 'like'), 0) as is_liked,
+            COALESCE((SELECT 1 FROM motto_interactions mi WHERE mi.motto_id = m.id AND mi.client_id = @clientId AND mi.interaction = 'flag'), 0) as is_flagged
+          FROM mottos m
+          WHERE ${hotWhere}
+          ORDER BY m.likes DESC, m.imports DESC, m.created_at DESC, m.rowid DESC
+          LIMIT @limit OFFSET @offset
+        `)
+        .all(params) as MottoRow[];
+
+      const total = hotCount.cnt;
+      return {
+        mottos: hotRows.map((r) => mapMottoRow(r, clientId)),
+        total,
+        hasMore: offset + limit < total,
+      };
+    }
+    // Fallback to popular
+    orderBy = "m.likes DESC, m.imports DESC, m.created_at DESC, m.rowid DESC";
+  } else {
+    // popular (default)
+    orderBy = "m.likes DESC, m.imports DESC, m.created_at DESC, m.rowid DESC";
+  }
+
+  // Count total
+  const countRow = database
+    .prepare(`SELECT COUNT(*) as cnt FROM mottos m WHERE ${where}`)
+    .get(params) as { cnt: number };
+  const total = countRow.cnt;
+
+  // Fetch rows with client interaction flags
+  const rows = database
+    .prepare(`
+      SELECT m.*,
+        COALESCE((SELECT 1 FROM motto_interactions mi WHERE mi.motto_id = m.id AND mi.client_id = @clientId AND mi.interaction = 'like'), 0) as is_liked,
+        COALESCE((SELECT 1 FROM motto_interactions mi WHERE mi.motto_id = m.id AND mi.client_id = @clientId AND mi.interaction = 'flag'), 0) as is_flagged
+      FROM mottos m
+      WHERE ${where}
+      ORDER BY ${orderBy}
+      LIMIT @limit OFFSET @offset
+    `)
+    .all(params) as MottoRow[];
+
+  return {
+    mottos: rows.map((r) => mapMottoRow(r, clientId)),
+    total,
+    hasMore: offset + limit < total,
+  };
+}
+
+/** Like a motto. Idempotent per client. Returns null if motto not found or hidden. */
+export function likeMotto(
+  mottoId: string,
+  clientId: string,
+): { liked: boolean; likes: number } | null {
+  const database = getDb();
+
+  const motto = database
+    .prepare("SELECT id, hidden, likes FROM mottos WHERE id = ?")
+    .get(mottoId) as { id: string; hidden: number; likes: number } | undefined;
+
+  if (!motto || motto.hidden === 1) return null;
+
+  // Try to insert interaction (PRIMARY KEY prevents duplicates)
+  const result = database
+    .prepare(`
+      INSERT OR IGNORE INTO motto_interactions (motto_id, client_id, interaction)
+      VALUES (@mottoId, @clientId, 'like')
+    `)
+    .run({ mottoId, clientId });
+
+  if (result.changes > 0) {
+    // New like — increment counter
+    database
+      .prepare("UPDATE mottos SET likes = likes + 1 WHERE id = ?")
+      .run(mottoId);
+  }
+
+  const updated = database
+    .prepare("SELECT likes FROM mottos WHERE id = ?")
+    .get(mottoId) as { likes: number };
+
+  return { liked: result.changes > 0, likes: updated.likes };
+}
+
+/** Flag a motto. Idempotent per client. Auto-hides at 3 flags. Returns null if not found. */
+export function flagMotto(
+  mottoId: string,
+  clientId: string,
+): { flagged: boolean; hidden: boolean } | null {
+  const database = getDb();
+
+  const motto = database
+    .prepare("SELECT id, flag_count, hidden FROM mottos WHERE id = ?")
+    .get(mottoId) as { id: string; flag_count: number; hidden: number } | undefined;
+
+  if (!motto) return null;
+
+  const result = database
+    .prepare(`
+      INSERT OR IGNORE INTO motto_interactions (motto_id, client_id, interaction)
+      VALUES (@mottoId, @clientId, 'flag')
+    `)
+    .run({ mottoId, clientId });
+
+  let hidden = motto.hidden === 1;
+
+  if (result.changes > 0) {
+    database
+      .prepare("UPDATE mottos SET flag_count = flag_count + 1 WHERE id = ?")
+      .run(mottoId);
+
+    // Auto-hide at 3 flags
+    const updated = database
+      .prepare("SELECT flag_count FROM mottos WHERE id = ?")
+      .get(mottoId) as { flag_count: number };
+
+    if (updated.flag_count >= 3) {
+      database
+        .prepare("UPDATE mottos SET hidden = 1 WHERE id = ?")
+        .run(mottoId);
+      hidden = true;
+    }
+  }
+
+  return { flagged: result.changes > 0, hidden };
+}
+
+/** Track a motto import. No deduplication — multiple imports are fine. Returns null if not found. */
+export function importMotto(mottoId: string): { imports: number } | null {
+  const database = getDb();
+
+  const motto = database
+    .prepare("SELECT id, hidden FROM mottos WHERE id = ?")
+    .get(mottoId) as { id: string; hidden: number } | undefined;
+
+  if (!motto || motto.hidden === 1) return null;
+
+  database
+    .prepare("UPDATE mottos SET imports = imports + 1 WHERE id = ?")
+    .run(mottoId);
+
+  const updated = database
+    .prepare("SELECT imports FROM mottos WHERE id = ?")
+    .get(mottoId) as { imports: number };
+
+  return { imports: updated.imports };
 }

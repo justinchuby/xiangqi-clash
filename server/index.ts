@@ -10,6 +10,7 @@ import websocketPlugin from "@fastify/websocket";
 import { initACPBridge, shutdownACPBridge } from "./acp-bridge.js";
 import { handleWSMessage } from "./websocket.js";
 import { registerLeaderboardRoutes, stopCleanupTimer } from "./leaderboard-routes.js";
+import { registerMottoRoutes, stopMottoCleanupTimer } from "./motto-routes.js";
 import { closeDb } from "./database.js";
 
 const PORT = parseInt(process.env.PORT || "3001", 10);  // default 3001, override with PORT env var
@@ -43,6 +44,9 @@ app.register(async (fastify) => {
 // Register leaderboard REST API routes (Phase 12)
 registerLeaderboardRoutes(app);
 
+// Register motto gallery REST API routes (Phase 13)
+registerMottoRoutes(app);
+
 // Initialize ACP bridge and start server
 try {
   const acpAvailable = await initACPBridge();
@@ -64,6 +68,7 @@ try {
 process.on("SIGINT", () => {
   shutdownACPBridge();
   stopCleanupTimer();
+  stopMottoCleanupTimer();
   closeDb();
   process.exit(0);
 });
@@ -71,6 +76,7 @@ process.on("SIGINT", () => {
 process.on("SIGTERM", () => {
   shutdownACPBridge();
   stopCleanupTimer();
+  stopMottoCleanupTimer();
   closeDb();
   process.exit(0);
 });
