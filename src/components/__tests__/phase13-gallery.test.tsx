@@ -37,8 +37,8 @@ import type { ArchetypeId } from "../../archetypes";
 function makeMotto(overrides: Partial<GalleryMotto> = {}): GalleryMotto {
   return {
     id: "motto-1",
-    motto: "Strike like lightning",
-    archetypeId: "tactician" as ArchetypeId,
+    text: "Strike like lightning",
+    archetype: "tactician" as ArchetypeId,
     displayName: "Player One",
     createdAt: Date.now() - 60_000,
     likes: 12,
@@ -56,8 +56,8 @@ function makeMottos(count: number): GalleryMotto[] {
   const archetypes: ArchetypeId[] = ["philosopher", "tactician", "scholar", "trickster", "general"];
   return Array.from({ length: count }, (_, i) => makeMotto({
     id: `motto-${i + 1}`,
-    motto: `Motto number ${i + 1}`,
-    archetypeId: archetypes[i % 5],
+    text: `Motto number ${i + 1}`,
+    archetype: archetypes[i % 5],
     likes: count - i,
     imports: Math.floor(i / 2),
   }));
@@ -73,7 +73,7 @@ function mockGalleryFetch(opts: {
 }) {
   return vi.fn().mockImplementation((url: string) => {
     if (opts.fail) return Promise.reject(new Error("Network error"));
-    if (typeof url === "string" && url.includes("/api/gallery")) {
+    if (typeof url === "string" && url.includes("/api/mottos")) {
       // POST actions (like, flag, import, submit)
       return Promise.resolve({
         ok: true,
@@ -93,7 +93,7 @@ function mockGalleryFetch(opts: {
 
 describe("gallery-types", () => {
   it("exports GALLERY_API constant", () => {
-    expect(GALLERY_API).toBe("/api/gallery");
+    expect(GALLERY_API).toBe("/api/mottos");
   });
 
   it("exports GALLERY_PAGE_SIZE as 12", () => {
@@ -201,7 +201,7 @@ describe("MottoCard", () => {
   });
 
   it("has left aura border color matching archetype", () => {
-    render(<MottoCard motto={makeMotto({ archetypeId: "philosopher" })} onLike={onLike} onImport={onImport} onFlag={onFlag} />);
+    render(<MottoCard motto={makeMotto({ archetype: "philosopher" })} onLike={onLike} onImport={onImport} onFlag={onFlag} />);
     const card = screen.getByTestId("motto-card-motto-1");
     // Philosopher aura = #60A5FA → jsdom normalizes to rgb
     expect(card.style.borderLeftColor).toBe("rgb(96, 165, 250)");
@@ -472,7 +472,7 @@ describe("GalleryPage pagination", () => {
     fireEvent.click(screen.getByTestId("gallery-load-more"));
     await waitFor(() => {
       const calls = mf.mock.calls.map((c: unknown[]) => c[0] as string);
-      expect(calls.some((url: string) => url.includes("page=2"))).toBe(true);
+      expect(calls.some((url: string) => url.includes("offset=12"))).toBe(true);
     });
   });
 
@@ -624,7 +624,7 @@ describe("GalleryPage import", () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
   it("clicking import calls onImportMotto with motto and archetype", async () => {
-    const mottos = [makeMotto({ id: "m1", motto: "Test motto", archetypeId: "philosopher" })];
+    const mottos = [makeMotto({ id: "m1", text: "Test motto", archetype: "philosopher" })];
     vi.stubGlobal("fetch", mockGalleryFetch({ mottos }));
     const onImport = vi.fn();
     render(<GalleryPage onBack={vi.fn()} onImportMotto={onImport} />);
@@ -635,7 +635,7 @@ describe("GalleryPage import", () => {
   });
 
   it("import stores motto in sessionStorage", async () => {
-    const mottos = [makeMotto({ id: "m1", motto: "Imported!", archetypeId: "tactician" })];
+    const mottos = [makeMotto({ id: "m1", text: "Imported!", archetype: "tactician" })];
     vi.stubGlobal("fetch", mockGalleryFetch({ mottos }));
     render(<GalleryPage onBack={vi.fn()} onImportMotto={vi.fn()} />);
     await waitFor(() => expect(screen.getByTestId("import-btn-m1")).toBeInTheDocument());
@@ -786,7 +786,7 @@ describe("useMottoGallery", () => {
     await act(async () => { result.current.refresh(); });
     await waitFor(() => {
       const calls = mf.mock.calls.map((c: unknown[]) => c[0] as string);
-      expect(calls.some((url: string) => url.includes("page=1"))).toBe(true);
+      expect(calls.some((url: string) => url.includes("offset=0"))).toBe(true);
     });
   });
 });

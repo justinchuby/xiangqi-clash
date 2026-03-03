@@ -797,16 +797,6 @@ function App() {
     );
   }
 
-  // === Gallery mode (Phase 13) ===
-  if (galleryMode) {
-    return (
-      <GalleryPage
-        onBack={handleGalleryBack}
-        onImportMotto={handleGalleryImport}
-      />
-    );
-  }
-
   // === Replay mode (Phase 11) ===
   if (replayMode) {
     const gameReplay = replayData ? replayDataToGameReplay(replayData) : null;

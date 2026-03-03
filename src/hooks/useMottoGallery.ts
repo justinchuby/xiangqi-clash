@@ -58,7 +58,7 @@ export interface UseMottoGalleryResult {
   /** Import a motto (increments import count) */
   importMotto: (id: string) => Promise<void>;
   /** Submit a new motto to the gallery */
-  submitMotto: (motto: string, archetypeId: ArchetypeId, displayName?: string) => Promise<boolean>;
+  submitMotto: (text: string, archetype: ArchetypeId, displayName?: string) => Promise<boolean>;
 }
 
 export function useMottoGallery(options: UseMottoGalleryOptions = {}): UseMottoGalleryResult {
@@ -78,7 +78,7 @@ export function useMottoGallery(options: UseMottoGalleryOptions = {}): UseMottoG
   // Build query string from filters
   const buildUrl = useCallback((pageNum: number): string => {
     const params = new URLSearchParams();
-    params.set("page", String(pageNum));
+    params.set("offset", String((pageNum - 1) * GALLERY_PAGE_SIZE));
     params.set("limit", String(GALLERY_PAGE_SIZE));
     params.set("sort", sort);
     params.set("clientId", clientId);
@@ -192,12 +192,13 @@ export function useMottoGallery(options: UseMottoGalleryOptions = {}): UseMottoG
     }
   }, [clientId]);
 
-  const submitMotto = useCallback(async (motto: string, archetypeId: ArchetypeId, displayName?: string): Promise<boolean> => {
+  const submitMotto = useCallback(async (text: string, archetype: ArchetypeId, displayName?: string): Promise<boolean> => {
     try {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const res = await fetch(GALLERY_API, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ motto, archetypeId, displayName, clientId }),
+        body: JSON.stringify({ id, text, archetype, displayName, clientId }),
       });
       if (!res.ok) return false;
       // Refresh to show new motto

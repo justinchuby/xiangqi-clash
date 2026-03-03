@@ -22,7 +22,7 @@ export interface MottoCardProps {
 }
 
 export function MottoCard({ motto, onLike, onImport, onFlag }: MottoCardProps) {
-  const arch = getArchetype(motto.archetypeId as ArchetypeId);
+  const arch = getArchetype(motto.archetype as ArchetypeId);
 
   return (
     <div
@@ -55,7 +55,7 @@ export function MottoCard({ motto, onLike, onImport, onFlag }: MottoCardProps) {
           className="text-sm text-[var(--text-primary)] mb-3 leading-relaxed"
           data-testid="motto-text"
         >
-          "{motto.motto}"
+          "{motto.text}"
         </p>
 
         {/* Action bar */}

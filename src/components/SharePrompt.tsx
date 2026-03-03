@@ -77,8 +77,8 @@ export function SharePrompt({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          motto,
-          archetypeId,
+          text: motto,
+          archetype: archetypeId,
           clientId,
         }),
       });

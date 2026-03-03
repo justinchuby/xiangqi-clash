@@ -73,11 +73,11 @@ export function GalleryPage({ onBack, onImportMotto }: GalleryPageProps) {
       // Store in sessionStorage for MottoEditor pickup
       try {
         sessionStorage.setItem("xiangqi-gallery-import", JSON.stringify({
-          motto: motto.motto,
-          archetypeId: motto.archetypeId,
+          motto: motto.text,
+          archetypeId: motto.archetype,
         }));
       } catch { /* ignore */ }
-      onImportMotto(motto.motto, motto.archetypeId as ArchetypeId);
+      onImportMotto(motto.text, motto.archetype as ArchetypeId);
     }
   }, [mottos, importMotto, onImportMotto]);
 

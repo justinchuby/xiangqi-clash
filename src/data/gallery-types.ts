@@ -13,8 +13,8 @@ import type { ArchetypeId } from "../archetypes";
 
 export interface GalleryMotto {
   id: string;
-  motto: string;
-  archetypeId: ArchetypeId;
+  text: string;
+  archetype: ArchetypeId;
   displayName: string;
   createdAt: number;
   likes: number;
@@ -33,8 +33,8 @@ export interface GalleryMotto {
 // === Submission ===
 
 export interface MottoSubmission {
-  motto: string;
-  archetypeId: ArchetypeId;
+  text: string;
+  archetype: ArchetypeId;
   displayName?: string;
 }
 
@@ -59,7 +59,7 @@ export interface GalleryResponse {
 
 // === Constants ===
 
-export const GALLERY_API = "/api/gallery";
+export const GALLERY_API = "/api/mottos";
 export const GALLERY_PAGE_SIZE = 12;
 export const MOTTO_MAX_CHARS = 80;
 

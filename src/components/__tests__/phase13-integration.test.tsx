@@ -67,7 +67,7 @@ afterEach(() => {
 
 describe("gallery-types constants", () => {
   it("exports GALLERY_API", () => {
-    expect(GALLERY_API).toBe("/api/gallery");
+    expect(GALLERY_API).toBe("/api/mottos");
   });
 
   it("exports GALLERY_PAGE_SIZE", () => {
@@ -184,8 +184,8 @@ describe("SharePrompt", () => {
     expect(url).toBe(GALLERY_API);
     expect(opts.method).toBe("POST");
     const body = JSON.parse(opts.body);
-    expect(body.motto).toBe("Strike like lightning");
-    expect(body.archetypeId).toBe("tactician");
+    expect(body.text).toBe("Strike like lightning");
+    expect(body.archetype).toBe("tactician");
     expect(onShared).toHaveBeenCalledOnce();
   });
 
