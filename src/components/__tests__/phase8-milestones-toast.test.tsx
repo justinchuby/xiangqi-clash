@@ -66,11 +66,11 @@ describe("Heuristic Milestone definitions", () => {
     expect(heuristic).toHaveLength(7);
   });
 
-  it("has 2 legendary milestones", () => {
+  it("has 3 legendary milestones", () => {
     const legendary = MILESTONES.filter((m) => m.tier === "legendary");
-    expect(legendary).toHaveLength(2);
+    expect(legendary).toHaveLength(3);
     expect(legendary.map((m) => m.id)).toEqual(
-      expect.arrayContaining(["blitz-commander", "minimal-losses"]),
+      expect.arrayContaining(["blitz-commander", "minimal-losses", "master-slayer"]),
     );
   });
 
@@ -509,7 +509,7 @@ describe("Milestone edge cases", () => {
   it("empty entries returns all milestones as unachieved", () => {
     const { achieved, unachieved } = computeMilestones([]);
     expect(achieved).toHaveLength(0);
-    expect(unachieved).toHaveLength(16);
+    expect(unachieved).toHaveLength(21);
   });
 
   it("draw game doesn't trigger win-dependent milestones", () => {

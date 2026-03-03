@@ -9,6 +9,8 @@ import { ARCHETYPES, ARCHETYPE_IDS, type ArchetypeId } from "../archetypes";
 import type { MatchEntry } from "../hooks/useMatchHistory";
 import { getLossStreakAgainst } from "../hooks/useMatchHistory";
 import { computeMilestones } from "./milestones";
+import { DIFFICULTY_LEVELS, DIFFICULTY_META } from "../types";
+import type { Difficulty } from "../types";
 
 /** Generate a "Next Challenge" line from match history */
 export function getNextChallenge(entries: MatchEntry[]): string | null {
@@ -30,7 +32,11 @@ export function getNextChallenge(entries: MatchEntry[]): string | null {
   const timeChallenge = getTimeChallenge(entries);
   if (timeChallenge) return timeChallenge;
 
-  // 5. Generic encouragement
+  // 5. Difficulty progression — nudge winning players up the difficulty curve
+  const difficultyChallenge = getDifficultyChallenge(entries);
+  if (difficultyChallenge) return difficultyChallenge;
+
+  // 6. Generic encouragement
   const playCount = entries.filter((e) => e.mode === "play").length;
   if (playCount < 5) return "Every battle sharpens the blade. Play again?";
   return null;
@@ -134,6 +140,54 @@ function getTimeChallenge(entries: MatchEntry[]): string | null {
     if (totalMs > 0 && last.humanTimeRemainingMs > totalMs * 0.5) {
       if (last.timeControl!.preset !== "blitz") {
         return "You won with time to spare. Ready for Blitz?";
+      }
+    }
+  }
+
+  return null;
+}
+
+/** Suggest difficulty progression based on win streaks per difficulty level */
+function getDifficultyChallenge(entries: MatchEntry[]): string | null {
+  const last = entries[entries.length - 1];
+  if (!last || last.mode !== "play" || !last.humanSide) return null;
+
+  const lastDiff: Difficulty = (last.difficulty ?? "standard") as Difficulty;
+  const isWin = last.winner === last.humanSide;
+  const isTimeout = last.isTimeout === true;
+  const lastIdx = DIFFICULTY_LEVELS.indexOf(lastDiff);
+
+  // Win on Master → celebration
+  if (isWin && lastDiff === "master") {
+    return "You beat the AI at its best. You ARE the Master. 👑";
+  }
+
+  // Timeout on Master → suggest stepping down (check before general loss)
+  if (isTimeout && lastDiff === "master") {
+    return "Master is unforgiving. Try Challenging?";
+  }
+
+  // Loss after stepping up → consolation (suggest going back down)
+  if (!isWin && lastIdx > 0) {
+    const prevLevel = DIFFICULTY_LEVELS[lastIdx - 1];
+    const meta = DIFFICULTY_META[prevLevel];
+    return `${DIFFICULTY_META[lastDiff].label} lives up to its name! Warm up on ${meta.label}?`;
+  }
+
+  // 3+ consecutive wins at current difficulty → suggest stepping up
+  if (isWin && lastIdx < DIFFICULTY_LEVELS.length - 1) {
+    const recentPlay = entries
+      .filter((e) => e.mode === "play" && e.humanSide)
+      .slice(-3);
+    if (recentPlay.length >= 3) {
+      const allWins = recentPlay.every((e) => e.winner === e.humanSide);
+      const allSameDiff = recentPlay.every(
+        (e) => (e.difficulty ?? "standard") === lastDiff,
+      );
+      if (allWins && allSameDiff) {
+        const nextLevel = DIFFICULTY_LEVELS[lastIdx + 1];
+        const meta = DIFFICULTY_META[nextLevel];
+        return `You're dominating ${DIFFICULTY_META[lastDiff].label}. Ready for ${meta.label}?`;
       }
     }
   }

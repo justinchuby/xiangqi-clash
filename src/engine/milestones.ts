@@ -1,14 +1,18 @@
 /**
- * Milestones — 8 safe milestones + 7 heuristic milestones.
+ * Milestones — 10 safe milestones + 7 heuristic milestones + 4 Phase 10 milestones.
  *
  * Safe milestones (Phase 7): deterministic conditions.
  * Heuristic milestones (Phase 8): depend on move quality classification.
+ * Time milestones (Phase 9): time control conditions.
+ * Difficulty milestones (Phase 10): difficulty-based conditions.
  * Legendary tier: ultra-hard milestones with special visual treatment.
  */
 
 import type { ArchetypeId } from "../archetypes";
 import { ARCHETYPE_IDS } from "../archetypes";
 import type { MatchEntry } from "../hooks/useMatchHistory";
+import { DIFFICULTY_LEVELS } from "../types";
+import type { Difficulty } from "../types";
 
 export type MilestoneTier = "normal" | "legendary";
 
@@ -99,6 +103,20 @@ function totalBrilliants(entries: MatchEntry[]): number {
 function getAiArchetype(entry: MatchEntry): ArchetypeId | null {
   if (entry.mode !== "play" || !entry.humanSide) return null;
   return entry.humanSide === "red" ? entry.blackArchetype : entry.redArchetype;
+}
+
+/** Count human wins at a specific difficulty level */
+function winsAtDifficulty(entries: MatchEntry[], diff: Difficulty): number {
+  return humanWins(entries).filter((e) => (e.difficulty ?? "standard") === diff).length;
+}
+
+/** Get the set of difficulty levels the human has won on */
+function wonDifficulties(entries: MatchEntry[]): Set<Difficulty> {
+  const set = new Set<Difficulty>();
+  for (const e of humanWins(entries)) {
+    set.add((e.difficulty ?? "standard") as Difficulty);
+  }
+  return set;
 }
 
 export const MILESTONES: Milestone[] = [
@@ -252,6 +270,64 @@ export const MILESTONES: Milestone[] = [
       humanWins(entries).some(
         (e) => e.timeControl != null && e.timeControl.preset !== "none",
       ),
+  },
+  // === Phase 10: Difficulty + time milestones ===
+  {
+    id: "speed-demon",
+    name: "Speed Demon",
+    description: "Win a Blitz game with ≥50% time remaining",
+    emoji: "⚡",
+    check: (entries) =>
+      humanWins(entries).some(
+        (e) =>
+          e.timeControl != null &&
+          e.timeControl.preset === "blitz" &&
+          e.humanTimeRemainingMs != null &&
+          e.humanTimeRemainingMs >= e.timeControl.initialMs * 0.5,
+      ),
+  },
+  {
+    id: "time-lord",
+    name: "Time Lord",
+    description: "Win 5 timed games",
+    emoji: "⏳",
+    check: (entries) =>
+      humanWins(entries).filter(
+        (e) => e.timeControl != null && e.timeControl.preset !== "none",
+      ).length >= 5,
+  },
+  {
+    id: "clutch-player",
+    name: "Clutch Player",
+    description: "Win with ≤10 seconds remaining",
+    emoji: "😰",
+    check: (entries) =>
+      humanWins(entries).some(
+        (e) =>
+          e.timeControl != null &&
+          e.timeControl.preset !== "none" &&
+          e.humanTimeRemainingMs != null &&
+          e.humanTimeRemainingMs <= 10000 &&
+          e.humanTimeRemainingMs > 0,
+      ),
+  },
+  {
+    id: "difficulty-climber",
+    name: "Difficulty Climber",
+    description: "Win on every difficulty level",
+    emoji: "🧗",
+    check: (entries) => {
+      const won = wonDifficulties(entries);
+      return DIFFICULTY_LEVELS.every((d) => won.has(d));
+    },
+  },
+  {
+    id: "master-slayer",
+    name: "Master Slayer",
+    description: "Win 3 games on Master difficulty",
+    emoji: "👑",
+    tier: "legendary",
+    check: (entries) => winsAtDifficulty(entries, "master") >= 3,
   },
 ];
 
