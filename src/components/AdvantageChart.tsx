@@ -75,6 +75,20 @@ export function AdvantageChart({ moves, currentMove, onJumpTo }: AdvantageChartP
       .join(" ");
   }, [moves, totalMoves, getX]);
 
+  // Closed fill path: midline start → eval line → midline end
+  // This ensures gradient fills close properly to y=48 (midline)
+  const fillPoints = useMemo(() => {
+    if (totalMoves === 0) return "";
+    const w = 400;
+    const m = CHART_HEIGHT / 2;
+    const first = getX(0, w);
+    const last = getX(totalMoves - 1, w);
+    const evalLine = moves
+      .map((mv, i) => `${getX(i, w)},${evalToY(mv.eval)}`)
+      .join(" ");
+    return `${first},${m} ${evalLine} ${last},${m}`;
+  }, [moves, totalMoves, getX]);
+
   const handleClick = useCallback(
     (e: React.MouseEvent<SVGRectElement>) => {
       if (totalMoves === 0 || !svgRef.current) return;
@@ -163,17 +177,17 @@ export function AdvantageChart({ moves, currentMove, onJumpTo }: AdvantageChartP
           data-testid="chart-midline"
         />
 
-        {/* Red fill (above midline) */}
-        <polyline
-          points={points}
+        {/* Red fill (above midline) — closed to midline */}
+        <polygon
+          points={fillPoints}
           fill="rgba(239, 68, 68, 0.08)"
           stroke="none"
           clipPath="url(#clip-red)"
         />
 
-        {/* Black fill (below midline) */}
-        <polyline
-          points={points}
+        {/* Black fill (below midline) — closed to midline */}
+        <polygon
+          points={fillPoints}
           fill="rgba(99, 102, 241, 0.08)"
           stroke="none"
           clipPath="url(#clip-black)"

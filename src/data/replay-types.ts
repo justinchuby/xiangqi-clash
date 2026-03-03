@@ -1,16 +1,23 @@
 /**
  * Replay data types — compact game recording for URL sharing.
  *
- * ReplayData is the full structure stored/shared.
- * ReplayMove is a compressed per-move record (no commentary, no FEN —
- * FEN is reconstructable from the starting position + move sequence).
+ * CANONICAL source for all replay types. Both wire format (ReplayData)
+ * and UI model (GameReplay) live here.
+ *
+ * ReplayData = flat structure for URL encoding (used by codec).
+ * GameReplay = nested structure for UI components (used by ReplayViewer).
+ * ReplayMove = per-move record with optional rich fields.
  *
  * Version field enables forward-compatible evolution of the format.
+ * Phase 11 — Replay & Analysis.
  */
 
 import type { ArchetypeId } from "../archetypes";
-import type { Side, PieceType } from "../types";
+import type { GameMode, Side, PieceType } from "../types";
+import type { DifficultyLevel } from "../difficulty";
 import type { MoveQuality } from "../engine/heuristic-eval";
+
+// === Wire format (codec) ===
 
 /** Current replay format version */
 export const REPLAY_VERSION = 1;
@@ -31,9 +38,11 @@ export interface ReplayMove {
   isCheck?: boolean;
   /** Captured piece type (for material tracking) */
   capturedPiece?: PieceType;
+  /** Thinking time in ms (only if >5s) */
+  time?: number;
 }
 
-/** Complete replay data structure — encoded into URL */
+/** Complete replay data structure — wire format encoded into URL */
 export interface ReplayData {
   /** Format version for forward compatibility */
   version: number;
@@ -124,3 +133,46 @@ export function buildReplayData(params: {
     humanTimeRemainingMs: params.humanTimeRemainingMs,
   };
 }
+
+// === UI model (ReplayViewer) ===
+
+/** Player info in the UI-facing replay model */
+export interface ReplayPlayer {
+  archetype: ArchetypeId;
+  motto: string;
+  difficulty?: DifficultyLevel;
+}
+
+/** UI-facing replay model — richer structure for ReplayViewer */
+export interface GameReplay {
+  version: 1;
+  timestamp: number;
+  players: {
+    red: ReplayPlayer;
+    black: ReplayPlayer;
+  };
+  mode: GameMode;
+  humanSide?: Side;
+  timeControl?: { preset: string; initialMs: number; incrementMs: number };
+  moves: ReplayMove[];
+  result: { winner: Side | "draw"; reason: string };
+}
+
+/** Replay viewer navigation state */
+export interface ReplayState {
+  source: "url" | "history";
+  replay: GameReplay;
+  currentMove: number;
+  isPlaying: boolean;
+  playbackSpeed: number;
+}
+
+/** Auto-play speed presets */
+export const PLAYBACK_SPEEDS = [
+  { label: "▶▶▶", value: 500, name: "Fast" },
+  { label: "▶▶", value: 1000, name: "Normal" },
+  { label: "▶", value: 1500, name: "Slow" },
+  { label: "▶", value: 3000, name: "Studied" },
+] as const;
+
+export const DEFAULT_PLAYBACK_SPEED = 1000;

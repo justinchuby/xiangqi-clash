@@ -62,6 +62,9 @@ export function encodeReplay(data: ReplayData): string {
   return toBase64url(uint8ToBase64(compressed));
 }
 
+/** Maximum decompressed replay size (100KB) — prevents decompression bombs */
+const MAX_INFLATE_SIZE = 100_000;
+
 /**
  * Decode a URL-safe compressed string back into ReplayData.
  * @throws Error if decompression, parsing, or version check fails
@@ -69,7 +72,14 @@ export function encodeReplay(data: ReplayData): string {
 export function decodeReplay(encoded: string): ReplayData {
   const base64 = fromBase64url(encoded);
   const compressed = base64ToUint8(base64);
-  const json = new TextDecoder().decode(inflate(compressed));
+  const decompressed = inflate(compressed);
+
+  // Guard against decompression bombs
+  if (decompressed.byteLength > MAX_INFLATE_SIZE) {
+    throw new Error(`Replay data too large: ${decompressed.byteLength} bytes (max ${MAX_INFLATE_SIZE})`);
+  }
+
+  const json = new TextDecoder().decode(decompressed);
   const data = JSON.parse(json) as ReplayData;
 
   // Version check — reject unknown future versions
