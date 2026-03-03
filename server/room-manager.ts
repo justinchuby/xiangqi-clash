@@ -37,6 +37,8 @@ export interface RoomGameState {
   difficulty: string;
   timeControl: string;
   startedAt: number;
+  /** Detected opening name (set by host client via GAME_STATE_UPDATE) */
+  opening?: { name: string; nameCN: string; classification: string };
 }
 
 export interface SpectatorInfo {

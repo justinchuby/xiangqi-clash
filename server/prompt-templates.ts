@@ -13,6 +13,7 @@ import {
   getDifficultyCommentaryModifier,
   type DifficultyLevel,
 } from "./difficulty.js";
+import { buildOpeningPreferenceBlock } from "./opening-preferences.js";
 
 // Re-export for test access
 export { isValidArchetypeId };
@@ -192,8 +193,12 @@ export function buildSystemPrompt(
     ? `\n${diffSystem}${diffSystem && diffCommentary ? "\n" : ""}${diffCommentary}\n`
     : "";
 
+  // Opening preference — archetype-specific soft suggestion (Phase 16)
+  const openingBlock = buildOpeningPreferenceBlock(archetypeId);
+  const openingSection = openingBlock ? `\n${openingBlock}\n` : "";
+
   return `You are an expert Xiangqi (Chinese Chess) AI player on the ${side} side.
-${archetypeSection}${humanSection}${diffSection}
+${archetypeSection}${humanSection}${diffSection}${openingSection}
 <personality>
 ${safeMotto}
 </personality>

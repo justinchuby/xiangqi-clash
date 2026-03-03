@@ -71,6 +71,8 @@ export interface WireRoomGameState {
   difficulty: string;
   timeControl: string;
   startedAt: number;
+  /** Detected opening (set by host client, relayed to spectators) */
+  opening?: { name: string; nameCN: string; classification: string };
 }
 
 /** Server's ChatMessage — chat as stored/broadcast by server */
