@@ -368,6 +368,7 @@ export function XiangqiBoard({
         height,
         background: "var(--xq-board-bg)",
         borderRadius: 12,
+        overflow: "visible",
         boxShadow:
           "0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)",
         border: "2px solid var(--xq-board-border)",
