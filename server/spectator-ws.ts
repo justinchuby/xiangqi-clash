@@ -138,7 +138,7 @@ export function registerSpectatorWS(
               const emoji = msg.emoji as string;
               if (!emoji || !VALID_EMOJIS.has(emoji)) break;
               const spectator = rm.getRoom(roomId)?.spectators.get(socket);
-              rm.broadcastEmoji(roomId, emoji, spectator?.displayName ?? "Spectator");
+              rm.broadcastEmoji(roomId, emoji, spectator?.displayName ?? "Spectator", spectator?.clientId);
               break;
             }
 

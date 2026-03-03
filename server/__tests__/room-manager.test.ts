@@ -12,6 +12,7 @@ import {
   MAX_SPECTATORS,
   MAX_CHAT_MESSAGES,
   CHAT_RATE_MS,
+  EMOJI_RATE_MS,
 } from "../room-manager";
 
 /** Create a mock WebSocket with send/close tracking */
@@ -672,5 +673,77 @@ describe("broadcastEmoji", () => {
 
   it("is no-op for non-existent room", () => {
     expect(() => rm.broadcastEmoji("FAKE1234", "🔥", "test")).not.toThrow();
+  });
+
+  it("rate limits emoji per client (SC #1)", () => {
+    const hostWs = createMockWs();
+    const roomId = rm.createRoom(hostWs)!;
+    const spec1 = createMockWs();
+    rm.joinRoom(roomId, spec1, { clientId: "c1" });
+    spec1._messages.length = 0;
+
+    // First emoji should succeed
+    const result1 = rm.broadcastEmoji(roomId, "🔥", "Spectator 1", "c1");
+    expect(result1).toBe(true);
+    expect(getMessages(spec1).some((m) => m.type === "EMOJI_REACTION")).toBe(true);
+
+    spec1._messages.length = 0;
+
+    // Second emoji immediately should be rate limited
+    const result2 = rm.broadcastEmoji(roomId, "👏", "Spectator 1", "c1");
+    expect(result2).toBe(false);
+    expect(spec1._messages.length).toBe(0);
+  });
+
+  it("allows emoji after rate limit window expires", () => {
+    const hostWs = createMockWs();
+    const roomId = rm.createRoom(hostWs)!;
+    const spec1 = createMockWs();
+    rm.joinRoom(roomId, spec1, { clientId: "c1" });
+    spec1._messages.length = 0;
+
+    rm.broadcastEmoji(roomId, "🔥", "Spectator 1", "c1");
+    spec1._messages.length = 0;
+
+    // Advance past rate limit
+    vi.advanceTimersByTime(EMOJI_RATE_MS + 100);
+
+    const result = rm.broadcastEmoji(roomId, "👏", "Spectator 1", "c1");
+    expect(result).toBe(true);
+    expect(getMessages(spec1).some((m) => m.emoji === "👏")).toBe(true);
+  });
+
+  it("rate limits each client independently", () => {
+    const hostWs = createMockWs();
+    const roomId = rm.createRoom(hostWs)!;
+    const spec1 = createMockWs();
+    const spec2 = createMockWs();
+    rm.joinRoom(roomId, spec1, { clientId: "c1" });
+    rm.joinRoom(roomId, spec2, { clientId: "c2" });
+    spec1._messages.length = 0;
+    spec2._messages.length = 0;
+
+    // c1 sends emoji
+    rm.broadcastEmoji(roomId, "🔥", "Spectator 1", "c1");
+    spec1._messages.length = 0;
+    spec2._messages.length = 0;
+
+    // c2 can still send (independent limit)
+    const result = rm.broadcastEmoji(roomId, "😲", "Spectator 2", "c2");
+    expect(result).toBe(true);
+  });
+
+  it("allows emoji without clientId (backwards compat)", () => {
+    const hostWs = createMockWs();
+    const roomId = rm.createRoom(hostWs)!;
+    const spec1 = createMockWs();
+    rm.joinRoom(roomId, spec1, { clientId: "c1" });
+    spec1._messages.length = 0;
+
+    // Without clientId — no rate limiting (host relay)
+    const result1 = rm.broadcastEmoji(roomId, "🔥", "Host");
+    expect(result1).toBe(true);
+    const result2 = rm.broadcastEmoji(roomId, "👏", "Host");
+    expect(result2).toBe(true);
   });
 });

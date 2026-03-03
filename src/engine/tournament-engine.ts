@@ -30,6 +30,7 @@ import {
   computePlacements,
   TOURNAMENT_STATE_KEY,
   TOURNAMENT_PREFS_KEY,
+  TOURNAMENT_STALE_MS,
 } from "../data/tournament-types";
 
 // === Bracket Seeding ===
@@ -279,13 +280,14 @@ export function startCurrentMatch(state: TournamentState): TournamentState {
 /** Save tournament state for resume */
 export function saveTournamentState(state: TournamentState): void {
   try {
-    localStorage.setItem(TOURNAMENT_STATE_KEY, JSON.stringify(state));
+    const stamped = { ...state, savedAt: Date.now() };
+    localStorage.setItem(TOURNAMENT_STATE_KEY, JSON.stringify(stamped));
   } catch {
     // localStorage may be full or unavailable
   }
 }
 
-/** Load saved tournament state (null if none or invalid) */
+/** Load saved tournament state (null if none, invalid, or stale >24h) */
 export function loadTournamentState(): TournamentState | null {
   try {
     const raw = localStorage.getItem(TOURNAMENT_STATE_KEY);
@@ -305,6 +307,11 @@ export function loadTournamentState(): TournamentState | null {
       !state.matches.final ||
       (state.currentMatch !== null && !["semi1", "semi2", "final"].includes(state.currentMatch))
     ) {
+      return null;
+    }
+    // SC 35: Reject stale tournaments (>24h)
+    if (state.savedAt && Date.now() - state.savedAt > TOURNAMENT_STALE_MS) {
+      clearTournamentState();
       return null;
     }
     return state;

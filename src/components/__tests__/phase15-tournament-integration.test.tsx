@@ -208,10 +208,16 @@ describe("tournament localStorage helpers", () => {
     expect(loadTournamentState()).toEqual(state);
   });
 
-  it("saveTournamentState writes to localStorage", () => {
+  it("saveTournamentState writes to localStorage with savedAt timestamp", () => {
     const state = { phase: "playing" } as TournamentState;
     saveTournamentState(state);
-    expect(localStorage.setItem).toHaveBeenCalledWith(TOURNAMENT_STATE_KEY, JSON.stringify(state));
+    expect(localStorage.setItem).toHaveBeenCalledOnce();
+    const [key, value] = vi.mocked(localStorage.setItem).mock.calls[0];
+    expect(key).toBe(TOURNAMENT_STATE_KEY);
+    const parsed = JSON.parse(value);
+    expect(parsed.phase).toBe("playing");
+    expect(typeof parsed.savedAt).toBe("number");
+    expect(parsed.savedAt).toBeGreaterThan(0);
   });
 
   it("clearTournamentState removes from localStorage", () => {

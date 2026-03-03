@@ -41,16 +41,18 @@ export function SpectatorView({ roomCode, onBack, displayName, playSound }: Spec
 
   const { room, gameState, chat, prediction, emojis, connectionState, error } = party;
 
-  // Spectator sounds at 0.3× gain (wired via playSound prop)
-  const lastMoveCount = gameState?.moveCount ?? 0;
-  if (lastMoveCount > prevMoveCountRef.current && playSound) {
-    const lastMove = gameState?.moveHistory[gameState.moveHistory.length - 1];
-    if (lastMove) {
-      if (gameState?.isCheck) playSound("check");
-      else playSound("move");
+  // Spectator sounds (SC #2: in useEffect, not render phase)
+  useEffect(() => {
+    const lastMoveCount = gameState?.moveCount ?? 0;
+    if (lastMoveCount > prevMoveCountRef.current && playSound) {
+      const lastMove = gameState?.moveHistory[gameState.moveHistory.length - 1];
+      if (lastMove) {
+        if (gameState?.isCheck) playSound("check");
+        else playSound("move");
+      }
     }
     prevMoveCountRef.current = lastMoveCount;
-  }
+  }, [gameState?.moveCount, gameState?.isCheck, gameState?.moveHistory, playSound]);
 
   // Auto-scroll move list on new moves (SC #19b)
   useEffect(() => {

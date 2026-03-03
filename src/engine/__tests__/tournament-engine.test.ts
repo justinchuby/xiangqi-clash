@@ -9,6 +9,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { ArchetypeId } from "../../archetypes";
 import type { LeaderboardEntry } from "../../data/leaderboard-types";
 import type { TournamentConfig, TournamentState } from "../../data/tournament-types";
+import { TOURNAMENT_STALE_MS } from "../../data/tournament-types";
 import {
   seedBracket,
   createTournamentState,
@@ -378,6 +379,60 @@ describe("localStorage persistence", () => {
 
     it("returns null when no saved prefs", () => {
       expect(loadTournamentPrefs()).toBeNull();
+    });
+  });
+
+  describe("stale tournament cleanup (SC #35)", () => {
+    it("rejects tournament state older than 24 hours", () => {
+      const state = makeTournament();
+      saveTournamentState(state);
+      // Loaded state should have savedAt set
+      const loaded = loadTournamentState();
+      expect(loaded).not.toBeNull();
+
+      // Now manually set savedAt to 25 hours ago
+      const raw = storage.get("xiangqi-clash-tournament-state")!;
+      const parsed = JSON.parse(raw);
+      parsed.savedAt = Date.now() - TOURNAMENT_STALE_MS - 1000;
+      storage.set("xiangqi-clash-tournament-state", JSON.stringify(parsed));
+
+      expect(loadTournamentState()).toBeNull();
+    });
+
+    it("accepts tournament state within 24 hours", () => {
+      const state = makeTournament();
+      saveTournamentState(state);
+      // Should be fresh (just saved)
+      expect(loadTournamentState()).not.toBeNull();
+    });
+
+    it("saveTournamentState stamps savedAt", () => {
+      const state = makeTournament();
+      const before = Date.now();
+      saveTournamentState(state);
+      const raw = storage.get("xiangqi-clash-tournament-state")!;
+      const parsed = JSON.parse(raw);
+      expect(typeof parsed.savedAt).toBe("number");
+      expect(parsed.savedAt).toBeGreaterThanOrEqual(before);
+    });
+
+    it("clears stale state from localStorage", () => {
+      const state = makeTournament();
+      saveTournamentState(state);
+      const raw = storage.get("xiangqi-clash-tournament-state")!;
+      const parsed = JSON.parse(raw);
+      parsed.savedAt = Date.now() - TOURNAMENT_STALE_MS - 1000;
+      storage.set("xiangqi-clash-tournament-state", JSON.stringify(parsed));
+
+      loadTournamentState(); // Should auto-clear
+      expect(storage.has("xiangqi-clash-tournament-state")).toBe(false);
+    });
+
+    it("accepts state without savedAt (legacy backwards compat)", () => {
+      const state = makeTournament();
+      // Manually store without savedAt (simulating old format)
+      storage.set("xiangqi-clash-tournament-state", JSON.stringify(state));
+      expect(loadTournamentState()).not.toBeNull();
     });
   });
 });

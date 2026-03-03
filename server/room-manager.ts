@@ -65,6 +65,7 @@ export interface GameRoom {
   nextSpectatorNumber: number;
   graceTimeout: ReturnType<typeof setTimeout> | null;
   chatLimits: Map<string, number>;
+  emojiLimits: Map<string, number>;
 }
 
 export interface RoomSnapshot {
@@ -90,6 +91,7 @@ export const MAX_ROOMS = 50;
 export const MAX_SPECTATORS = 20;
 export const MAX_CHAT_MESSAGES = 100;
 export const CHAT_RATE_MS = 3_000;
+export const EMOJI_RATE_MS = 1_000;
 export const GRACE_PERIOD_GAME_OVER_MS = 5 * 60 * 1_000;
 export const GRACE_PERIOD_EMPTY_MS = 2 * 60 * 1_000;
 const CLEANUP_INTERVAL_MS = 60 * 1_000;
@@ -189,6 +191,7 @@ export class RoomManager {
       nextSpectatorNumber: 1,
       graceTimeout: null,
       chatLimits: new Map(),
+      emojiLimits: new Map(),
     };
     this.rooms.set(id, room);
     this.hostRooms.set(hostWs, id);
@@ -308,10 +311,20 @@ export class RoomManager {
     });
   }
 
-  /** Broadcast an emoji reaction to all spectators in a room */
-  broadcastEmoji(roomId: string, emoji: string, sender: string): void {
+  /** Broadcast an emoji reaction to all spectators in a room (rate limited: 1/sec per client) */
+  broadcastEmoji(roomId: string, emoji: string, sender: string, clientId?: string): boolean {
     const room = this.rooms.get(roomId);
-    if (!room) return;
+    if (!room) return false;
+
+    // Rate limit per client (SC #1)
+    if (clientId) {
+      const now = Date.now();
+      const lastEmoji = room.emojiLimits.get(clientId) || 0;
+      if (now - lastEmoji < EMOJI_RATE_MS) {
+        return false;
+      }
+      room.emojiLimits.set(clientId, now);
+    }
 
     room.lastActivityAt = Date.now();
     this.broadcastToSpectators(room, {
@@ -319,6 +332,7 @@ export class RoomManager {
       emoji,
       sender,
     });
+    return true;
   }
 
   /** Update game state and broadcast to spectators */

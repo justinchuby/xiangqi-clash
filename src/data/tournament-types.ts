@@ -62,7 +62,12 @@ export interface TournamentState {
   currentMatch: MatchId | null;
   /** Placement order: [1st, 2nd, 3rd, 4th] */
   placements: ArchetypeId[] | null;
+  /** Epoch ms when state was last saved (for stale cleanup) */
+  savedAt?: number;
 }
+
+/** Tournament states older than 24 hours are considered stale */
+export const TOURNAMENT_STALE_MS = 24 * 60 * 60 * 1000;
 
 // === Bracket visualization ===
 
