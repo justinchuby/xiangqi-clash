@@ -31,6 +31,9 @@ import { loadDifficulty, getDifficultyInfo, type DifficultyLevel } from "./diffi
 import { buildReplayData, type ReplayData, replayDataToGameReplay } from "./data/replay-types";
 import { buildReplayUrl, encodeReplay, parseReplayFromHash } from "./data/replay-codec";
 import { ReplayViewer } from "./components/ReplayViewer";
+import { LeaderboardPage } from "./components/LeaderboardPage";
+import { submitGameResult } from "./hooks/useLeaderboard";
+import type { GameSubmission } from "./data/leaderboard-types";
 import type { PlayerConfig, Side, SpeedSetting, WSServerMessage, GameMode } from "./types";
 
 const DEFAULT_PLAYERS: { red: PlayerConfig; black: PlayerConfig } = {
@@ -55,6 +58,10 @@ function App() {
   const [replayData, setReplayData] = useState<ReplayData | null>(null);
   const [replayError, setReplayError] = useState(false);
   const lastReplayDataRef = useRef<ReplayData | null>(null);
+
+  // === Leaderboard state (Phase 12) ===
+  const [leaderboardMode, setLeaderboardMode] = useState(false);
+  const [leaderboardToast, setLeaderboardToast] = useState<string | null>(null);
 
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
   const lastUserSideRef = useRef<Side>("red");
@@ -84,10 +91,12 @@ function App() {
     achievedMilestonesRef.current = new Set(achieved.map((m) => m.id));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- init only
 
-  // === Hash-based replay routing (Phase 11) ===
+  // === Hash-based replay routing (Phase 11) + leaderboard routing (Phase 12) ===
   useEffect(() => {
     const hash = window.location.hash;
-    if (hash.startsWith("#/replay/")) {
+    if (hash === "#/leaderboard") {
+      setLeaderboardMode(true);
+    } else if (hash.startsWith("#/replay/")) {
       const data = parseReplayFromHash(hash);
       if (data) {
         setReplayData(data);
@@ -531,6 +540,50 @@ function App() {
     }
   }, [game.status, game.gameResult, players, archetypeStats.recordResult, matchHistory.recordMatch, matchHistory.entries, gameMode, game.moveCount, game.moveHistory, toastQueue.enqueueMany]);
 
+  // === Auto-submit to leaderboard (Phase 12) ===
+  const leaderboardSubmittedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (game.status !== "game_over" || !game.gameResult) return;
+    const redArch = players.red.archetypeId;
+    const blackArch = players.black.archetypeId;
+    if (!redArch || !blackArch) return;
+    // Prevent double-submit for same game
+    const gameKey = `${gameStartTimeRef.current}`;
+    if (leaderboardSubmittedRef.current === gameKey) return;
+    leaderboardSubmittedRef.current = gameKey;
+
+    const humanPlayer = players.red.isHuman ? players.red : players.black.isHuman ? players.black : null;
+    const durationS = Math.round((Date.now() - gameStartTimeRef.current) / 1000);
+    const hl = extractMatchHighlights(game.moveHistory, gameStartTimeRef.current, Date.now(), humanPlayer?.side);
+
+    const submission: GameSubmission = {
+      id: `${gameStartTimeRef.current}-${Math.random().toString(36).slice(2, 8)}`,
+      timestamp: gameStartTimeRef.current,
+      mode: gameMode,
+      redArchetype: redArch,
+      blackArchetype: blackArch,
+      winner: game.gameResult.winner,
+      reason: game.gameResult.reason,
+      moveCount: game.moveCount,
+      durationS,
+      difficulty,
+      timePreset: clockSnapshot.isEnabled
+        ? (timeControl.initialTime === 180 && timeControl.increment === 2 ? "blitz"
+          : timeControl.initialTime === 600 && timeControl.increment === 5 ? "rapid"
+          : timeControl.initialTime === 1800 && timeControl.increment === 0 ? "classical"
+          : "custom")
+        : "none",
+      humanSide: humanPlayer?.side,
+      brilliantCount: hl.brilliantMoves,
+      blunderCount: hl.blunders,
+      biggestSwing: hl.biggestSwing,
+    };
+
+    submitGameResult(submission, {
+      onFirstSubmit: () => setLeaderboardToast("🏆 Game submitted to leaderboard!"),
+    });
+  }, [game.status, game.gameResult, players, gameMode, game.moveCount, game.moveHistory, difficulty, clockSnapshot.isEnabled, timeControl]);
+
   const handleGenerateRival = useCallback(
     (userMotto: string, userSide: Side) => {
       setRivalMottoStream("");
@@ -660,6 +713,44 @@ function App() {
     }
   }, []);
 
+  // === Leaderboard helpers (Phase 12) ===
+
+  /** Open leaderboard page */
+  const handleOpenLeaderboard = useCallback(() => {
+    setLeaderboardMode(true);
+    history.pushState(null, "", "#/leaderboard");
+  }, []);
+
+  /** Exit leaderboard page */
+  const handleLeaderboardBack = useCallback(() => {
+    setLeaderboardMode(false);
+    if (window.location.hash === "#/leaderboard") {
+      history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
+
+  // Auto-dismiss leaderboard toast after 3s
+  useEffect(() => {
+    if (!leaderboardToast) return;
+    const timer = setTimeout(() => setLeaderboardToast(null), 3000);
+    return () => clearTimeout(timer);
+  }, [leaderboardToast]);
+
+  // === Leaderboard mode (Phase 12) ===
+  if (leaderboardMode) {
+    return (
+      <LeaderboardPage
+        onBack={handleLeaderboardBack}
+        matchEntries={matchHistory.entries}
+        onReplayClick={(gameId) => {
+          const entry = matchHistory.entries.find((e) => e.id === gameId);
+          if (entry) handleWatchReplay(entry);
+        }}
+        favoriteArchetype={playerProfile.favoriteArchetype}
+      />
+    );
+  }
+
   // === Replay mode (Phase 11) ===
   if (replayMode) {
     const gameReplay = replayData ? replayDataToGameReplay(replayData) : null;
@@ -690,6 +781,7 @@ function App() {
           getArchetypeRecord={archetypeStats.getRecord}
           initialMode={gameMode}
           onOpenStats={handleOpenStats}
+          onOpenLeaderboard={handleOpenLeaderboard}
         />
         <StatsOverlay
           isOpen={showStats}
@@ -704,6 +796,15 @@ function App() {
           getReplayUrl={getReplayUrl}
           onWatchReplay={handleWatchReplay}
         />
+        {/* First-time leaderboard toast (Phase 12) */}
+        {leaderboardToast && (
+          <div
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)] shadow-lg z-50"
+            data-testid="leaderboard-toast"
+          >
+            {leaderboardToast}
+          </div>
+        )}
       </>
     );
   }
