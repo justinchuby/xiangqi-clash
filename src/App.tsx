@@ -933,7 +933,7 @@ function App() {
           roomCode={spectatorRoomCode}
           onBack={handleSpectatorBack}
           playSound={sound.playSound}
-          speakCommentary={(text) => voice.speak(text)}
+          speakCommentary={(text) => voice.speak(text, "scholar")}
         />
       </Suspense>
     );
@@ -991,7 +991,6 @@ function App() {
           error={replayError}
           onBack={handleReplayBack}
           playSound={sound.playSound}
-          speakCommentary={(text) => voice.speak(text)}
         />
       </Suspense>
     );

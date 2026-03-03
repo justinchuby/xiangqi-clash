@@ -205,6 +205,7 @@ describe("useVoiceEngine — speak", () => {
   it("speaks text when voice is enabled", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("A bold move.", "tactician"));
+    act(() => vi.advanceTimersByTime(10)); // Chrome cancel-then-speak delay
     expect(mockSpeak).toHaveBeenCalled();
     expect(lastUtterance?.text).toBe("A bold move.");
   });
@@ -213,12 +214,14 @@ describe("useVoiceEngine — speak", () => {
     store = {};
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("A bold move.", "tactician"));
+    act(() => vi.advanceTimersByTime(10));
     expect(mockSpeak).not.toHaveBeenCalled();
   });
 
   it("applies tactician voice profile", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("Attack!", "tactician", { mood: "neutral" }));
+    act(() => vi.advanceTimersByTime(10));
     expect(lastUtterance?.pitch).toBe(1.1);
     expect(lastUtterance?.rate).toBe(1.15);
     expect(lastUtterance?.volume).toBe(1.0);
@@ -227,6 +230,7 @@ describe("useVoiceEngine — speak", () => {
   it("applies philosopher voice profile", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("Patience.", "philosopher", { mood: "neutral" }));
+    act(() => vi.advanceTimersByTime(10));
     expect(lastUtterance?.pitch).toBe(0.9);
     expect(lastUtterance?.rate).toBe(0.85);
     expect(lastUtterance?.volume).toBe(0.9);
@@ -235,6 +239,7 @@ describe("useVoiceEngine — speak", () => {
   it("applies mood modifier to profile", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("Oh no!", "tactician", { mood: "desperate" }));
+    act(() => vi.advanceTimersByTime(10));
     // Desperate: pitch -0.05, rate -0.08
     expect(lastUtterance?.pitch).toBeCloseTo(1.1 - 0.05, 2);
     expect(lastUtterance?.rate).toBeCloseTo(1.15 - 0.08, 2);
@@ -243,6 +248,7 @@ describe("useVoiceEngine — speak", () => {
   it("sets lang to en-US", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("Hello.", "general"));
+    act(() => vi.advanceTimersByTime(10));
     expect(lastUtterance?.lang).toBe("en-US");
   });
 
@@ -255,7 +261,9 @@ describe("useVoiceEngine — speak", () => {
   it("cancel-on-new: cancels previous speech before speaking new", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("First.", "tactician"));
+    act(() => vi.advanceTimersByTime(10));
     act(() => result.current.speak("Second.", "tactician"));
+    act(() => vi.advanceTimersByTime(10));
     // Cancel should have been called (at least once for the second speak)
     expect(mockCancel).toHaveBeenCalled();
     expect(lastUtterance?.text).toBe("Second.");
@@ -335,6 +343,7 @@ describe("useVoiceEngine — speakOpening", () => {
   it("speaks opening name + classification", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speakOpening("Central Cannon", "aggressive", "tactician"));
+    act(() => vi.advanceTimersByTime(10));
     expect(mockSpeak).toHaveBeenCalled();
     expect(lastUtterance?.text).toBe("Central Cannon. Aggressive.");
   });
@@ -342,6 +351,7 @@ describe("useVoiceEngine — speakOpening", () => {
   it("uses focused mood for opening announcements", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speakOpening("Screen Horse", "positional", "philosopher"));
+    act(() => vi.advanceTimersByTime(10));
     // Focused mood has zero deltas, so profile = base philosopher
     expect(lastUtterance?.pitch).toBe(0.9);
     expect(lastUtterance?.rate).toBe(0.85);
@@ -350,6 +360,7 @@ describe("useVoiceEngine — speakOpening", () => {
   it("does not include Chinese text", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speakOpening("Central Cannon", "aggressive", "tactician"));
+    act(() => vi.advanceTimersByTime(10));
     expect(lastUtterance?.text).not.toContain("中炮");
   });
 });
@@ -440,6 +451,7 @@ describe("useVoiceEngine — speakPreview", () => {
     const { result } = renderHook(() => useVoiceEngine());
     expect(result.current.isVoiceEnabled).toBe(false);
     act(() => result.current.speakPreview("philosopher"));
+    act(() => vi.advanceTimersByTime(10));
     expect(mockSpeak).toHaveBeenCalled();
     expect(lastUtterance?.text).toBe(PREVIEW_PHRASES.philosopher);
   });
@@ -447,6 +459,7 @@ describe("useVoiceEngine — speakPreview", () => {
   it("uses archetype-specific voice profile", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speakPreview("general"));
+    act(() => vi.advanceTimersByTime(10));
     expect(lastUtterance?.pitch).toBe(0.85);
     expect(lastUtterance?.rate).toBe(1.0);
   });
@@ -455,7 +468,9 @@ describe("useVoiceEngine — speakPreview", () => {
     store["xiangqi-clash-voice"] = "on";
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("Long commentary.", "tactician"));
+    act(() => vi.advanceTimersByTime(10));
     act(() => result.current.speakPreview("scholar"));
+    act(() => vi.advanceTimersByTime(10));
     expect(mockCancel).toHaveBeenCalled();
     expect(lastUtterance?.text).toBe(PREVIEW_PHRASES.scholar);
   });
@@ -482,18 +497,21 @@ describe("useVoiceEngine — same-archetype differentiation (SC#40)", () => {
   it("applies positive pitch offset for red side", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("Red move.", "tactician", { sideOffset: "red" }));
+    act(() => vi.advanceTimersByTime(10));
     expect(lastUtterance?.pitch).toBeCloseTo(1.1 + SIDE_PITCH_OFFSET.red, 2);
   });
 
   it("applies negative pitch offset for black side", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("Black move.", "tactician", { sideOffset: "black" }));
+    act(() => vi.advanceTimersByTime(10));
     expect(lastUtterance?.pitch).toBeCloseTo(1.1 + SIDE_PITCH_OFFSET.black, 2);
   });
 
   it("no offset when sideOffset is null", () => {
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("Normal.", "tactician"));
+    act(() => vi.advanceTimersByTime(10));
     expect(lastUtterance?.pitch).toBe(1.1);
   });
 

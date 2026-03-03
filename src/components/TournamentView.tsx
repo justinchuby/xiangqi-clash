@@ -20,7 +20,7 @@ import { ChampionScreen } from "./ChampionScreen";
 import { XiangqiBoard } from "./XiangqiBoard";
 import { AdvantageBar } from "./AdvantageBar";
 import { ChineseSeal } from "./ChineseSeal";
-import { getArchetype } from "../archetypes";
+import { getArchetype, type ArchetypeId } from "../archetypes";
 import { useTournament } from "../hooks/useTournament";
 import { useXiangqiGame } from "../hooks/useXiangqiGame";
 import { useWebSocket } from "../hooks/useWebSocket";
@@ -34,7 +34,7 @@ interface TournamentViewProps {
   onBack: () => void;
   playSound?: (event: SoundEvent) => void;
   /** Called when hovering an archetype in config (voice preview) */
-  onArchetypeHover?: (id: import("../types").ArchetypeId | null) => void;
+  onArchetypeHover?: (id: ArchetypeId | null) => void;
 }
 
 export function TournamentView({ onBack, playSound, onArchetypeHover }: TournamentViewProps) {

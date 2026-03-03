@@ -188,6 +188,7 @@ describe("useVoiceEngine — integration behavior", () => {
     const { renderHook, useVoiceEngine } = await getHook();
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("A solid opening move.", "tactician"));
+    act(() => { vi.advanceTimersByTime(10); });
     expect(mockSpeak).toHaveBeenCalled();
     expect(lastUtterance?.text).toBeTruthy();
   });
@@ -205,9 +206,9 @@ describe("useVoiceEngine — integration behavior", () => {
   it("speakPreview works even when voice is OFF", async () => {
     const { renderHook, useVoiceEngine } = await getHook();
     const { result } = renderHook(() => useVoiceEngine());
-    // Voice is OFF
     expect(result.current.isVoiceEnabled).toBe(false);
     act(() => result.current.speakPreview("philosopher"));
+    act(() => { vi.advanceTimersByTime(10); });
     expect(mockSpeak).toHaveBeenCalled();
   });
 
@@ -216,6 +217,7 @@ describe("useVoiceEngine — integration behavior", () => {
     const { renderHook, useVoiceEngine } = await getHook();
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speakPreview("trickster"));
+    act(() => { vi.advanceTimersByTime(10); });
     expect(lastUtterance?.text).toBe(PREVIEW_PHRASES["trickster"]);
   });
 
@@ -223,6 +225,7 @@ describe("useVoiceEngine — integration behavior", () => {
     const { renderHook, useVoiceEngine } = await getHook();
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speakOpening("Central Cannon", "aggressive", "tactician"));
+    act(() => { vi.advanceTimersByTime(10); });
     expect(mockSpeak).not.toHaveBeenCalled();
   });
 
@@ -231,6 +234,7 @@ describe("useVoiceEngine — integration behavior", () => {
     const { renderHook, useVoiceEngine } = await getHook();
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speakOpening("Central Cannon", "aggressive", "tactician"));
+    act(() => { vi.advanceTimersByTime(10); });
     expect(mockSpeak).toHaveBeenCalled();
   });
 
@@ -261,8 +265,8 @@ describe("same-archetype differentiation (SC#40)", () => {
     const { renderHook, useVoiceEngine, SIDE_PITCH_OFFSET } = await getHook();
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("Move.", "philosopher", { sideOffset: "red" }));
+    act(() => { vi.advanceTimersByTime(10); });
     expect(lastUtterance).not.toBeNull();
-    // Red side should have positive pitch offset
     expect(SIDE_PITCH_OFFSET.red).toBeGreaterThan(0);
   });
 
@@ -271,6 +275,7 @@ describe("same-archetype differentiation (SC#40)", () => {
     const { renderHook, useVoiceEngine, SIDE_PITCH_OFFSET } = await getHook();
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("Move.", "philosopher", { sideOffset: "black" }));
+    act(() => { vi.advanceTimersByTime(10); });
     expect(lastUtterance).not.toBeNull();
     expect(SIDE_PITCH_OFFSET.black).toBeLessThan(0);
   });
@@ -280,12 +285,12 @@ describe("same-archetype differentiation (SC#40)", () => {
     const { renderHook, useVoiceEngine } = await getHook();
     const { result } = renderHook(() => useVoiceEngine());
 
-    // First speak with no offset
     act(() => result.current.speak("No offset.", "philosopher", { sideOffset: null }));
+    act(() => { vi.advanceTimersByTime(10); });
     const noOffsetPitch = lastUtterance?.pitch ?? 0;
 
-    // Then speak with red offset
     act(() => result.current.speak("Red offset.", "philosopher", { sideOffset: "red" }));
+    act(() => { vi.advanceTimersByTime(10); });
     const redPitch = lastUtterance?.pitch ?? 0;
 
     expect(redPitch).not.toBe(noOffsetPitch);
@@ -521,76 +526,48 @@ describe("SpectatorView — voice narration", () => {
 // 9. ReplayViewer — Voice Narration
 // ============================================================
 
-describe("ReplayViewer — voice narration", () => {
+describe("ReplayViewer — no voice narration (replays lack commentary)", () => {
   const makeReplay = () => ({
-    id: "test-replay-1",
     version: 1 as const,
-    date: new Date().toISOString(),
+    timestamp: Date.now(),
     players: {
-      red: { name: "Red Player", archetypeId: "philosopher" as const, motto: "test" },
-      black: { name: "Black Player", archetypeId: "tactician" as const, motto: "test" },
+      red: { archetype: "philosopher" as const, motto: "test" },
+      black: { archetype: "tactician" as const, motto: "test" },
     },
-    difficulty: "standard" as const,
     mode: "watch" as const,
-    result: "checkmate" as const,
-    winner: "red" as const,
-    totalMoves: 2,
+    result: { winner: "red" as const, reason: "checkmate" },
     moves: [
-      {
-        ucci: "b0c2", player: "red" as const, evaluation: 50,
-        commentary: "A classic opening move.", isCheck: false, isCapture: false,
-      },
-      {
-        ucci: "b9c7", player: "black" as const, evaluation: -30,
-        commentary: "The scholar responds.", isCheck: false, isCapture: false,
-      },
+      { ucci: "b0c2", eval: 50, isCheck: false, isCapture: false },
+      { ucci: "b9c7", eval: -30, isCheck: false, isCapture: false },
     ],
   });
 
-  it("speaks commentary when current move changes", async () => {
-    const { ReplayViewer } = await import("../components/ReplayViewer");
-    const speakFn = vi.fn();
-    const replay = makeReplay();
-
-    const { rerender } = render(
-      <ReplayViewer
-        replay={replay}
-        onBack={() => {}}
-        speakCommentary={speakFn}
-      />
-    );
-
-    // Click step forward button to advance to move 1
-    const forwardButton = screen.getByLabelText(/forward|next/i);
-    if (forwardButton) {
-      fireEvent.click(forwardButton);
-      expect(speakFn).toHaveBeenCalledWith("A classic opening move.");
-    }
-  });
-
-  it("does not speak commentary at move 0 (starting position)", async () => {
-    const { ReplayViewer } = await import("../components/ReplayViewer");
-    const speakFn = vi.fn();
-    const replay = makeReplay();
-
-    render(
-      <ReplayViewer
-        replay={replay}
-        onBack={() => {}}
-        speakCommentary={speakFn}
-      />
-    );
-
-    // At initial position, no commentary should be spoken
-    expect(speakFn).not.toHaveBeenCalled();
-  });
-
-  it("renders without speakCommentary prop", async () => {
+  it("renders without speakCommentary prop (removed — replays have no commentary)", async () => {
     const { ReplayViewer } = await import("../components/ReplayViewer");
     const replay = makeReplay();
     expect(() =>
       render(<ReplayViewer replay={replay} onBack={() => {}} />)
     ).not.toThrow();
+  });
+
+  it("ReplayMove type has no commentary field", async () => {
+    const replay = makeReplay();
+    // Verify the compact move format doesn't include commentary
+    for (const move of replay.moves) {
+      expect("commentary" in move).toBe(false);
+    }
+  });
+
+  it("renders and navigates without voice", async () => {
+    const { ReplayViewer } = await import("../components/ReplayViewer");
+    const replay = makeReplay();
+    render(<ReplayViewer replay={replay} onBack={() => {}} />);
+    // Find step forward button and click
+    const forwardButton = screen.getByLabelText(/forward|next/i);
+    if (forwardButton) {
+      fireEvent.click(forwardButton);
+      // No crash = success; voice is not involved
+    }
   });
 });
 
@@ -659,16 +636,15 @@ describe("voice engine — mood options", () => {
     const { renderHook, useVoiceEngine } = await getHook();
     const { result } = renderHook(() => useVoiceEngine());
 
-    // Speak with neutral mood
     act(() => result.current.speak("Neutral.", "philosopher", { mood: "neutral" }));
+    act(() => { vi.advanceTimersByTime(10); });
     const neutralPitch = lastUtterance?.pitch ?? 0;
     const neutralRate = lastUtterance?.rate ?? 0;
 
-    // Speak with confident mood
     act(() => result.current.speak("Confident.", "philosopher", { mood: "confident" }));
+    act(() => { vi.advanceTimersByTime(10); });
     const confidentRate = lastUtterance?.rate ?? 0;
 
-    // At least one parameter should differ
     expect(confidentRate !== neutralRate || lastUtterance?.pitch !== neutralPitch).toBe(true);
   });
 
@@ -677,6 +653,7 @@ describe("voice engine — mood options", () => {
     const { renderHook, useVoiceEngine } = await getHook();
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("Nervous.", "trickster", { mood: "nervous" }));
+    act(() => { vi.advanceTimersByTime(10); });
     expect(mockSpeak).toHaveBeenCalled();
   });
 
@@ -685,6 +662,7 @@ describe("voice engine — mood options", () => {
     const { renderHook, useVoiceEngine } = await getHook();
     const { result } = renderHook(() => useVoiceEngine());
     act(() => result.current.speak("Focused.", "general", { mood: "focused" }));
+    act(() => { vi.advanceTimersByTime(10); });
     expect(mockSpeak).toHaveBeenCalled();
   });
 });
@@ -706,14 +684,15 @@ describe("voice engine — archetype differentiation", () => {
     const { result } = renderHook(() => useVoiceEngine());
 
     act(() => result.current.speak("Test.", "philosopher"));
+    act(() => { vi.advanceTimersByTime(10); });
     const philosopherPitch = lastUtterance?.pitch ?? 0;
     const philosopherRate = lastUtterance?.rate ?? 0;
 
     act(() => result.current.speak("Test.", "tactician"));
+    act(() => { vi.advanceTimersByTime(10); });
     const tacticianPitch = lastUtterance?.pitch ?? 0;
     const tacticianRate = lastUtterance?.rate ?? 0;
 
-    // Philosopher and Tactician should have different params
     expect(
       philosopherPitch !== tacticianPitch || philosopherRate !== tacticianRate
     ).toBe(true);

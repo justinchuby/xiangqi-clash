@@ -250,7 +250,12 @@ export function useVoiceEngine(): UseVoiceEngineReturn {
           processQueue(sideOffset);
         }, silenceMs);
       } else {
-        processQueue(sideOffset);
+        // Chrome drops speak() calls in the same tick as cancel() ~50% of the time.
+        // 10ms delay ensures the cancel completes before new speech starts.
+        silenceTimerRef.current = setTimeout(() => {
+          silenceTimerRef.current = null;
+          processQueue(sideOffset);
+        }, 10);
       }
     },
     [cancelAll, processQueue],
@@ -278,7 +283,11 @@ export function useVoiceEngine(): UseVoiceEngineReturn {
       // Single segment, no cadence splitting for short announcements
       segmentQueueRef.current = [{ text, preDelayMs: 0 }];
       setIsSpeaking(true);
-      processQueue();
+      // Chrome cancel-then-speak same-tick workaround
+      silenceTimerRef.current = setTimeout(() => {
+        silenceTimerRef.current = null;
+        processQueue();
+      }, 10);
     },
     [cancelAll, processQueue],
   );
@@ -296,7 +305,11 @@ export function useVoiceEngine(): UseVoiceEngineReturn {
 
       segmentQueueRef.current = [{ text, preDelayMs: 0 }];
       setIsSpeaking(true);
-      processQueue();
+      // Chrome cancel-then-speak same-tick workaround
+      silenceTimerRef.current = setTimeout(() => {
+        silenceTimerRef.current = null;
+        processQueue();
+      }, 10);
     },
     [cancelAll, processQueue],
   );
