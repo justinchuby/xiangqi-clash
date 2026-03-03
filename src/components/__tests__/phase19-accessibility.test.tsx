@@ -41,13 +41,13 @@ describe("SkipToContent", () => {
     expect(link!.className).toContain("skip-link");
   });
 
-  it("accepts custom targetId and label", () => {
+  it("accepts custom targetId", () => {
     const { container } = render(
-      <SkipToContent targetId="custom-target" label="Jump to content" />,
+      <SkipToContent targetId="custom-target" />,
     );
     const link = container.querySelector('[data-testid="skip-to-content"]') as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe("#custom-target");
-    expect(link.textContent).toBe("Jump to content");
+    expect(link.textContent).toBe("Skip to board");
   });
 });
 
@@ -69,10 +69,18 @@ describe("ScreenReaderAnnouncer", () => {
     expect(el!.getAttribute("aria-live")).toBe("polite");
   });
 
-  it("has role=status", () => {
+  it("has role=status only when polite", () => {
+    // Default (assertive) should NOT have role=status (CR-M3 fix)
     const { container } = render(<ScreenReaderAnnouncer message="test" />);
     const el = container.querySelector('[data-testid="sr-announcer"]');
-    expect(el!.getAttribute("role")).toBe("status");
+    expect(el!.getAttribute("role")).toBeNull();
+
+    cleanup();
+
+    // Polite should have role=status
+    const { container: c2 } = render(<ScreenReaderAnnouncer message="test" politeness="polite" />);
+    const el2 = c2.querySelector('[data-testid="sr-announcer"]');
+    expect(el2!.getAttribute("role")).toBe("status");
   });
 
   it("has aria-atomic=true", () => {

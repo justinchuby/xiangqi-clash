@@ -15,11 +15,15 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { PieceType } from "../types";
 import { FEN_TO_PIECE } from "../types";
 import { parseFen } from "../engine/uci-protocol";
 
 // === Public Types ===
+
+/** Translation function — accepts key + optional interpolation options */
+export type TFn = (key: string, options?: Record<string, string | number>) => string;
 
 export interface BoardCursorPosition {
   file: number; // 0-8
@@ -48,27 +52,22 @@ const INITIAL_POSITION: BoardCursorPosition = { file: 4, rank: 5 };
 const MAX_FILE = 8;
 const MAX_RANK = 9;
 
-/** English piece names for screen reader announcements */
-export const PIECE_NAMES: Record<PieceType, string> = {
-  k: "General",
-  a: "Advisor",
-  b: "Elephant",
-  n: "Horse",
-  r: "Chariot",
-  c: "Cannon",
-  p: "Soldier",
-};
-
 /** File letters for announcements */
 const FILE_LETTERS = "abcdefghi";
 
 // === Helpers ===
+
+/** Get translated piece name for a given side and type */
+export function getPieceName(t: TFn, type: PieceType, side: "red" | "black"): string {
+  return t(`pieces.${side}.${type}`);
+}
 
 /** Build screen-reader announcement for a board position */
 export function buildAnnouncement(
   file: number,
   rank: number,
   fen: string,
+  t: TFn,
 ): string {
   const { board } = parseFen(fen);
   // board[0] = rank 10 (top), board[9] = rank 1 (bottom)
@@ -78,13 +77,14 @@ export function buildAnnouncement(
   const rankNum = rank + 1; // Display as 1-10
 
   if (!fenChar || !FEN_TO_PIECE[fenChar]) {
-    return `Empty at ${fileLetter}${rankNum}`;
+    return t("a11y.emptyAt", { file: fileLetter, rank: rankNum });
   }
 
   const piece = FEN_TO_PIECE[fenChar];
-  const sideName = piece.color === "red" ? "Red" : "Black";
-  const pieceName = PIECE_NAMES[piece.type];
-  return `${sideName} ${pieceName} at ${fileLetter}${rankNum}`;
+  const side: "red" | "black" = piece.color === "red" ? "red" : "black";
+  const sideName = t(`a11y.${side}`);
+  const pieceName = getPieceName(t, piece.type, side);
+  return t("a11y.pieceAt", { side: sideName, piece: pieceName, file: fileLetter, rank: rankNum });
 }
 
 // === Hook ===
@@ -96,6 +96,7 @@ export function useBoardCursor(
   onSquareClick?: (file: number, rank: number) => void,
   onDeselect?: () => void,
 ): UseBoardCursorReturn {
+  const { t } = useTranslation();
   const [cursor, setCursor] = useState<BoardCursorPosition | null>(null);
   const [isKeyboardActive, setIsKeyboardActive] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -124,11 +125,11 @@ export function useBoardCursor(
   // Update announcement when cursor moves
   useEffect(() => {
     if (cursor) {
-      setAnnouncement(buildAnnouncement(cursor.file, cursor.rank, fen));
+      setAnnouncement(buildAnnouncement(cursor.file, cursor.rank, fen, t));
     } else {
       setAnnouncement("");
     }
-  }, [cursor, fen]);
+  }, [cursor, fen, t]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {

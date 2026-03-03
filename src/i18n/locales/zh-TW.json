@@ -161,6 +161,50 @@
     "unavailableTitle": "此瀏覽器不支援語音"
   },
   "a11y": {
-    "skipToBoard": "跳到棋盤"
+    "skipToBoard": "跳到棋盤",
+    "pieceAt": "{{side}}{{piece}} 在 {{file}}{{rank}}",
+    "emptyAt": "{{file}}{{rank}} 空位",
+    "moveTo": "{{side}}走 {{from}} 到 {{to}}",
+    "moveCapture": "吃{{piece}}",
+    "check": "將軍！",
+    "brilliant": "妙著！",
+    "blunder": "敗著！",
+    "gameStarted": "對局開始。",
+    "gamePaused": "對局暫停。",
+    "drawAfter": "和棋，{{reason}}，共 {{count}} 步。",
+    "winAfter": "{{side}}獲勝，{{reason}}，共 {{count}} 步。",
+    "red": "紅方",
+    "black": "黑方",
+    "reason": {
+      "checkmate": "將殺",
+      "stalemate": "困斃",
+      "repetition": "重複局面",
+      "insufficient_material": "子力不足",
+      "timeout": "超時"
+    },
+    "toggleHighContrast": "切換高對比度",
+    "highContrast": "高對比度",
+    "toggleColorBlind": "切換色盲模式",
+    "colorBlind": "色盲模式"
+  },
+  "pieces": {
+    "red": {
+      "k": "帥",
+      "a": "仕",
+      "b": "相",
+      "n": "馬",
+      "r": "車",
+      "c": "炮",
+      "p": "兵"
+    },
+    "black": {
+      "k": "將",
+      "a": "士",
+      "b": "象",
+      "n": "馬",
+      "r": "車",
+      "c": "砲",
+      "p": "卒"
+    }
   }
 }

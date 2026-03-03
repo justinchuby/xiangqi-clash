@@ -6,57 +6,65 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
+import i18n from "../../i18n";
 import {
   useBoardCursor,
   buildAnnouncement,
-  PIECE_NAMES,
+  getPieceName,
 } from "../useBoardCursor";
 import { STARTING_FEN } from "../../types";
+
+const t = i18n.t.bind(i18n);
 
 // === buildAnnouncement tests ===
 
 describe("buildAnnouncement", () => {
   it("announces empty square", () => {
     // d5 (file=3, rank=4) is empty in starting position
-    const result = buildAnnouncement(3, 4, STARTING_FEN);
+    const result = buildAnnouncement(3, 4, STARTING_FEN, t);
     expect(result).toBe("Empty at d5");
   });
 
   it("announces Red piece", () => {
     // Red Chariot at a1 (file=0, rank=0)
-    const result = buildAnnouncement(0, 0, STARTING_FEN);
+    const result = buildAnnouncement(0, 0, STARTING_FEN, t);
     expect(result).toBe("Red Chariot at a1");
   });
 
   it("announces Black piece", () => {
     // Black Chariot at a10 (file=0, rank=9)
-    const result = buildAnnouncement(0, 9, STARTING_FEN);
+    const result = buildAnnouncement(0, 9, STARTING_FEN, t);
     expect(result).toBe("Black Chariot at a10");
   });
 
   it("announces Red General at e1", () => {
     // Red General at e1 (file=4, rank=0)
-    const result = buildAnnouncement(4, 0, STARTING_FEN);
+    const result = buildAnnouncement(4, 0, STARTING_FEN, t);
     expect(result).toBe("Red General at e1");
   });
 
   it("announces Black Cannon at b8", () => {
     // Black Cannon at b8 (file=1, rank=7)
-    const result = buildAnnouncement(1, 7, STARTING_FEN);
+    const result = buildAnnouncement(1, 7, STARTING_FEN, t);
     expect(result).toBe("Black Cannon at b8");
   });
 });
 
-describe("PIECE_NAMES", () => {
-  it("has all 7 piece types", () => {
-    expect(Object.keys(PIECE_NAMES)).toHaveLength(7);
-    expect(PIECE_NAMES.k).toBe("General");
-    expect(PIECE_NAMES.a).toBe("Advisor");
-    expect(PIECE_NAMES.b).toBe("Elephant");
-    expect(PIECE_NAMES.n).toBe("Horse");
-    expect(PIECE_NAMES.r).toBe("Chariot");
-    expect(PIECE_NAMES.c).toBe("Cannon");
-    expect(PIECE_NAMES.p).toBe("Soldier");
+describe("getPieceName", () => {
+  it("returns all 7 piece types for red", () => {
+    expect(getPieceName(t, "k", "red")).toBe("General");
+    expect(getPieceName(t, "a", "red")).toBe("Advisor");
+    expect(getPieceName(t, "b", "red")).toBe("Elephant");
+    expect(getPieceName(t, "n", "red")).toBe("Horse");
+    expect(getPieceName(t, "r", "red")).toBe("Chariot");
+    expect(getPieceName(t, "c", "red")).toBe("Cannon");
+    expect(getPieceName(t, "p", "red")).toBe("Soldier");
+  });
+
+  it("returns all 7 piece types for black", () => {
+    expect(getPieceName(t, "k", "black")).toBe("General");
+    expect(getPieceName(t, "r", "black")).toBe("Chariot");
+    expect(getPieceName(t, "p", "black")).toBe("Soldier");
   });
 });
 

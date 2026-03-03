@@ -161,6 +161,50 @@
     "unavailableTitle": "Voice narration requires a browser with Web Speech API support (try Chrome or Edge)"
   },
   "a11y": {
-    "skipToBoard": "Skip to board"
+    "skipToBoard": "Skip to board",
+    "pieceAt": "{{side}} {{piece}} at {{file}}{{rank}}",
+    "emptyAt": "Empty at {{file}}{{rank}}",
+    "moveTo": "{{side}} moves {{from}} to {{to}}",
+    "moveCapture": "captures {{piece}}",
+    "check": "Check!",
+    "brilliant": "Brilliant move!",
+    "blunder": "Blunder!",
+    "gameStarted": "Game started.",
+    "gamePaused": "Game paused.",
+    "drawAfter": "Game drawn by {{reason}} after {{count}} moves.",
+    "winAfter": "{{side}} wins by {{reason}} after {{count}} moves.",
+    "red": "Red",
+    "black": "Black",
+    "reason": {
+      "checkmate": "checkmate",
+      "stalemate": "stalemate",
+      "repetition": "repetition",
+      "insufficient_material": "insufficient material",
+      "timeout": "timeout"
+    },
+    "toggleHighContrast": "Toggle high contrast",
+    "highContrast": "High contrast",
+    "toggleColorBlind": "Toggle color-blind mode",
+    "colorBlind": "Color-blind mode"
+  },
+  "pieces": {
+    "red": {
+      "k": "General",
+      "a": "Advisor",
+      "b": "Elephant",
+      "n": "Horse",
+      "r": "Chariot",
+      "c": "Cannon",
+      "p": "Soldier"
+    },
+    "black": {
+      "k": "General",
+      "a": "Advisor",
+      "b": "Elephant",
+      "n": "Horse",
+      "r": "Chariot",
+      "c": "Cannon",
+      "p": "Soldier"
+    }
   }
 }
