@@ -13,7 +13,7 @@
  * - TournamentConfig edge cases
  */
 
-import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
@@ -24,12 +24,9 @@ import {
   computePlacements,
   TOURNAMENT_STALE_MS,
   COIN_FLIP_MIN_DURATION_MS,
-  TOURNAMENT_STATE_KEY,
-  TOURNAMENT_PREFS_KEY,
   PLACEMENT_MEDALS,
   type TournamentConfig,
   type TournamentState,
-  type TournamentMatch,
   type MatchResult,
 } from "../../data/tournament-types";
 import type { ArchetypeId } from "../../archetypes";

@@ -8,11 +8,14 @@
 import { ARCHETYPES } from "../archetypes";
 import { ChineseSeal } from "./ChineseSeal";
 import type { MatchId, TournamentState } from "../data/tournament-types";
+import type { RecognizedOpening } from "../data/opening-types";
 
 interface TournamentHeaderProps {
   state: TournamentState;
   /** Callback to show abandon dialog */
   onAbandon: () => void;
+  /** Current opening for compact display during tournament games */
+  opening?: RecognizedOpening | null;
 }
 
 const ROUND_LABELS: Record<MatchId, string> = {
@@ -21,7 +24,7 @@ const ROUND_LABELS: Record<MatchId, string> = {
   final: "Grand Final",
 };
 
-export function TournamentHeader({ state, onAbandon }: TournamentHeaderProps) {
+export function TournamentHeader({ state, onAbandon, opening }: TournamentHeaderProps) {
   const { currentMatch, matches } = state;
   if (!currentMatch) return null;
 
@@ -56,6 +59,16 @@ export function TournamentHeader({ state, onAbandon }: TournamentHeaderProps) {
         <span className="text-[10px] text-[var(--text-tertiary)] font-bold">VS</span>
         <span className="text-xs font-medium text-[var(--text-primary)]">{blackArch.title}</span>
         <ChineseSeal character={blackArch.seal} color={blackArch.auraColor} size={20} />
+        {/* Compact opening name during tournament games */}
+        {opening && (
+          <span
+            className="text-[9px] text-[var(--text-tertiary)] ml-1"
+            data-testid="tournament-opening-name"
+            lang="zh"
+          >
+            📖 {opening.entry.chineseName}
+          </span>
+        )}
       </div>
 
       {/* Right: quit button */}

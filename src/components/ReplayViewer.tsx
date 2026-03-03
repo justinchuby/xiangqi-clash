@@ -20,8 +20,13 @@ import { MoveListPanel } from "./MoveListPanel";
 import { AdvantageChart } from "./AdvantageChart";
 import { MaterialDisplay } from "./MaterialDisplay";
 import { ReplayError } from "./ReplayError";
+import { OpeningBadge } from "./OpeningBadge";
 import { ARCHETYPES, type ArchetypeId } from "../archetypes";
 import type { SoundEvent } from "../hooks/useSoundEngine";
+import { detectOpening } from "../engine/opening-detection";
+import { toRecognizedOpening } from "../data/opening-adapter";
+import { isInBook } from "../engine/opening-detection";
+import type { RecognizedOpening } from "../data/opening-types";
 
 interface ReplayViewerProps {
   replay: GameReplay | null;
@@ -250,6 +255,32 @@ export function ReplayViewer({ replay, error, onBack, playSound }: ReplayViewerP
       ? `Draw by ${replay.result.reason}`
       : `${replay.result.winner === "red" ? redName : blackName} wins by ${replay.result.reason}`;
 
+  // === Opening detection for replay (SC#41) ===
+  // Detect opening from the full move history, then compute badge visibility based on currentMove
+  const replayOpening = (() => {
+    const allUcci = replay.moves.map(m => m.ucci);
+    const detected = detectOpening(allUcci);
+    if (!detected) return null;
+    return toRecognizedOpening(detected, detected.matchDepth);
+  })();
+
+  // Show badge only when replay reaches the detection point
+  const replayOpeningForBadge: RecognizedOpening | null =
+    replayOpening && currentMove >= replayOpening.detectedAtMove
+      ? replayOpening
+      : null;
+  void replayOpeningForBadge; // TODO: wire into JSX (Dev B WIP)
+
+  // Book departure move for MoveListPanel boundary marker
+  const replayBookDeparture = (() => {
+    const allUcci = replay.moves.map(m => m.ucci);
+    for (let i = 1; i <= allUcci.length; i++) {
+      if (!isInBook(allUcci.slice(0, i))) return i;
+    }
+    return null;
+  })();
+  void replayBookDeparture; // TODO: wire into MoveListPanel (Dev B WIP)
+
   return (
     <div
       ref={containerRef}
@@ -290,6 +321,13 @@ export function ReplayViewer({ replay, error, onBack, playSound }: ReplayViewerP
             isInteractive={false}
           />
 
+          {/* Opening badge — appears at detection move, hides at move 12 (SC#41) */}
+          <OpeningBadge
+            opening={replayOpeningForBadge}
+            moveCount={currentMove}
+            archetypeId={replay.players.red.archetype}
+          />
+
           <PlaybackControls
             currentMove={currentMove}
             totalMoves={totalMoves}
@@ -313,6 +351,8 @@ export function ReplayViewer({ replay, error, onBack, playSound }: ReplayViewerP
             moves={replay.moves}
             currentMove={currentMove}
             onJumpTo={jumpTo}
+            bookDepartureMove={replayBookDeparture}
+            openingName={replayOpening ? `${replayOpening.entry.name} (${replayOpening.entry.chineseName})` : null}
           />
 
           <AdvantageChart
