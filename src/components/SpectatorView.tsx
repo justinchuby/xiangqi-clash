@@ -7,7 +7,7 @@
  * JoinContextBanner, AdvantageBar, move history.
  */
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { useWatchParty } from "../hooks/useWatchParty";
 import { RoomBar } from "./RoomBar";
 import { ChatPanel } from "./ChatPanel";
@@ -19,6 +19,8 @@ import { ChineseSeal } from "./ChineseSeal";
 import { getArchetype } from "../archetypes";
 import type { SoundEvent } from "../hooks/useSoundEngine";
 
+type MobileTab = "moves" | "chat" | "predict";
+
 export interface SpectatorViewProps {
   roomCode: string;
   onBack: () => void;
@@ -28,7 +30,9 @@ export interface SpectatorViewProps {
 
 export function SpectatorView({ roomCode, onBack, displayName, playSound }: SpectatorViewProps) {
   const [showBanner] = useState(true);
+  const [mobileTab, setMobileTab] = useState<MobileTab>("moves");
   const prevMoveCountRef = useRef(0);
+  const moveListEndRef = useRef<HTMLDivElement>(null);
 
   const party = useWatchParty({
     roomCode,
@@ -48,9 +52,16 @@ export function SpectatorView({ roomCode, onBack, displayName, playSound }: Spec
     prevMoveCountRef.current = lastMoveCount;
   }
 
+  // Auto-scroll move list on new moves (SC #19b)
+  useEffect(() => {
+    if (typeof moveListEndRef.current?.scrollIntoView === "function") {
+      moveListEndRef.current.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [gameState?.moveCount]);
+
   // Copy room link
   const handleCopyLink = useCallback(() => {
-    const url = `${window.location.origin}${window.location.pathname}#/room/${roomCode}`;
+    const url = `${window.location.origin}${window.location.pathname}#/watch/${roomCode}`;
     try { navigator.clipboard?.writeText(url); } catch { /* ignore */ }
   }, [roomCode]);
 
@@ -142,8 +153,26 @@ export function SpectatorView({ roomCode, onBack, displayName, playSound }: Spec
           </div>
         </div>
 
-        {/* Sidebar: eval bar + move list */}
-        <div className="flex flex-col flex-1 min-w-0">
+        {/* Mobile tabs (SC #18b) — visible only on small screens */}
+        <div className="flex md:hidden border-b border-[var(--border-subtle)]" data-testid="mobile-tabs">
+          {(["moves", "chat", "predict"] as MobileTab[]).map(tab => (
+            <button
+              key={tab}
+              onClick={() => setMobileTab(tab)}
+              className={`flex-1 py-2 text-xs font-medium text-center cursor-pointer transition-colors ${
+                mobileTab === tab
+                  ? "text-[var(--text-primary)] border-b-2 border-[var(--accent-primary)]"
+                  : "text-[var(--text-tertiary)]"
+              }`}
+              data-testid={`mobile-tab-${tab}`}
+            >
+              {tab === "moves" ? "Moves" : tab === "chat" ? "Chat" : "Predict"}
+            </button>
+          ))}
+        </div>
+
+        {/* Desktop: sidebar (eval + move list) — hidden on mobile unless "moves" tab active */}
+        <div className={`flex-col flex-1 min-w-0 ${mobileTab === "moves" ? "flex" : "hidden md:flex"}`}>
           {/* Advantage bar */}
           <div className="px-4 py-2">
             <AdvantageBar
@@ -176,6 +205,7 @@ export function SpectatorView({ roomCode, onBack, displayName, playSound }: Spec
                     )}
                   </div>
                 ))}
+                <div ref={moveListEndRef} />
               </div>
             )}
           </div>
@@ -195,8 +225,10 @@ export function SpectatorView({ roomCode, onBack, displayName, playSound }: Spec
           )}
         </div>
 
-        {/* Chat panel (fixed 260px width on desktop) */}
-        <div className="w-full md:w-[260px] flex-shrink-0 border-l border-[var(--border-subtle)] bg-[var(--bg-primary)]">
+        {/* Chat panel — on desktop: fixed 260px right column. On mobile: shown when chat/predict tab active */}
+        <div className={`md:w-[260px] flex-shrink-0 border-l border-[var(--border-subtle)] bg-[var(--bg-primary)] ${
+          mobileTab === "chat" || mobileTab === "predict" ? "flex flex-col" : "hidden md:flex md:flex-col"
+        }`}>
           <ChatPanel
             messages={chat}
             prediction={prediction}
@@ -205,6 +237,7 @@ export function SpectatorView({ roomCode, onBack, displayName, playSound }: Spec
             onSendEmoji={party.sendEmoji}
             chatCooldown={party.chatCooldown}
             isConnected={connectionState === "connected"}
+            showPrediction={mobileTab !== "chat"}
           />
         </div>
       </div>

@@ -365,6 +365,21 @@ describe("PredictionPanel", () => {
     render(<PredictionPanel prediction={pred} onPredict={vi.fn()} />);
     expect(screen.getByText("Result")).toBeInTheDocument();
   });
+
+  it("applies glow box-shadow on correct option at reveal (SC #47)", async () => {
+    vi.useFakeTimers();
+    const pred = makePrediction({
+      choice: "red",
+      locked: true,
+      result: { winner: "red", correct: true },
+    });
+    render(<PredictionPanel prediction={pred} onPredict={vi.fn()} />);
+    await act(async () => { vi.advanceTimersByTime(4000); });
+    const redBtn = screen.getByTestId("predict-red");
+    expect(redBtn.getAttribute("data-correct")).toBe("true");
+    expect(redBtn.style.boxShadow).toContain("12px");
+    vi.useRealTimers();
+  });
 });
 
 // === EmojiReactions component tests ===
@@ -637,6 +652,29 @@ describe("SpectatorView", () => {
     render(<SpectatorView roomCode="CLOSED" onBack={vi.fn()} />);
     await waitFor(() => expect(screen.getByTestId("spectator-error")).toBeInTheDocument());
     expect(screen.getByText("This room has been closed.")).toBeInTheDocument();
+  });
+
+  it("renders mobile tab bar", async () => {
+    createMockWS("message", makeRoomState());
+    render(<SpectatorView roomCode="TAB" onBack={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId("spectator-view")).toBeInTheDocument());
+    expect(screen.getByTestId("mobile-tabs")).toBeInTheDocument();
+    expect(screen.getByTestId("mobile-tab-moves")).toBeInTheDocument();
+    expect(screen.getByTestId("mobile-tab-chat")).toBeInTheDocument();
+    expect(screen.getByTestId("mobile-tab-predict")).toBeInTheDocument();
+  });
+
+  it("mobile tab switches active tab styling", async () => {
+    createMockWS("message", makeRoomState());
+    render(<SpectatorView roomCode="TAB2" onBack={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId("spectator-view")).toBeInTheDocument());
+    // "Moves" tab is active by default
+    expect(screen.getByTestId("mobile-tab-moves").className).toContain("border-b-2");
+    expect(screen.getByTestId("mobile-tab-chat").className).not.toContain("border-b-2");
+    // Click chat tab
+    fireEvent.click(screen.getByTestId("mobile-tab-chat"));
+    expect(screen.getByTestId("mobile-tab-chat").className).toContain("border-b-2");
+    expect(screen.getByTestId("mobile-tab-moves").className).not.toContain("border-b-2");
   });
 });
 

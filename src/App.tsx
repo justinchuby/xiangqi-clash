@@ -113,8 +113,8 @@ function App() {
       setLeaderboardMode(true);
     } else if (hash === "#/gallery") {
       setGalleryMode(true);
-    } else if (hash.startsWith("#/room/")) {
-      const code = hash.slice("#/room/".length);
+    } else if (hash.startsWith("#/watch/")) {
+      const code = hash.slice("#/watch/".length);
       if (code) {
         setSpectatorMode(true);
         setSpectatorRoomCode(code);
@@ -795,7 +795,7 @@ function App() {
   const handleSpectatorBack = useCallback(() => {
     setSpectatorMode(false);
     setSpectatorRoomCode("");
-    if (window.location.hash.startsWith("#/room/")) {
+    if (window.location.hash.startsWith("#/watch/")) {
       history.replaceState(null, "", window.location.pathname);
     }
   }, []);
@@ -804,7 +804,7 @@ function App() {
   const handleJoinRoom = useCallback((roomCode: string) => {
     setSpectatorRoomCode(roomCode);
     setSpectatorMode(true);
-    history.pushState(null, "", `#/room/${roomCode}`);
+    history.pushState(null, "", `#/watch/${roomCode}`);
   }, []);
 
   // Auto-dismiss leaderboard toast after 3s

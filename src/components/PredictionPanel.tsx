@@ -70,12 +70,14 @@ export function PredictionPanel({ prediction, onPredict }: PredictionPanelProps)
                 ${isSelected ? "ring-2" : ""}
                 ${isCorrect && result ? "animate-pulse" : ""}
               `}
+              data-correct={isCorrect ? "true" : undefined}
               style={{
                 backgroundColor: `${opt.color}15`,
                 borderColor: isSelected ? opt.color : "transparent",
                 borderWidth: isSelected ? 2 : 1,
                 borderStyle: "solid",
                 opacity: isWrong && isSelected ? 0.5 : 1,
+                boxShadow: isCorrect ? `0 0 12px ${opt.color}80` : undefined,
               }}
               aria-label={`Predict ${opt.label}`}
               data-testid={`predict-${opt.value}`}

@@ -22,11 +22,13 @@ export interface ChatPanelProps {
   onSendEmoji: (emoji: EmojiReaction) => void;
   chatCooldown: number;
   isConnected: boolean;
+  /** Hide prediction panel (mobile "chat" tab separates chat from predict) */
+  showPrediction?: boolean;
 }
 
 export function ChatPanel({
   messages, prediction, onSendChat, onPredict, onSendEmoji,
-  chatCooldown, isConnected,
+  chatCooldown, isConnected, showPrediction = true,
 }: ChatPanelProps) {
   const [input, setInput] = useState("");
   const [sendError, setSendError] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export function ChatPanel({
   return (
     <div className="flex flex-col h-full" data-testid="chat-panel">
       {/* Prediction panel at top */}
-      <PredictionPanel prediction={prediction} onPredict={onPredict} />
+      {showPrediction && <PredictionPanel prediction={prediction} onPredict={onPredict} />}
 
       {/* Emoji reaction bar */}
       <div className="flex gap-1 px-3 py-1.5 border-b border-[var(--border-subtle)]" data-testid="emoji-bar">

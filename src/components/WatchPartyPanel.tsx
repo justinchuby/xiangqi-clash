@@ -56,7 +56,7 @@ export function WatchPartyPanel({
 
   const handleCopyLink = useCallback(() => {
     if (!roomCode) return;
-    const url = `${window.location.origin}${window.location.pathname}#/room/${roomCode}`;
+    const url = `${window.location.origin}${window.location.pathname}#/watch/${roomCode}`;
     try {
       navigator.clipboard?.writeText(url);
       setLinkCopied(true);
