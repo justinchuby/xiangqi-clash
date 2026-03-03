@@ -124,7 +124,7 @@ export interface WSMoveResult {
   confidence: number; // 0.0-1.0
   thinkingTime: number;
   wasRetry: boolean; // true if the move required retries
-  wasFallback: boolean; // true if random legal move was used
+  wasFallback: boolean; // always false — random fallback has been removed
 }
 
 export interface WSRivalMottoToken {

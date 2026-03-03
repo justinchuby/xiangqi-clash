@@ -45,9 +45,6 @@ const SPEED_DELAY: Record<SpeedSetting, number> = {
 /** Maximum moves before declaring a draw */
 const MAX_MOVES = 200;
 
-/** Client-side timeout for server move response (ms) */
-const MOVE_RESPONSE_TIMEOUT = 30_000;
-
 interface UseXiangqiGameOptions {
   speed?: SpeedSetting;
   /** Game mode: spectator (AI vs AI) or play (Human vs AI) */
@@ -158,10 +155,8 @@ export function useXiangqiGame(
   const evalHistoryRef = useRef(evalHistory);
   const gameModeRef = useRef(gameMode);
   const humanSideRef = useRef(humanSide);
-  /** Legal moves for the current position — used for client-side fallback */
+  /** Legal moves for the current position — used for retry on illegal server move */
   const currentLegalMovesRef = useRef<string[]>([]);
-  /** Timer for detecting missing MOVE_RESULT from server */
-  const moveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Ref to break circular dependency: applyMoveToStateSafe → triggerMoveRequest */
   const triggerMoveRequestRef = useRef<() => void>(() => {});
   /** Timer for auto-clearing momentum alert after 2s */
@@ -187,34 +182,9 @@ export function useXiangqiGame(
 
   // === Request Move Helper ===
 
-  /** Pick a random legal move as client-side fallback */
-  const fallbackRandomMove = useCallback(() => {
-    const moves = currentLegalMovesRef.current;
-    if (moves.length === 0) return;
-
-    const randomMove = moves[Math.floor(Math.random() * moves.length)];
-    const player = currentTurnRef.current;
-    console.warn(`Client-side fallback: random move ${randomMove}`);
-
-    // Clear the server timeout
-    if (moveTimeoutRef.current) {
-      clearTimeout(moveTimeoutRef.current);
-      moveTimeoutRef.current = null;
-    }
-
-    applyMoveToStateSafe(
-      randomMove,
-      player,
-      "A move made in haste...",
-      null,
-      0.3,
-      0,
-    );
-  }, []);
-
   /**
    * Apply a move to state with error recovery.
-   * On illegal move: logs error and falls back to random legal move.
+   * On illegal move: logs error and retries from server.
    */
   const applyMoveToStateSafe = useCallback(
     (
@@ -232,33 +202,15 @@ export function useXiangqiGame(
       try {
         moveResult = makeMove(prevFen, ucciMove);
       } catch {
-        // P1 FIX: Illegal move from server — fall back to random legal move
-        console.error(`Illegal move from server: ${ucciMove} — using random fallback`);
-        const moves = currentLegalMovesRef.current;
-        if (moves.length > 0) {
-          const fallback = moves[Math.floor(Math.random() * moves.length)];
-          try {
-            moveResult = makeMove(prevFen, fallback);
-            ucciMove = fallback;
-            commentary = "An unexpected move...";
-            confidence = 0.3;
-          } catch {
-            // Double failure — give up this turn, retry
-            console.error("Double failure: random fallback also illegal");
-            setThinking(null);
-            setDeliberation("");
-            const delay = SPEED_DELAY[speedRef.current];
-            gameLoopTimerRef.current = setTimeout(() => {
-              triggerMoveRequestRef.current();
-            }, delay);
-            return;
-          }
-        } else {
-          // No legal moves — game should be over
-          setThinking(null);
-          setDeliberation("");
-          return;
-        }
+        // Illegal move from server — request a new move (never use random fallback)
+        console.error(`Illegal move from server: ${ucciMove} — requesting retry`);
+        setThinking(null);
+        setDeliberation("");
+        const delay = SPEED_DELAY[speedRef.current];
+        gameLoopTimerRef.current = setTimeout(() => {
+          triggerMoveRequestRef.current();
+        }, delay);
+        return;
       }
 
       const newFen = moveResult.fen;
@@ -398,7 +350,7 @@ export function useXiangqiGame(
       return;
     }
 
-    // Cache legal moves for fallback recovery
+    // Cache legal moves for retry recovery
     currentLegalMovesRef.current = legal;
 
     setThinking({ player, phase: "deliberation" });
@@ -421,15 +373,8 @@ export function useXiangqiGame(
       opponentEvalDelta,
     });
 
-    // P2 FIX: Start client-side timeout for missing MOVE_RESULT
-    if (moveTimeoutRef.current) clearTimeout(moveTimeoutRef.current);
-    moveTimeoutRef.current = setTimeout(() => {
-      if (statusRef.current === "playing" && !isPausedRef.current) {
-        console.warn("Server move response timed out — using client-side fallback");
-        fallbackRandomMove();
-      }
-    }, MOVE_RESPONSE_TIMEOUT);
-  }, [fallbackRandomMove]);
+    // No client-side timeout — wait indefinitely for the server/LLM response
+  }, []);
 
   // Keep ref in sync for use inside applyMoveToStateSafe (breaks circular dep)
   triggerMoveRequestRef.current = triggerMoveRequest;
@@ -447,12 +392,6 @@ export function useXiangqiGame(
           break;
 
         case "MOVE_RESULT": {
-          // Clear the response timeout — server responded
-          if (moveTimeoutRef.current) {
-            clearTimeout(moveTimeoutRef.current);
-            moveTimeoutRef.current = null;
-          }
-
           // Phase 2a: Decision glow (300ms) — mood-colored glow on PlayerCard
           setThinking({ player: msg.player, phase: "decision_glow" });
 
@@ -479,16 +418,19 @@ export function useXiangqiGame(
 
         case "ERROR":
           console.error("Server error:", msg.message);
-          // If we're waiting for a move and get an error, fall back
-          if (moveTimeoutRef.current) {
-            clearTimeout(moveTimeoutRef.current);
-            moveTimeoutRef.current = null;
-            fallbackRandomMove();
+          // Server failed to generate a move — retry after a delay
+          // Never fall back to random/client-side moves
+          if (statusRef.current === "playing" && !isPausedRef.current) {
+            setDeliberation("");
+            const delay = SPEED_DELAY[speedRef.current];
+            gameLoopTimerRef.current = setTimeout(() => {
+              triggerMoveRequestRef.current();
+            }, delay);
           }
           break;
       }
     },
-    [applyMoveToStateSafe, fallbackRandomMove],
+    [applyMoveToStateSafe],
   );
 
   const requestNextMove = useCallback(() => {
@@ -559,10 +501,6 @@ export function useXiangqiGame(
       clearTimeout(gameLoopTimerRef.current);
       gameLoopTimerRef.current = null;
     }
-    if (moveTimeoutRef.current) {
-      clearTimeout(moveTimeoutRef.current);
-      moveTimeoutRef.current = null;
-    }
   }, []);
 
   const resumeGame = useCallback(() => {
@@ -597,10 +535,6 @@ export function useXiangqiGame(
       clearTimeout(gameLoopTimerRef.current);
       gameLoopTimerRef.current = null;
     }
-    if (moveTimeoutRef.current) {
-      clearTimeout(moveTimeoutRef.current);
-      moveTimeoutRef.current = null;
-    }
   }, []);
 
   // === Auto-start effect: trigger first move when game starts ===
@@ -630,7 +564,6 @@ export function useXiangqiGame(
     return () => {
       if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
       if (gameLoopTimerRef.current) { clearTimeout(gameLoopTimerRef.current); gameLoopTimerRef.current = null; }
-      if (moveTimeoutRef.current) { clearTimeout(moveTimeoutRef.current); moveTimeoutRef.current = null; }
     };
   }, []);
 
@@ -642,7 +575,6 @@ export function useXiangqiGame(
     setThinking(null);
     setAwaitingHumanMove(false);
     if (gameLoopTimerRef.current) { clearTimeout(gameLoopTimerRef.current); gameLoopTimerRef.current = null; }
-    if (moveTimeoutRef.current) { clearTimeout(moveTimeoutRef.current); moveTimeoutRef.current = null; }
     if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
   }, []);
 

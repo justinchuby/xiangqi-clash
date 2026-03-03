@@ -25,7 +25,6 @@ import {
   buildRivalMottoPrompt,
 } from "./prompt-templates.js";
 import { isValidArchetypeId } from "./archetype-roster.js";
-import { getFallbackMoveCommentary } from "./fallback-commentary.js";
 
 // === Constants ===
 
@@ -402,7 +401,7 @@ export async function requestMove(
   config: ACPBridgeConfig = DEFAULT_CONFIG,
 ): Promise<ValidatedMoveResult> {
   if (!isACPAvailable()) {
-    return pickRandomMove(request.legalMoves);
+    throw new Error("ACP server is not available — cannot generate move");
   }
 
   const validatedArchetype = isValidArchetypeId(request.archetypeId) ? request.archetypeId : undefined;
@@ -487,8 +486,7 @@ export async function requestMove(
 
       // On timeout/error, check if ACP is still alive
       if (!isACPAvailable()) {
-        console.warn("ACP became unavailable mid-game");
-        return pickRandomMove(request.legalMoves);
+        throw new Error("ACP became unavailable mid-game — cannot generate move");
       }
 
       // Add error context for retry
@@ -501,11 +499,10 @@ export async function requestMove(
     }
   }
 
-  // All retries exhausted — random legal move fallback
-  console.warn(
-    `All ${config.maxRetries + 1} attempts failed for move ${request.moveNumber}. Using random fallback.`,
+  // All retries exhausted — report error (never fall back to random moves)
+  throw new Error(
+    `All ${config.maxRetries + 1} attempts failed for move ${request.moveNumber} — server cannot generate move`,
   );
-  return pickRandomMove(request.legalMoves);
 }
 
 /**
@@ -637,21 +634,7 @@ export function shutdownACPBridge(): void {
 
 // === Internal Helpers ===
 
-/**
- * Pick a random legal move as last-resort fallback.
- */
-function pickRandomMove(legalMoves: string[]): ValidatedMoveResult {
-  const move = legalMoves[Math.floor(Math.random() * legalMoves.length)];
-  return {
-    move: move || "",
-    reasoning: "",
-    confidence: 0.5,
-    commentary: getFallbackMoveCommentary(),
-    wasRetry: false,
-    wasFallback: true,
-    retryCount: 0,
-  };
-}
+// pickRandomMove removed — all moves must come from the real LLM server
 
 /**
  * Parse a JSON response from the LLM, handling common formatting issues.

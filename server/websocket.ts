@@ -308,6 +308,10 @@ async function handleRequestMove(
       wasRetry: result.wasRetry,
       wasFallback: result.wasFallback,
     });
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : "Unknown error";
+    console.error("Move request failed:", errMsg);
+    sendJSON(socket, { type: "ERROR", message: `Move generation failed: ${errMsg}` });
   } finally {
     connectionProcessing.delete(socket);
   }

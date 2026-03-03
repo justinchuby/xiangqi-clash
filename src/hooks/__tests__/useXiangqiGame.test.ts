@@ -113,16 +113,15 @@ describe("game loop state transitions", () => {
 });
 
 describe("game loop error recovery", () => {
-  // These tests verify the game loop constants and fallback logic
+  // These tests verify the game loop constants and retry logic
   // that prevent the game from freezing on server errors
 
-  it("MOVE_RESPONSE_TIMEOUT is defined and reasonable (15-60s)", async () => {
-    // Import the module to verify the constant exists
+  it("module loads without random fallback constants", async () => {
+    // Import the module to verify it loads without MOVE_RESPONSE_TIMEOUT
     const mod = await import("../useXiangqiGame");
     // constructNewFen is exported, which confirms the module loads
     expect(mod.constructNewFen).toBeDefined();
-    // The timeout constant is module-internal, so we test it indirectly
-    // through integration behavior. Here we just verify the module loads.
+    // No client-side timeout — waits indefinitely for server
   });
 
   it("constructNewFen handles edge case: move to same square", () => {
