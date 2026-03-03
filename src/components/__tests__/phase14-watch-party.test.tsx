@@ -468,6 +468,7 @@ describe("JoinContextBanner", () => {
 // Helper: create a mock WebSocket constructor
 function createMockWS(behavior: "open" | "error" | "message", messageData?: unknown) {
   const calledWith: string[] = [];
+  let lastInstance: { send: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> } | null = null;
 
   class MockWebSocket {
     send = vi.fn();
@@ -480,6 +481,7 @@ function createMockWS(behavior: "open" | "error" | "message", messageData?: unkn
 
     constructor(url: string) {
       calledWith.push(url);
+      lastInstance = this;
       const self = this;
       setTimeout(() => {
         if (behavior === "error") {
@@ -488,14 +490,17 @@ function createMockWS(behavior: "open" | "error" | "message", messageData?: unkn
           self.onopen?.(new Event("open"));
         } else if (behavior === "message" && messageData) {
           self.onopen?.(new Event("open"));
-          self.onmessage?.({ data: JSON.stringify(messageData) } as MessageEvent);
+          // Allow JOIN_ROOM to be sent first, then deliver message
+          setTimeout(() => {
+            self.onmessage?.({ data: JSON.stringify(messageData) } as MessageEvent);
+          }, 0);
         }
       }, 0);
     }
   }
 
   vi.stubGlobal("WebSocket", MockWebSocket);
-  return { calledWith };
+  return { calledWith, getInstance: () => lastInstance };
 }
 
 describe("SpectatorView", () => {
@@ -514,10 +519,18 @@ describe("SpectatorView", () => {
     expect(calledWith.some(url => url.includes("/ws/watch/ABC123"))).toBe(true);
   });
 
-  it("passes displayName in WebSocket URL", () => {
-    const { calledWith } = createMockWS("open");
+  // H2: verify JOIN_ROOM is sent on connect
+  it("sends JOIN_ROOM with displayName after connect", async () => {
+    const { getInstance } = createMockWS("open");
     render(<SpectatorView roomCode="ABC" onBack={vi.fn()} displayName="Alice" />);
-    expect(calledWith.some(url => url.includes("name=Alice"))).toBe(true);
+    await waitFor(() => {
+      const ws = getInstance();
+      expect(ws).toBeTruthy();
+      const calls = ws!.send.mock.calls.map((c: unknown[]) => JSON.parse(c[0] as string));
+      expect(calls).toEqual(expect.arrayContaining([
+        expect.objectContaining({ type: "JOIN_ROOM", displayName: "Alice" }),
+      ]));
+    });
   });
 
   it("renders error state on connection failure", async () => {
@@ -541,36 +554,47 @@ describe("SpectatorView", () => {
     expect(onBack).toHaveBeenCalled();
   });
 
-  const makeRoomSync = (overrides: Record<string, unknown> = {}) => ({
-    type: "ROOM_SYNC",
-    room: { roomCode: "TEST", hostName: "Host", spectatorCount: 2, status: "playing", createdAt: Date.now() },
-    gameState: {
-      fen: "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR",
-      moveCount: 10, moveHistory: [],
-      redArchetype: "philosopher", blackArchetype: "tactician",
-      redName: "Red Player", blackName: "Black Player",
-      evaluation: 50, lastMove: null, isCheck: false, status: "playing",
+  // Server wire format: ROOM_STATE with WireRoomGameState shape
+  const makeRoomState = (overrides: Record<string, unknown> = {}) => ({
+    type: "ROOM_STATE",
+    room: {
+      players: {
+        red: { archetype: "philosopher", motto: "", displayName: "Red Player" },
+        black: { archetype: "tactician", motto: "", displayName: "Black Player" },
+      },
+      moves: [],
+      currentFen: "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR",
+      status: "playing",
+      difficulty: "standard",
+      timeControl: "none",
+      startedAt: Date.now(),
     },
     chat: [],
-    prediction: { distribution: { red: 3, black: 2, draw: 1, total: 6 } },
+    predictions: { red: 3, black: 2, draw: 1 },
+    spectatorCount: 2,
     ...overrides,
   });
 
   it("renders SpectatorView with room bar after sync", async () => {
-    createMockWS("message", makeRoomSync());
+    createMockWS("message", makeRoomState());
     render(<SpectatorView roomCode="TEST" onBack={vi.fn()} />);
     await waitFor(() => expect(screen.getByTestId("spectator-view")).toBeInTheDocument());
     expect(screen.getByTestId("room-bar")).toBeInTheDocument();
   });
 
   it("renders board + player names after sync", async () => {
-    createMockWS("message", makeRoomSync({
-      gameState: {
-        fen: "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR",
-        moveCount: 5, moveHistory: [{ move: "b0c2", player: "red", evaluation: 10 }],
-        redArchetype: "general", blackArchetype: "scholar",
-        redName: "General AI", blackName: "Scholar AI",
-        evaluation: 10, lastMove: "b0c2", isCheck: false, status: "playing",
+    createMockWS("message", makeRoomState({
+      room: {
+        players: {
+          red: { archetype: "general", motto: "", displayName: "General AI" },
+          black: { archetype: "scholar", motto: "", displayName: "Scholar AI" },
+        },
+        moves: [{ ucci: "b0c2", fen: "test", side: "red", evaluation: 10, moveNumber: 1, timestamp: Date.now() }],
+        currentFen: "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR",
+        status: "playing",
+        difficulty: "standard",
+        timeControl: "none",
+        startedAt: Date.now(),
       },
     }));
     render(<SpectatorView roomCode="T" onBack={vi.fn()} />);
@@ -580,22 +604,27 @@ describe("SpectatorView", () => {
   });
 
   it("renders chat panel in spectator view", async () => {
-    createMockWS("message", makeRoomSync());
+    createMockWS("message", makeRoomState());
     render(<SpectatorView roomCode="C" onBack={vi.fn()} />);
     await waitFor(() => expect(screen.getByTestId("chat-panel")).toBeInTheDocument());
   });
 
   it("shows game over result", async () => {
-    createMockWS("message", makeRoomSync({
-      room: { roomCode: "GO", hostName: "Host", spectatorCount: 1, status: "game_over", createdAt: Date.now() },
-      gameState: {
-        fen: "test", moveCount: 40, moveHistory: [],
-        redArchetype: "philosopher", blackArchetype: "tactician",
-        redName: "R", blackName: "B",
-        evaluation: 999, lastMove: null, isCheck: false,
+    createMockWS("message", makeRoomState({
+      room: {
+        players: {
+          red: { archetype: "philosopher", motto: "", displayName: "R" },
+          black: { archetype: "tactician", motto: "", displayName: "B" },
+        },
+        moves: [],
+        currentFen: "test",
         status: "game_over",
-        gameResult: { winner: "red", reason: "checkmate" },
+        result: { winner: "red", reason: "checkmate" },
+        difficulty: "standard",
+        timeControl: "none",
+        startedAt: Date.now(),
       },
+      spectatorCount: 1,
     }));
     render(<SpectatorView roomCode="GO" onBack={vi.fn()} />);
     await waitFor(() => expect(screen.getByTestId("spectator-game-over")).toBeInTheDocument());
