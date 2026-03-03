@@ -18,7 +18,7 @@ import { registerSpectatorWS } from "./spectator-ws.js";
 
 const PORT = parseInt(process.env.PORT || "3456", 10);  // default 3456, override with PORT env var
 
-const app = Fastify({ logger: false });
+const app = Fastify({ logger: true });
 
 // Register WebSocket plugin
 await app.register(websocketPlugin);
