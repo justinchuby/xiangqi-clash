@@ -28,8 +28,17 @@ export default defineConfig({
   server: {
     proxy: {
       "/ws": {
-        target: `ws://localhost:${process.env.PORT || 3001}`,
+        target: `http://localhost:${process.env.PORT || 3001}`,
         ws: true,
+        changeOrigin: true,
+      },
+      "/api": {
+        target: `http://localhost:${process.env.PORT || 3001}`,
+        changeOrigin: true,
+      },
+      "/health": {
+        target: `http://localhost:${process.env.PORT || 3001}`,
+        changeOrigin: true,
       },
     },
   },
