@@ -34,6 +34,7 @@ import { ReplayViewer } from "./components/ReplayViewer";
 import { LeaderboardPage } from "./components/LeaderboardPage";
 import { GalleryPage } from "./components/GalleryPage";
 import { SpectatorView } from "./components/SpectatorView";
+import { TournamentView } from "./components/TournamentView";
 import { SharePrompt } from "./components/SharePrompt";
 import { WatchPartyPanel } from "./components/WatchPartyPanel";
 import { useHostRoom } from "./hooks/useHostRoom";
@@ -77,6 +78,9 @@ function App() {
   // === Watch Party state (Phase 14) ===
   const [spectatorMode, setSpectatorMode] = useState(false);
   const [spectatorRoomCode, setSpectatorRoomCode] = useState("");
+
+  // === Tournament state (Phase 15) ===
+  const [tournamentMode, setTournamentMode] = useState(false);
 
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
   const lastUserSideRef = useRef<Side>("red");
@@ -129,6 +133,8 @@ function App() {
         setReplayMode(true);
         setReplayError(true);
       }
+    } else if (hash === "#/tournament") {
+      setTournamentMode(true);
     }
   }, []);
 
@@ -807,6 +813,14 @@ function App() {
     history.pushState(null, "", `#/watch/${roomCode}`);
   }, []);
 
+  /** Exit tournament view (Phase 15) */
+  const handleTournamentBack = useCallback(() => {
+    setTournamentMode(false);
+    if (window.location.hash === "#/tournament") {
+      history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
+
   // Auto-dismiss leaderboard toast after 3s
   useEffect(() => {
     if (!leaderboardToast) return;
@@ -864,6 +878,16 @@ function App() {
       <SpectatorView
         roomCode={spectatorRoomCode}
         onBack={handleSpectatorBack}
+        playSound={sound.playSound}
+      />
+    );
+  }
+
+  // === Tournament mode (Phase 15) ===
+  if (tournamentMode) {
+    return (
+      <TournamentView
+        onBack={handleTournamentBack}
         playSound={sound.playSound}
       />
     );
