@@ -1,7 +1,7 @@
 /**
  * Game controls — speed selector, pause/resume, reset.
  *
- * Ported from Chess Clash with minimal adaptation.
+ * Phase 18: touch-friendly (min-h-[44px] on mobile), speed cycle button on small screens.
  */
 
 import type { SpeedSetting } from "../types";
@@ -15,6 +15,16 @@ export interface GameControlsProps {
   onReset: () => void;
 }
 
+/** Speed cycle order for mobile single-button */
+const SPEED_CYCLE: SpeedSetting[] = ["slow", "medium", "fast"];
+
+/** Speed display labels with emoji */
+const SPEED_LABELS: Record<SpeedSetting, string> = {
+  slow: "🐢 Slow",
+  medium: "🏃 Med",
+  fast: "⚡ Fast",
+};
+
 export function GameControls({
   speed,
   isPaused,
@@ -25,15 +35,21 @@ export function GameControls({
 }: GameControlsProps) {
   if (!isPlaying) return null;
 
+  const cycleSpeed = () => {
+    const idx = SPEED_CYCLE.indexOf(speed);
+    const next = SPEED_CYCLE[(idx + 1) % SPEED_CYCLE.length];
+    onSetSpeed(next);
+  };
+
   return (
-    <div className="flex items-center gap-3">
-      {/* Speed Controls */}
-      <div className="flex gap-1">
-        {(["slow", "medium", "fast"] as SpeedSetting[]).map((s) => (
+    <div className="flex items-center gap-2 sm:gap-3">
+      {/* Speed Controls — desktop: 3 buttons, mobile: single cycle button */}
+      <div className="hidden sm:flex gap-1">
+        {SPEED_CYCLE.map((s) => (
           <button
             key={s}
             onClick={() => onSetSpeed(s)}
-            className={`px-3 py-1 rounded text-xs capitalize cursor-pointer transition-colors ${
+            className={`px-3 py-1 min-h-[44px] rounded text-xs capitalize cursor-pointer transition-colors ${
               speed === s
                 ? "bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--player-red-primary)]"
                 : "bg-[var(--bg-secondary)] text-[var(--text-tertiary)] border border-[var(--border-subtle)] hover:text-[var(--text-secondary)]"
@@ -44,10 +60,20 @@ export function GameControls({
         ))}
       </div>
 
+      {/* Mobile speed cycle button */}
+      <button
+        onClick={cycleSpeed}
+        className="sm:hidden px-3 min-h-[44px] rounded text-xs cursor-pointer transition-colors bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--player-red-primary)]"
+        aria-label={`Speed: ${speed}. Tap to change.`}
+        data-testid="speed-cycle-btn"
+      >
+        {SPEED_LABELS[speed]}
+      </button>
+
       {/* Pause/Resume */}
       <button
         onClick={onTogglePause}
-        className="px-3 py-1 rounded text-xs cursor-pointer bg-[var(--bg-secondary)] text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)]"
+        className="px-3 py-1 min-h-[44px] rounded text-xs cursor-pointer bg-[var(--bg-secondary)] text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)]"
       >
         {isPaused ? "▶ Resume" : "⏸ Pause"}
       </button>
@@ -55,7 +81,7 @@ export function GameControls({
       {/* Reset */}
       <button
         onClick={onReset}
-        className="px-3 py-1 rounded text-xs cursor-pointer bg-[var(--bg-secondary)] text-[var(--text-tertiary)] border border-[var(--border-subtle)] hover:text-[var(--text-secondary)]"
+        className="px-3 py-1 min-h-[44px] rounded text-xs cursor-pointer bg-[var(--bg-secondary)] text-[var(--text-tertiary)] border border-[var(--border-subtle)] hover:text-[var(--text-secondary)]"
       >
         ↻ New Game
       </button>

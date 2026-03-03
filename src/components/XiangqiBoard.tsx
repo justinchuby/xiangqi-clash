@@ -60,6 +60,9 @@ const PADDING = 32;
 /** Entrance animation duration before we stop assigning delays */
 const ENTRANCE_DURATION_MS = 850;
 
+/** Minimum touch target size (WCAG 2.5.8) */
+const MIN_TOUCH_TARGET = 44;
+
 export function XiangqiBoard({
   fen = STARTING_FEN,
   lastMove = null,
@@ -573,6 +576,17 @@ export function XiangqiBoard({
                   }}
                   onClick={() => handleSquareClick(fileIdx, rank)}
                 >
+                  {/* Invisible touch target overlay — ensures 44×44px minimum on mobile (WCAG 2.5.8) */}
+                  {cellW < MIN_TOUCH_TARGET && (
+                    <rect
+                      x={dx - MIN_TOUCH_TARGET / 2}
+                      y={dy - MIN_TOUCH_TARGET / 2}
+                      width={MIN_TOUCH_TARGET}
+                      height={MIN_TOUCH_TARGET}
+                      fill="transparent"
+                      data-testid={`touch-target-${fileIdx}-${rank}`}
+                    />
+                  )}
                   <XiangqiPiece
                     type={piece.type}
                     color={piece.color}

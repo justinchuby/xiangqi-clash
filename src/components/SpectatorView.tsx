@@ -28,8 +28,8 @@ export interface SpectatorViewProps {
   onBack: () => void;
   displayName?: string;
   playSound?: (event: SoundEvent) => void;
-  /** Speak commentary text (voice narration, Phase 17) */
-  speakCommentary?: (text: string) => void;
+  /** Speak commentary text with archetype voice (voice narration, Phase 17/18) */
+  speakCommentary?: (text: string, archetypeId: string) => void;
 }
 
 export function SpectatorView({ roomCode, onBack, displayName, playSound, speakCommentary }: SpectatorViewProps) {
@@ -58,14 +58,17 @@ export function SpectatorView({ roomCode, onBack, displayName, playSound, speakC
     prevMoveCountRef.current = lastMoveCount;
   }, [gameState?.moveCount, gameState?.isCheck, gameState?.moveHistory, playSound]);
 
-  // Voice narration for spectator commentary (Phase 17)
+  // Voice narration for spectator commentary (Phase 17, fixed Phase 18 — use actual archetype)
   useEffect(() => {
     if (!speakCommentary || !gameState?.moveHistory.length) return;
-    const lastMove = gameState.moveHistory[gameState.moveHistory.length - 1];
+    const lastIdx = gameState.moveHistory.length - 1;
+    const lastMove = gameState.moveHistory[lastIdx];
     if (lastMove?.commentary) {
-      speakCommentary(lastMove.commentary);
+      // Even indices = red moves, odd = black
+      const archetypeId = lastIdx % 2 === 0 ? gameState.redArchetype : gameState.blackArchetype;
+      speakCommentary(lastMove.commentary, archetypeId ?? "scholar");
     }
-  }, [gameState?.moveHistory.length, speakCommentary]);
+  }, [gameState?.moveHistory.length, speakCommentary, gameState?.redArchetype, gameState?.blackArchetype]);
 
   // Auto-scroll move list on new moves (SC #19b)
   useEffect(() => {
