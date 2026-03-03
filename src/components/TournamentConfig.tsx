@@ -47,6 +47,7 @@ export function TournamentConfig({ onStart, onBack }: TournamentConfigProps) {
   const [selected, setSelected] = useState<Set<ArchetypeId>>(new Set());
   const [difficulty, setDifficulty] = useState<DifficultyLevel>(savedPrefs.difficulty);
   const [speed, setSpeed] = useState<SpeedSetting>(savedPrefs.speed);
+  const [include3rdPlace, setInclude3rdPlace] = useState(false);
 
   // Save prefs when they change (SC #47)
   useEffect(() => {
@@ -79,6 +80,7 @@ export function TournamentConfig({ onStart, onBack }: TournamentConfigProps) {
       archetypes: selectedArr as [ArchetypeId, ArchetypeId, ArchetypeId, ArchetypeId],
       difficulty,
       speed,
+      include3rdPlace,
     });
   }, [canStart, selectedArr, difficulty, speed, onStart]);
 
@@ -238,6 +240,20 @@ export function TournamentConfig({ onStart, onBack }: TournamentConfigProps) {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* 3rd place match toggle (SC #2) */}
+      <div className="w-full max-w-md mb-6" data-testid="third-place-toggle">
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={include3rdPlace}
+            onChange={(e) => setInclude3rdPlace(e.target.checked)}
+            className="w-4 h-4 accent-[var(--accent-primary)]"
+            data-testid="include-3rd-place"
+          />
+          <span className="text-xs text-[var(--text-secondary)]">Play 3rd place match 🥉</span>
+        </label>
       </div>
 
       {/* Action buttons */}

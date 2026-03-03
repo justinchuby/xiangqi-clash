@@ -31,6 +31,9 @@ import {
   getGameResult,
   getTurn,
 } from "../engine/xiangqi-rules";
+import { detectOpening } from "../engine/opening-detection";
+import type { RecognizedOpening } from "../data/opening-types";
+import { toRecognizedOpening } from "../data/opening-adapter";
 
 /** Speed → delay between moves in ms */
 const SPEED_DELAY: Record<SpeedSetting, number> = {
@@ -97,6 +100,10 @@ interface UseXiangqiGameReturn {
   submitHumanMove: (ucciMove: string) => boolean;
   /** Force game over from external source (e.g., clock timeout) */
   forceGameOver: (result: GameResult) => void;
+  /** Detected opening (null if none recognized yet) — Phase 16 */
+  recognizedOpening: RecognizedOpening | null;
+  /** Move number where game left the opening book (null if still in book) */
+  bookDepartureMove: number | null;
 }
 
 export function useXiangqiGame(
@@ -133,6 +140,10 @@ export function useXiangqiGame(
     playerName?: string;
   } | null>(null);
   const [awaitingHumanMove, setAwaitingHumanMove] = useState(false);
+  /** Currently recognized opening (null if none detected) */
+  const [recognizedOpening, setRecognizedOpening] = useState<RecognizedOpening | null>(null);
+  /** Move number where game left the opening book */
+  const [bookDepartureMove, setBookDepartureMove] = useState<number | null>(null);
 
   // Refs for latest state in callbacks
   const fenRef = useRef(fen);
@@ -159,6 +170,8 @@ export function useXiangqiGame(
   const isSubmittingRef = useRef(false);
   /** Timestamp when human turn began — for measuring human thinking time */
   const humanTurnStartRef = useRef<number>(0);
+  /** Tracks the first move where game leaves opening book */
+  const bookDepartureMoveRef = useRef<number | null>(null);
 
   fenRef.current = fen;
   statusRef.current = status;
@@ -291,6 +304,24 @@ export function useXiangqiGame(
       setIsCheck(moveResult.isCheck);
       setThinking(null);
       setDeliberation("");
+
+      // === Opening detection — run after each move ===
+      const allMoves = [...moveHistoryRef.current.map(r => r.ucci), ucciMove];
+      const detected = detectOpening(allMoves);
+      if (detected) {
+        setRecognizedOpening(prev => {
+          // Only update if deeper match or first detection
+          if (!prev || detected.matchDepth > (prev.detectedAtMove ?? 0)) {
+            return toRecognizedOpening(detected, moveCountRef.current + 1);
+          }
+          return prev;
+        });
+      }
+      // Track book departure: first move where trie has no child
+      if (!detected && bookDepartureMoveRef.current === null && moveCountRef.current > 0) {
+        setBookDepartureMove(moveCountRef.current + 1);
+        bookDepartureMoveRef.current = moveCountRef.current + 1;
+      }
 
       // === Momentum alert — fires for dramatic moves only ===
       const alertTypes: MoveQuality[] = ["brilliant", "great", "mistake", "blunder"];
@@ -510,6 +541,9 @@ export function useXiangqiGame(
     setDeliberation("");
     setMomentumAlert(null);
     setAwaitingHumanMove(false);
+    setRecognizedOpening(null);
+    setBookDepartureMove(null);
+    bookDepartureMoveRef.current = null;
     isSubmittingRef.current = false;
     if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
     setStatus("playing");
@@ -550,6 +584,9 @@ export function useXiangqiGame(
     setDeliberation("");
     setMomentumAlert(null);
     setAwaitingHumanMove(false);
+    setRecognizedOpening(null);
+    setBookDepartureMove(null);
+    bookDepartureMoveRef.current = null;
     isSubmittingRef.current = false;
     currentLegalMovesRef.current = [];
     if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
@@ -633,6 +670,8 @@ export function useXiangqiGame(
     requestNextMove,
     submitHumanMove,
     forceGameOver,
+    recognizedOpening,
+    bookDepartureMove,
   };
 }
 

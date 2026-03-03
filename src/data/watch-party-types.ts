@@ -39,6 +39,12 @@ export interface RoomGameState {
     winner: Side | "draw";
     reason: string;
   };
+  /** Opening detected so far — sent for late-join spectator sync (SC#30, Phase 16) */
+  openingName?: string;
+  /** Chinese opening name for badge display */
+  openingNameCN?: string;
+  /** Opening classification for badge styling */
+  openingClassification?: string;
 }
 
 export interface RoomMove {

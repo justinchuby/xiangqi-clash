@@ -16,6 +16,8 @@ export interface TournamentConfig {
   archetypes: [ArchetypeId, ArchetypeId, ArchetypeId, ArchetypeId];
   difficulty: DifficultyLevel;
   speed: SpeedSetting;
+  /** Enable 3rd place match between semi-final losers (default: false) */
+  include3rdPlace?: boolean;
 }
 
 // === Match types ===

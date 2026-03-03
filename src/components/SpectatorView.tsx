@@ -7,7 +7,7 @@
  * JoinContextBanner, AdvantageBar, move history.
  */
 
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { useWatchParty } from "../hooks/useWatchParty";
 import { RoomBar } from "./RoomBar";
 import { ChatPanel } from "./ChatPanel";
@@ -16,8 +16,10 @@ import { JoinContextBanner } from "./JoinContextBanner";
 import { XiangqiBoard } from "./XiangqiBoard";
 import { AdvantageBar } from "./AdvantageBar";
 import { ChineseSeal } from "./ChineseSeal";
+import { OpeningBadge } from "./OpeningBadge";
 import { getArchetype } from "../archetypes";
 import type { SoundEvent } from "../hooks/useSoundEngine";
+import type { RecognizedOpening, OpeningClassification } from "../data/opening-types";
 
 type MobileTab = "moves" | "chat" | "predict";
 
@@ -66,6 +68,25 @@ export function SpectatorView({ roomCode, onBack, displayName, playSound }: Spec
     const url = `${window.location.origin}${window.location.pathname}#/watch/${roomCode}`;
     try { navigator.clipboard?.writeText(url); } catch { /* ignore */ }
   }, [roomCode]);
+
+  // Build RecognizedOpening from broadcast data for late-join spectators (SC#30)
+  // Must be before early returns to satisfy React hook rules
+  const spectatorOpening: RecognizedOpening | null = useMemo(() => {
+    if (!gameState?.openingName) return null;
+    return {
+      entry: {
+        id: "spectator-opening",
+        name: gameState.openingName,
+        chineseName: gameState.openingNameCN ?? "",
+        classification: (gameState.openingClassification ?? "flexible") as OpeningClassification,
+        flavorText: "",
+        archetypeAffinity: { philosopher: 0.5, tactician: 0.5, scholar: 0.5, trickster: 0.5, general: 0.5 },
+        moves: [],
+      },
+      detectedAtMove: 1,
+      side: "red",
+    };
+  }, [gameState?.openingName, gameState?.openingNameCN, gameState?.openingClassification]);
 
   // === Error / loading states ===
   if (error && !gameState) {
@@ -147,6 +168,16 @@ export function SpectatorView({ roomCode, onBack, displayName, playSound }: Spec
             />
             <EmojiReactions emojis={emojis} />
           </div>
+
+          {/* Opening badge for spectators (SC#30) */}
+          {spectatorOpening && (
+            <OpeningBadge
+              opening={spectatorOpening}
+              moveCount={gameState.moveCount}
+              archetypeId={gameState.redArchetype}
+              compact
+            />
+          )}
 
           {/* Player info - Red (bottom) */}
           <div className="flex items-center gap-2 mt-2">

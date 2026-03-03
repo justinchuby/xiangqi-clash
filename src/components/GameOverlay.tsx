@@ -49,6 +49,8 @@ export interface GameOverlayProps {
   difficulty?: import("../difficulty").DifficultyLevel;
   /** Replay URL for sharing (Phase 11) */
   replayUrl?: string;
+  /** Opening name for game-over summary (SC#39, Phase 16) */
+  openingName?: string;
 }
 
 function formatDuration(seconds: number): string {
@@ -95,6 +97,7 @@ export function GameOverlay({
   clockIsEnabled,
   difficulty,
   replayUrl,
+  openingName,
 }: GameOverlayProps) {
   // Paused overlay
   if (status === "paused") {
@@ -190,6 +193,12 @@ export function GameOverlay({
               <span className="text-[var(--text-tertiary)]">Moves:</span>
               <span className="text-[var(--text-primary)] tabular-nums">{moveCount}</span>
             </div>
+            {openingName && (
+              <div className="flex justify-between mb-1" data-testid="opening-summary">
+                <span className="text-[var(--text-tertiary)]">Opening:</span>
+                <span className="text-[var(--text-primary)] text-xs truncate ml-2">{openingName}</span>
+              </div>
+            )}
             {gameDuration !== null && (
               <div className="flex justify-between mb-1">
                 <span className="text-[var(--text-tertiary)]">Duration:</span>

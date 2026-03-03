@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, lazy } from "react";
 import { useXiangqiGame } from "./hooks/useXiangqiGame";
 import { useWebSocket } from "./hooks/useWebSocket";
 import { getMood } from "./hooks/useMoodState";
@@ -30,17 +30,19 @@ import type { TimeControlConfig } from "./hooks/useChessClock";
 import { loadDifficulty, getDifficultyInfo, type DifficultyLevel } from "./difficulty";
 import { buildReplayData, type ReplayData, replayDataToGameReplay } from "./data/replay-types";
 import { buildReplayUrl, encodeReplay, parseReplayFromHash } from "./data/replay-codec";
-import { ReplayViewer } from "./components/ReplayViewer";
-import { LeaderboardPage } from "./components/LeaderboardPage";
-import { GalleryPage } from "./components/GalleryPage";
-import { SpectatorView } from "./components/SpectatorView";
-import { TournamentView } from "./components/TournamentView";
 import { SharePrompt } from "./components/SharePrompt";
 import { WatchPartyPanel } from "./components/WatchPartyPanel";
 import { useHostRoom } from "./hooks/useHostRoom";
 import { submitGameResult } from "./hooks/useLeaderboard";
 import type { GameSubmission } from "./data/leaderboard-types";
 import type { PlayerConfig, Side, SpeedSetting, WSServerMessage, GameMode } from "./types";
+
+// Lazy-loaded page components (code-splitting — SC #1)
+const ReplayViewer = lazy(() => import("./components/ReplayViewer").then(m => ({ default: m.ReplayViewer })));
+const LeaderboardPage = lazy(() => import("./components/LeaderboardPage").then(m => ({ default: m.LeaderboardPage })));
+const GalleryPage = lazy(() => import("./components/GalleryPage").then(m => ({ default: m.GalleryPage })));
+const SpectatorView = lazy(() => import("./components/SpectatorView").then(m => ({ default: m.SpectatorView })));
+const TournamentView = lazy(() => import("./components/TournamentView").then(m => ({ default: m.TournamentView })));
 
 const DEFAULT_PLAYERS: { red: PlayerConfig; black: PlayerConfig } = {
   red: { name: "Red Champion", motto: "", side: "red" },
@@ -875,46 +877,54 @@ function App() {
   // === Spectator mode (Phase 14) ===
   if (spectatorMode && spectatorRoomCode) {
     return (
-      <SpectatorView
-        roomCode={spectatorRoomCode}
-        onBack={handleSpectatorBack}
-        playSound={sound.playSound}
-      />
+      <Suspense fallback={<div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-tertiary)] text-sm">Loading…</div>}>
+        <SpectatorView
+          roomCode={spectatorRoomCode}
+          onBack={handleSpectatorBack}
+          playSound={sound.playSound}
+        />
+      </Suspense>
     );
   }
 
   // === Tournament mode (Phase 15) ===
   if (tournamentMode) {
     return (
-      <TournamentView
-        onBack={handleTournamentBack}
-        playSound={sound.playSound}
-      />
+      <Suspense fallback={<div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-tertiary)] text-sm">Loading…</div>}>
+        <TournamentView
+          onBack={handleTournamentBack}
+          playSound={sound.playSound}
+        />
+      </Suspense>
     );
   }
 
   // === Gallery mode (Phase 13) ===
   if (galleryMode) {
     return (
-      <GalleryPage
-        onBack={handleGalleryBack}
-        onImportMotto={handleGalleryImport}
-      />
+      <Suspense fallback={<div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-tertiary)] text-sm">Loading…</div>}>
+        <GalleryPage
+          onBack={handleGalleryBack}
+          onImportMotto={handleGalleryImport}
+        />
+      </Suspense>
     );
   }
 
   // === Leaderboard mode (Phase 12) ===
   if (leaderboardMode) {
     return (
-      <LeaderboardPage
-        onBack={handleLeaderboardBack}
-        matchEntries={matchHistory.entries}
-        onReplayClick={(gameId) => {
-          const entry = matchHistory.entries.find((e) => e.id === gameId);
-          if (entry) handleWatchReplay(entry);
-        }}
-        favoriteArchetype={playerProfile.favoriteArchetype}
-      />
+      <Suspense fallback={<div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-tertiary)] text-sm">Loading…</div>}>
+        <LeaderboardPage
+          onBack={handleLeaderboardBack}
+          matchEntries={matchHistory.entries}
+          onReplayClick={(gameId) => {
+            const entry = matchHistory.entries.find((e) => e.id === gameId);
+            if (entry) handleWatchReplay(entry);
+          }}
+          favoriteArchetype={playerProfile.favoriteArchetype}
+        />
+      </Suspense>
     );
   }
 
@@ -922,12 +932,14 @@ function App() {
   if (replayMode) {
     const gameReplay = replayData ? replayDataToGameReplay(replayData) : null;
     return (
-      <ReplayViewer
-        replay={gameReplay}
-        error={replayError}
-        onBack={handleReplayBack}
-        playSound={sound.playSound}
-      />
+      <Suspense fallback={<div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-tertiary)] text-sm">Loading…</div>}>
+        <ReplayViewer
+          replay={gameReplay}
+          error={replayError}
+          onBack={handleReplayBack}
+          playSound={sound.playSound}
+        />
+      </Suspense>
     );
   }
 

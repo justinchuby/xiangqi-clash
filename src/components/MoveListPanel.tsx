@@ -15,6 +15,10 @@ interface MoveListPanelProps {
   moves: ReplayMove[];
   currentMove: number;
   onJumpTo: (moveIndex: number) => void;
+  /** Move number where game left opening book (null if still in book) — Phase 16 */
+  bookDepartureMove?: number | null;
+  /** Opening name for header display — Phase 16 */
+  openingName?: string | null;
 }
 
 /** Format eval as "+12cp" or "-45cp" relative to Red */
@@ -30,7 +34,7 @@ function evalColor(evalCp: number): string {
   return "var(--text-tertiary)";
 }
 
-export function MoveListPanel({ moves, currentMove, onJumpTo }: MoveListPanelProps) {
+export function MoveListPanel({ moves, currentMove, onJumpTo, bookDepartureMove, openingName }: MoveListPanelProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const currentRef = useRef<HTMLDivElement>(null);
 
@@ -60,14 +64,36 @@ export function MoveListPanel({ moves, currentMove, onJumpTo }: MoveListPanelPro
       role="listbox"
       aria-label="Move list"
     >
+      {/* Opening name header — Phase 16 */}
+      {openingName && (
+        <div
+          className="px-2 py-1 text-[10px] text-[var(--text-tertiary)] bg-[var(--bg-secondary)] border-b border-[var(--border-subtle)]"
+          data-testid="opening-header"
+        >
+          📖 {openingName}
+        </div>
+      )}
       {moves.map((move, idx) => {
         const moveNum = idx + 1;
         const isCurrent = moveNum === currentMove;
         const isBlack = idx % 2 === 1;
         const badge = move.quality ? QUALITY_BADGE[move.quality] : null;
+        const showBoundary = bookDepartureMove != null && moveNum === bookDepartureMove;
 
         return (
-          <div
+          <div key={idx}>
+            {/* Opening book departure marker */}
+            {showBoundary && (
+              <div
+                className="flex items-center px-2 py-0.5 text-[9px] text-[var(--text-tertiary)]"
+                data-testid="book-departure-marker"
+              >
+                <div className="flex-1 h-px bg-[var(--border-subtle)] opacity-50" />
+                <span className="px-2">Out of book</span>
+                <div className="flex-1 h-px bg-[var(--border-subtle)] opacity-50" />
+              </div>
+            )}
+            <div
             key={idx}
             ref={isCurrent ? currentRef : undefined}
             className={`flex items-center px-2 py-1 cursor-pointer transition-colors hover:bg-[var(--bg-secondary)] ${
@@ -103,6 +129,7 @@ export function MoveListPanel({ moves, currentMove, onJumpTo }: MoveListPanelPro
                 {badge}
               </span>
             )}
+          </div>
           </div>
         );
       })}
