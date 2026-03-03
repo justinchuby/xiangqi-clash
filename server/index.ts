@@ -9,8 +9,10 @@ import Fastify from "fastify";
 import websocketPlugin from "@fastify/websocket";
 import { initACPBridge, shutdownACPBridge } from "./acp-bridge.js";
 import { handleWSMessage } from "./websocket.js";
+import { registerLeaderboardRoutes, stopCleanupTimer } from "./leaderboard-routes.js";
+import { closeDb } from "./database.js";
 
-const PORT = 3001;
+const PORT = parseInt(process.env.PORT || "3001", 10);  // default 3001, override with PORT env var
 
 const app = Fastify({ logger: false });
 
@@ -38,6 +40,9 @@ app.register(async (fastify) => {
   });
 });
 
+// Register leaderboard REST API routes (Phase 12)
+registerLeaderboardRoutes(app);
+
 // Initialize ACP bridge and start server
 try {
   const acpAvailable = await initACPBridge();
@@ -58,10 +63,14 @@ try {
 // Clean shutdown
 process.on("SIGINT", () => {
   shutdownACPBridge();
+  stopCleanupTimer();
+  closeDb();
   process.exit(0);
 });
 
 process.on("SIGTERM", () => {
   shutdownACPBridge();
+  stopCleanupTimer();
+  closeDb();
   process.exit(0);
 });

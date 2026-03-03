@@ -8,7 +8,7 @@
  * Designer spec: h-24 (96px) desktop, h-20 (80px) mobile. No chart library.
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import type { ReplayMove } from "../data/replay-types";
 import type { MoveQuality } from "../engine/heuristic-eval";
 
@@ -48,6 +48,7 @@ function evalToY(evalCp: number): number {
 
 export function AdvantageChart({ moves, currentMove, onJumpTo }: AdvantageChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const clipId = useId(); // Unique prefix for SVG clipPath IDs (Phase 11 carryover)
   const [tooltip, setTooltip] = useState<{
     x: number;
     y: number;
@@ -157,10 +158,10 @@ export function AdvantageChart({ moves, currentMove, onJumpTo }: AdvantageChartP
       >
         <defs>
           {/* Red advantage gradient fill (above midline) */}
-          <clipPath id="clip-red">
+          <clipPath id={`${clipId}-red`}>
             <rect x={0} y={0} width={W} height={mid} />
           </clipPath>
-          <clipPath id="clip-black">
+          <clipPath id={`${clipId}-black`}>
             <rect x={0} y={mid} width={W} height={mid} />
           </clipPath>
         </defs>
@@ -182,7 +183,7 @@ export function AdvantageChart({ moves, currentMove, onJumpTo }: AdvantageChartP
           points={fillPoints}
           fill="rgba(239, 68, 68, 0.08)"
           stroke="none"
-          clipPath="url(#clip-red)"
+          clipPath={`url(#${clipId}-red)`}
         />
 
         {/* Black fill (below midline) — closed to midline */}
@@ -190,7 +191,7 @@ export function AdvantageChart({ moves, currentMove, onJumpTo }: AdvantageChartP
           points={fillPoints}
           fill="rgba(99, 102, 241, 0.08)"
           stroke="none"
-          clipPath="url(#clip-black)"
+          clipPath={`url(#${clipId}-black)`}
         />
 
         {/* Main polyline */}
