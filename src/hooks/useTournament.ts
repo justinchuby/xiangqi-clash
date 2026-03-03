@@ -79,8 +79,9 @@ export interface UseTournamentResult {
 // === Hook ===
 
 export function useTournament(
-  _options: UseTournamentOptions = {},
+  options: UseTournamentOptions = {},
 ): UseTournamentResult {
+  void options; // reserved for future use
   const [state, setState] = useState<TournamentState | null>(null);
   const [hasSavedTournament, setHasSavedTournament] = useState(false);
   const [savedPrefs, setSavedPrefs] = useState<TournamentPrefs | null>(null);

@@ -26,7 +26,8 @@ export type SoundEvent =
   | "milestone"
   | "gameStart"
   | "tick"
-  | "timeout";
+  | "timeout"
+  | "triumph";
 
 export interface UseSoundEngineReturn {
   /** Play a sound event. No-op if muted or AudioContext unavailable. */
@@ -44,6 +45,7 @@ const STORAGE_KEY = "xiangqi-clash-sound";
 /** Volume per event — establishes the volume hierarchy */
 export const VOLUME: Record<SoundEvent, number> = {
   milestone: 0.8,
+  triumph: 0.85,
   checkmate: 0.7,
   gameStart: 0.6,
   check: 0.6,
@@ -177,6 +179,7 @@ const SYNTH_MAP: Record<
   gameStart: synthGameStart,
   tick: synthTick,
   timeout: synthTimeout,
+  triumph: synthTriumph,
 };
 
 /** Helper: create oscillator → gain → destination, auto-stop after duration */
@@ -317,4 +320,16 @@ function synthTimeout(ctx: AudioContext, dest: AudioNode, t: number, vol: number
   gain.connect(dest);
   osc.start(t);
   osc.stop(t + 0.35);
+}
+
+/** Triumph: 600ms ascending 6-note fanfare C5→E5→G5→C6→E6→G6 — champion crowned */
+function synthTriumph(ctx: AudioContext, dest: AudioNode, t: number, vol: number) {
+  const notes = [523, 659, 784, 1047, 1319, 1568]; // C5→G6 ascending
+  const noteDur = 0.09;
+  for (let i = 0; i < notes.length; i++) {
+    const start = t + i * noteDur;
+    const { gain } = makeOsc(ctx, dest, "sine", notes[i], start, 0.25, vol);
+    gain.gain.setValueAtTime(vol * (0.6 + i * 0.08), start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+  }
 }

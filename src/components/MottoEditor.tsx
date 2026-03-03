@@ -56,6 +56,8 @@ export interface MottoEditorProps {
   onOpenLeaderboard?: () => void;
   /** Open the motto gallery (Phase 13) */
   onOpenGallery?: () => void;
+  /** Open tournament mode (Phase 15) */
+  onOpenTournament?: () => void;
   /** Share motto to gallery (Phase 14 deferral SC #31) */
   onShareMotto?: (text: string, archetype: ArchetypeId) => Promise<boolean>;
   /** Join a Watch Party room as spectator (Phase 14) */
@@ -93,6 +95,7 @@ export function MottoEditor({
   onOpenStats,
   onOpenLeaderboard,
   onOpenGallery,
+  onOpenTournament,
   onShareMotto,
   onJoinRoom,
 }: MottoEditorProps) {
@@ -354,6 +357,16 @@ export function MottoEditor({
               data-testid="gallery-link"
             >
               📜 Gallery
+            </button>
+          )}
+
+          {onOpenTournament && (
+            <button
+              onClick={onOpenTournament}
+              className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer ml-4"
+              data-testid="tournament-link"
+            >
+              🏆 Tournament
             </button>
           )}
 
