@@ -7,6 +7,7 @@
  */
 
 import { useRef, useEffect, useState, useCallback } from "react";
+import { SpeakingIndicator } from "./SpeakingIndicator";
 import type { Side } from "../types";
 
 export interface CommentaryEntry {
@@ -20,9 +21,11 @@ export interface CommentaryEntry {
 
 export interface CommentaryProps {
   entries: CommentaryEntry[];
+  /** Whether voice engine is currently speaking (for indicator) */
+  isSpeaking?: boolean;
 }
 
-export function Commentary({ entries }: CommentaryProps) {
+export function Commentary({ entries, isSpeaking = false }: CommentaryProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isAutoScroll, setIsAutoScroll] = useState(true);
   const [hasNew, setHasNew] = useState(false);
@@ -53,9 +56,16 @@ export function Commentary({ entries }: CommentaryProps) {
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border-subtle)]">
-        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-          Commentary
-        </h3>
+        <div className="flex items-center gap-1.5">
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+            Commentary
+          </h3>
+          {isSpeaking && (
+            <span className="hidden md:inline-flex" data-testid="commentary-speaking-indicator">
+              <SpeakingIndicator size={10} />
+            </span>
+          )}
+        </div>
         <span className="text-xs text-[var(--text-tertiary)]">
           {entries.length}
         </span>

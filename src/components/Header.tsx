@@ -1,8 +1,9 @@
 /**
- * Header — app title + game controls + sound toggle.
+ * Header — app title + game controls + sound toggle + voice toggle.
  */
 
 import { GameControls } from "./GameControls";
+import { VoiceToggle } from "./VoiceToggle";
 import type { SpeedSetting } from "../types";
 
 export interface HeaderProps {
@@ -21,6 +22,16 @@ export interface HeaderProps {
   onToggleMute?: () => void;
   /** Current difficulty level (shown as badge when ≠ standard) */
   difficultyBadge?: string;
+  /** Voice enabled state */
+  isVoiceEnabled?: boolean;
+  /** Voice currently speaking */
+  isVoiceSpeaking?: boolean;
+  /** Voice API available in browser */
+  isVoiceAvailable?: boolean;
+  /** Toggle voice on/off */
+  onToggleVoice?: () => void;
+  /** Called on first voice enable (for toast) */
+  onVoiceFirstEnable?: () => void;
 }
 
 export function Header({
@@ -35,6 +46,11 @@ export function Header({
   isMuted,
   onToggleMute,
   difficultyBadge,
+  isVoiceEnabled = false,
+  isVoiceSpeaking = false,
+  isVoiceAvailable = true,
+  onToggleVoice,
+  onVoiceFirstEnable,
 }: HeaderProps) {
   return (
     <div
@@ -83,6 +99,15 @@ export function Header({
           >
             <span className="text-base">{isMuted ? "🔇" : "🔊"}</span>
           </button>
+        )}
+        {onToggleVoice && (
+          <VoiceToggle
+            isEnabled={isVoiceEnabled}
+            isSpeaking={isVoiceSpeaking}
+            isAvailable={isVoiceAvailable}
+            onToggle={onToggleVoice}
+            onFirstEnable={onVoiceFirstEnable}
+          />
         )}
       </div>
 

@@ -32,19 +32,33 @@ import {
 
 // === Public Types ===
 
+/** Three-state availability: loading → available | unavailable (Designer §3) */
+export type VoiceAvailability = "loading" | "available" | "unavailable";
+
+export interface SpeakOptions {
+  /** Mood affects pitch/rate/volume via mood modifiers */
+  mood?: Mood;
+  /** Dramatic event — adds archetype-scaled silence before speech */
+  dramaticEvent?: DramaticEvent;
+  /** Same-archetype differentiation: offset pitch for red vs black (SC#40) */
+  sideOffset?: "red" | "black" | null;
+}
+
 export interface UseVoiceEngineReturn {
   /** Speak text with archetype voice + mood modifiers + cadence. Cancels current speech. */
-  speak: (text: string, archetypeId: ArchetypeId, mood?: Mood) => void;
+  speak: (text: string, archetypeId: ArchetypeId, options?: SpeakOptions) => void;
   /** Speak with dramatic silence before the text (checkmate, blunder, etc.) */
   speakDramatic: (text: string, archetypeId: ArchetypeId, event: DramaticEvent, mood?: Mood) => void;
   /** Announce detected opening (English name + classification only) */
   speakOpening: (name: string, classification: OpeningClassification, archetypeId: ArchetypeId) => void;
+  /** Play brief archetype voice preview for picker hover */
+  speakPreview: (archetypeId: ArchetypeId) => void;
   /** Whether speech is currently playing */
   isSpeaking: boolean;
   /** Whether voice is enabled (user preference) */
   isVoiceEnabled: boolean;
-  /** Whether Web Speech API is available in this browser */
-  isAvailable: boolean;
+  /** API availability: loading → available | unavailable */
+  availability: VoiceAvailability;
   /** Toggle voice on/off. Persists to localStorage. */
   toggleVoice: () => void;
   /** Cancel any in-progress speech */
@@ -54,6 +68,22 @@ export interface UseVoiceEngineReturn {
 // === Constants ===
 
 const STORAGE_KEY = "xiangqi-clash-voice";
+const VOICES_TIMEOUT_MS = 3000;
+
+/** Same-archetype differentiation: pitch offset per side (SC#40) */
+export const SIDE_PITCH_OFFSET: Record<"red" | "black", number> = {
+  red: 0.04,
+  black: -0.04,
+};
+
+/** Preview phrases per archetype — short, in-character samples */
+export const PREVIEW_PHRASES: Record<ArchetypeId, string> = {
+  philosopher: "All things in balance.",
+  tactician: "I see every path to victory.",
+  scholar: "The classics never fail.",
+  trickster: "Expect the unexpected.",
+  general: "Hold the line. Advance.",
+};
 
 // === Availability Detection ===
 
@@ -69,7 +99,7 @@ export function isSpeechSynthesisAvailable(): boolean {
 // === Hook ===
 
 export function useVoiceEngine(): UseVoiceEngineReturn {
-  const isAvailable = isSpeechSynthesisAvailable();
+  const [availability, setAvailability] = useState<VoiceAvailability>("loading");
 
   const [isVoiceEnabled, setIsVoiceEnabled] = useState(() => {
     try {
@@ -81,12 +111,49 @@ export function useVoiceEngine(): UseVoiceEngineReturn {
 
   const [isSpeaking, setIsSpeaking] = useState(false);
   const isVoiceEnabledRef = useRef(isVoiceEnabled);
+  const availabilityRef = useRef(availability);
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const segmentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const segmentQueueRef = useRef<CadenceSegment[]>([]);
   const currentProfileRef = useRef<VoiceProfile | null>(null);
 
   isVoiceEnabledRef.current = isVoiceEnabled;
+  availabilityRef.current = availability;
+
+  // === Detect availability: loading → available | unavailable (Designer §3) ===
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+      setAvailability("unavailable");
+      return;
+    }
+
+    const synth = window.speechSynthesis;
+
+    // Firefox/Safari have voices immediately; Chrome fires voiceschanged
+    const voices = synth.getVoices();
+    if (voices.length > 0) {
+      setAvailability("available");
+      return;
+    }
+
+    const onVoicesChanged = () => {
+      const v = synth.getVoices();
+      setAvailability(v.length > 0 ? "available" : "unavailable");
+    };
+    synth.addEventListener("voiceschanged", onVoicesChanged);
+
+    // Timeout fallback: if voices never load, mark unavailable
+    const timeout = setTimeout(() => {
+      if (synth.getVoices().length === 0) {
+        setAvailability("unavailable");
+      }
+    }, VOICES_TIMEOUT_MS);
+
+    return () => {
+      synth.removeEventListener("voiceschanged", onVoicesChanged);
+      clearTimeout(timeout);
+    };
+  }, []);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -107,22 +174,27 @@ export function useVoiceEngine(): UseVoiceEngineReturn {
       segmentTimerRef.current = null;
     }
     segmentQueueRef.current = [];
-    if (isAvailable) {
+    if (availabilityRef.current === "available") {
       window.speechSynthesis.cancel();
     }
     setIsSpeaking(false);
-  }, [isAvailable]);
+  }, []);
 
-  /** Speak a single text segment with the given voice profile */
+  /** Speak a single text segment with the given voice profile + optional side offset (SC#40) */
   const speakSegment = useCallback(
-    (text: string, profile: VoiceProfile, onEnd?: () => void) => {
-      if (!isAvailable) return;
+    (text: string, profile: VoiceProfile, sideOffset: "red" | "black" | null = null, onEnd?: () => void) => {
+      if (availabilityRef.current !== "available") return;
 
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.pitch = profile.pitch;
+      utterance.pitch = profile.pitch + (sideOffset ? SIDE_PITCH_OFFSET[sideOffset] : 0);
       utterance.rate = profile.rate;
       utterance.volume = profile.volume;
       utterance.lang = "en-US";
+
+      // Pick first available en voice
+      const voices = window.speechSynthesis.getVoices();
+      const enVoice = voices.find((v) => v.lang.startsWith("en"));
+      if (enVoice) utterance.voice = enVoice;
 
       utterance.onend = () => {
         onEnd?.();
@@ -133,7 +205,7 @@ export function useVoiceEngine(): UseVoiceEngineReturn {
 
       window.speechSynthesis.speak(utterance);
     },
-    [isAvailable],
+    [],
   );
 
   /** Process the segment queue: speak segments with inter-segment pauses */
