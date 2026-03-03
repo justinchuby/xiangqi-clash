@@ -52,6 +52,19 @@ describe("opening book database", () => {
     expect(ids.size).toBe(OPENINGS.length);
   });
 
+  it("has unique move sequences (no trie collisions)", () => {
+    const seen = new Map<string, string>();
+    const duplicates: string[] = [];
+    for (const entry of OPENINGS) {
+      const key = JSON.stringify(entry.moves);
+      if (seen.has(key)) {
+        duplicates.push(`${seen.get(key)} vs ${entry.id}: ${key}`);
+      }
+      seen.set(key, entry.id);
+    }
+    expect(duplicates).toEqual([]);
+  });
+
   it("has valid classifications", () => {
     const valid = new Set(["aggressive", "positional", "defensive", "flexible", "unorthodox"]);
     for (const entry of OPENINGS) {
