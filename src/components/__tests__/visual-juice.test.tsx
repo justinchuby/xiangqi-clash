@@ -257,7 +257,6 @@ describe("CSS keyframes for visual juice", () => {
   let css: string;
   beforeAll(async () => {
     // Dynamic import avoids vite build analyzing this as a browser dependency
-    // @ts-expect-error -- node:fs is available in Vitest but not in browser builds
     const fs = await import("node:fs");
     css = fs.readFileSync("src/index.css", "utf-8");
   });

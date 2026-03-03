@@ -133,8 +133,12 @@ function App() {
   }, []);
 
   // === WebSocket ===
+  const hostRoomHandlerRef = useRef<((msg: Record<string, unknown>) => boolean) | null>(null);
   const ws = useWebSocket({
     onMessage: useCallback((msg: WSServerMessage) => {
+      // Let hostRoom handle room-related messages first
+      if (hostRoomHandlerRef.current?.(msg as unknown as Record<string, unknown>)) return;
+
       switch (msg.type) {
         case "HELLO_ACK":
           setAcpAvailable(msg.acpAvailable);
@@ -155,6 +159,14 @@ function App() {
       console.log(`WebSocket ${connected ? "connected" : "disconnected"}`);
     }, []),
   });
+
+  // === Host Room (Phase 14 Watch Party) ===
+  const hostRoom = useHostRoom({
+    sendWs: ws.send as unknown as (msg: Record<string, unknown>) => void,
+    isConnected: ws.isConnected,
+  });
+  // Wire the handler ref
+  hostRoomHandlerRef.current = hostRoom.handleMessage;
 
   // === Game loop ===
   const game = useXiangqiGame({
@@ -788,6 +800,13 @@ function App() {
     }
   }, []);
 
+  /** Join a watch party room as spectator (from landing page) */
+  const handleJoinRoom = useCallback((roomCode: string) => {
+    setSpectatorRoomCode(roomCode);
+    setSpectatorMode(true);
+    history.pushState(null, "", `#/room/${roomCode}`);
+  }, []);
+
   // Auto-dismiss leaderboard toast after 3s
   useEffect(() => {
     if (!leaderboardToast) return;
@@ -908,6 +927,7 @@ function App() {
           onOpenLeaderboard={handleOpenLeaderboard}
           onOpenGallery={handleOpenGallery}
           onShareMotto={handleShareMotto}
+          onJoinRoom={handleJoinRoom}
         />
         <StatsOverlay
           isOpen={showStats}
@@ -1174,6 +1194,20 @@ function App() {
             style={{ background: "var(--bg-secondary)" }}
           >
             <MoveHistory moves={game.moveHistory} />
+          </div>
+          {/* Watch Party Panel (Phase 14) */}
+          <div
+            className="flex-shrink-0 overflow-hidden rounded-lg"
+            style={{ background: "var(--bg-secondary)" }}
+          >
+            <WatchPartyPanel
+              isActive={hostRoom.isActive}
+              roomCode={hostRoom.roomCode}
+              spectatorCount={hostRoom.spectatorCount}
+              chatMessages={hostRoom.chatMessages}
+              onCreateRoom={hostRoom.createRoom}
+              onCloseRoom={hostRoom.closeRoom}
+            />
           </div>
         </div>
       }

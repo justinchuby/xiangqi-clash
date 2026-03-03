@@ -133,12 +133,26 @@ export function useLeaderboard(
     };
   }, [enabled, fetchRankings, fetchRecent]);
 
-  // 30s auto-poll for recent games
+  // 30s auto-poll for recent games (pauses when tab hidden — SC #45)
   useEffect(() => {
     if (!enabled) return;
-    pollRef.current = setInterval(fetchRecent, RECENT_POLL_INTERVAL);
+
+    const startPoll = () => {
+      pollRef.current = setInterval(fetchRecent, RECENT_POLL_INTERVAL);
+    };
+    const stopPoll = () => {
+      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) stopPoll();
+      else { fetchRecent(); startPoll(); }
+    };
+
+    startPoll();
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
+      stopPoll();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [enabled, fetchRecent]);
 

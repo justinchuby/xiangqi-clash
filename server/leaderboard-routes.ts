@@ -15,6 +15,7 @@ import {
   getLeaderboard,
   getMatchups,
   getRecentGames,
+  getArchetypeByDifficulty,
   type GameSubmission,
 } from "./database.js";
 import { checkRateLimit, cleanupRateLimits } from "./rate-limiter.js";
@@ -180,6 +181,23 @@ export function registerLeaderboardRoutes(app: FastifyInstance): void {
       const limit = limitStr ? Math.min(Math.max(1, parseInt(limitStr, 10) || 20), 50) : 20;
       const games = getRecentGames({ mode: mode === "all" ? undefined : mode, limit });
       return reply.send({ games });
+    },
+  );
+
+  // GET /api/leaderboard/:archetype/difficulties — Per-difficulty breakdown
+  app.get(
+    "/api/leaderboard/:archetype/difficulties",
+    async (
+      request: FastifyRequest<{
+        Params: { archetype: string };
+        Querystring: { mode?: string };
+      }>,
+      reply: FastifyReply,
+    ) => {
+      const { archetype } = request.params;
+      const { mode } = request.query;
+      const breakdown = getArchetypeByDifficulty(archetype, mode);
+      return reply.send({ breakdown });
     },
   );
 }

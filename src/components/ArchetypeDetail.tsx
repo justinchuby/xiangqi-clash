@@ -8,12 +8,15 @@
  */
 
 import { getArchetype, ARCHETYPE_IDS } from "../archetypes";
-import type { LeaderboardEntry, MatchupGridResponse } from "../data/leaderboard-types";
+import type { LeaderboardEntry, MatchupGridResponse, DifficultyBreakdownEntry } from "../data/leaderboard-types";
+import { DIFFICULTY_LEVELS } from "../difficulty";
 import { ChineseSeal } from "./ChineseSeal";
 
 export interface ArchetypeDetailProps {
   entry: LeaderboardEntry;
   matchups: MatchupGridResponse | null;
+  /** Per-difficulty breakdown (Phase 14 deferral) */
+  difficultyBreakdown?: DifficultyBreakdownEntry[];
 }
 
 /** WLDBar (reused pattern from StatsOverlay) */
@@ -46,7 +49,7 @@ function rateColor(rate: number): string {
   return "var(--text-primary)";
 }
 
-export function ArchetypeDetail({ entry, matchups }: ArchetypeDetailProps) {
+export function ArchetypeDetail({ entry, matchups, difficultyBreakdown }: ArchetypeDetailProps) {
   const arch = getArchetype(entry.id);
   const total = entry.wins + entry.losses + entry.draws;
   const winRate = total > 0 ? (entry.wins / total) * 100 : 0;
@@ -120,6 +123,40 @@ export function ArchetypeDetail({ entry, matchups }: ArchetypeDetailProps) {
                     />
                   </div>
                 )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Per-Difficulty Breakdown (Phase 14 deferral — 3rd deferral, MUST land) */}
+      {difficultyBreakdown && difficultyBreakdown.length > 0 && (
+        <div className="mb-4" data-testid="difficulty-breakdown">
+          <p className="text-xs font-medium text-[var(--text-tertiary)] uppercase tracking-wider mb-2">
+            By Difficulty
+          </p>
+          {DIFFICULTY_LEVELS.map((dl) => {
+            const entry_ = difficultyBreakdown.find(d => d.difficulty === dl.key);
+            if (!entry_ || entry_.games === 0) return null;
+            return (
+              <div key={dl.key} className="flex items-center gap-2 text-xs mb-1" data-testid={`diff-${dl.key}`}>
+                <span className="w-4 text-center">{dl.emoji}</span>
+                <span className="text-[var(--text-secondary)] w-20">{dl.label}</span>
+                <span
+                  className="font-bold tabular-nums"
+                  style={{ color: rateColor(entry_.winRate) }}
+                >
+                  {Math.round(entry_.winRate)}%
+                </span>
+                <span className="text-[var(--text-tertiary)] tabular-nums">
+                  ({entry_.wins}W {entry_.losses}L {entry_.draws}D)
+                </span>
+                <div className="flex-1 h-1 rounded-full overflow-hidden bg-[var(--bg-tertiary)]">
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${entry_.winRate}%`, background: rateColor(entry_.winRate) }}
+                  />
+                </div>
               </div>
             );
           })}

@@ -8,6 +8,7 @@
  * - '🎉 You called it!' or 'Better luck next time'
  */
 
+import { useState, useEffect, useRef } from "react";
 import type { PredictionState, PredictionChoice } from "../data/watch-party-types";
 
 export interface PredictionPanelProps {
@@ -25,6 +26,22 @@ export function PredictionPanel({ prediction, onPredict }: PredictionPanelProps)
   const { choice, locked, distribution, result } = prediction;
   const totalVotes = distribution.total || 1; // avoid /0
 
+  // Prediction reveal delay — 3-2-1 countdown
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const [showResult, setShowResult] = useState(false);
+  const countdownStarted = useRef(false);
+
+  useEffect(() => {
+    if (!result || countdownStarted.current) return;
+    countdownStarted.current = true;
+    setCountdown(3);
+    const tick = (n: number) => {
+      if (n <= 0) { setCountdown(null); setShowResult(true); return; }
+      setTimeout(() => { setCountdown(n - 1); tick(n - 1); }, 1000);
+    };
+    tick(3);
+  }, [result]);
+
   return (
     <div
       className="px-3 py-2 border-b border-[var(--border-subtle)]"
@@ -39,8 +56,8 @@ export function PredictionPanel({ prediction, onPredict }: PredictionPanelProps)
         {CHOICES.map(opt => {
           const pct = Math.round((distribution[opt.value] / totalVotes) * 100);
           const isSelected = choice === opt.value;
-          const isCorrect = result?.winner === opt.value;
-          const isWrong = result && !isCorrect;
+          const isCorrect = showResult && result?.winner === opt.value;
+          const isWrong = showResult && result && result.winner !== opt.value;
 
           return (
             <button
@@ -58,7 +75,6 @@ export function PredictionPanel({ prediction, onPredict }: PredictionPanelProps)
                 borderColor: isSelected ? opt.color : "transparent",
                 borderWidth: isSelected ? 2 : 1,
                 borderStyle: "solid",
-                ringColor: isSelected ? opt.color : undefined,
                 opacity: isWrong && isSelected ? 0.5 : 1,
               }}
               aria-label={`Predict ${opt.label}`}
@@ -82,7 +98,7 @@ export function PredictionPanel({ prediction, onPredict }: PredictionPanelProps)
                 >
                   {opt.label}
                   {isSelected && " ✓"}
-                  {isCorrect && result && " 🎯"}
+                  {isCorrect && showResult && " 🎯"}
                 </span>
                 <span className="tabular-nums text-[var(--text-tertiary)]">
                   {pct}%
@@ -93,10 +109,21 @@ export function PredictionPanel({ prediction, onPredict }: PredictionPanelProps)
         })}
       </div>
 
-      {/* Result reveal message (SC #47) */}
-      {result && (
+      {/* Countdown before reveal */}
+      {countdown !== null && (
         <div
-          className="mt-2 text-xs text-center animate-fade-in"
+          className="mt-2 text-lg text-center font-bold text-[var(--text-primary)]"
+          data-testid="prediction-countdown"
+          style={{ animation: "fadeIn 200ms ease-out" }}
+        >
+          {countdown}
+        </div>
+      )}
+
+      {/* Result reveal message (SC #47) */}
+      {showResult && result && (
+        <div
+          className="mt-2 text-xs text-center"
           data-testid="prediction-result"
           style={{
             animation: "fadeIn 300ms ease-out",

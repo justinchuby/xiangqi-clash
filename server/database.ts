@@ -299,6 +299,43 @@ export function getMatchups(options?: {
   });
 }
 
+export interface DifficultyBreakdown {
+  difficulty: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  games: number;
+  winRate: number;
+}
+
+/** Get per-difficulty breakdown for a single archetype */
+export function getArchetypeByDifficulty(archetype: string, mode?: string): DifficultyBreakdown[] {
+  const database = getDb();
+  const m = mode || "all";
+  const rows = database
+    .prepare(`
+      SELECT difficulty, SUM(wins) as wins, SUM(losses) as losses, SUM(draws) as draws
+      FROM leaderboard
+      WHERE archetype = @archetype AND mode = @mode AND difficulty != 'all'
+      GROUP BY difficulty
+    `)
+    .all({ archetype, mode: m }) as Array<{
+      difficulty: string; wins: number; losses: number; draws: number;
+    }>;
+
+  return rows.map((row) => {
+    const games = row.wins + row.losses + row.draws;
+    return {
+      difficulty: row.difficulty,
+      wins: row.wins,
+      losses: row.losses,
+      draws: row.draws,
+      games,
+      winRate: games > 0 ? (row.wins / games) * 100 : 0,
+    };
+  });
+}
+
 /** Map raw SQL row (snake_case) to RecentGame (camelCase) */
 function mapRecentGame(row: {
   id: string; red_archetype: string; black_archetype: string;

@@ -12,6 +12,7 @@
 
 import { getArchetype, type ArchetypeId } from "../archetypes";
 import { ChineseSeal } from "./ChineseSeal";
+import { formatTimeAgo } from "../hooks/useLeaderboard";
 import type { GalleryMotto } from "../data/gallery-types";
 
 export interface MottoCardProps {
@@ -47,6 +48,9 @@ export function MottoCard({ motto, onLike, onImport, onFlag }: MottoCardProps) {
           )}
           <span className="ml-auto text-[10px] text-[var(--text-tertiary)]">
             {motto.displayName}
+            {motto.createdAt > 0 && (
+              <span className="ml-1" data-testid="motto-time-ago">· {formatTimeAgo(motto.createdAt)}</span>
+            )}
           </span>
         </div>
 

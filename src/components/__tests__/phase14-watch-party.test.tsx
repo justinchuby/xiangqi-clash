@@ -13,7 +13,7 @@
  * - useWatchParty hook (8)
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, cleanup, fireEvent, screen, waitFor, act } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
@@ -38,7 +38,6 @@ import type {
   ChatMessage,
   PredictionState,
   FloatingEmoji,
-  ConnectionState,
 } from "../../data/watch-party-types";
 
 // === Test helpers ===
@@ -315,35 +314,47 @@ describe("PredictionPanel", () => {
     expect(screen.getByTestId("predict-draw").textContent).toContain("10%");
   });
 
-  it("shows 'You called it!' when prediction is correct (SC #47)", () => {
+  it("shows 'You called it!' when prediction is correct (SC #47)", async () => {
+    vi.useFakeTimers();
     const pred = makePrediction({
       choice: "red",
       locked: true,
       result: { winner: "red", correct: true },
     });
     render(<PredictionPanel prediction={pred} onPredict={vi.fn()} />);
+    // Countdown visible first
+    expect(screen.getByTestId("prediction-countdown")).toBeInTheDocument();
+    // Advance past 3-second countdown
+    await act(async () => { vi.advanceTimersByTime(4000); });
     expect(screen.getByTestId("prediction-result")).toBeInTheDocument();
     expect(screen.getByTestId("prediction-result").textContent).toContain("🎉 You called it!");
+    vi.useRealTimers();
   });
 
-  it("shows 'Better luck next time' when prediction is wrong", () => {
+  it("shows 'Better luck next time' when prediction is wrong", async () => {
+    vi.useFakeTimers();
     const pred = makePrediction({
       choice: "black",
       locked: true,
       result: { winner: "red", correct: false },
     });
     render(<PredictionPanel prediction={pred} onPredict={vi.fn()} />);
+    await act(async () => { vi.advanceTimersByTime(4000); });
     expect(screen.getByTestId("prediction-result").textContent).toContain("Better luck next time");
+    vi.useRealTimers();
   });
 
-  it("shows 🎯 on correct option at reveal", () => {
+  it("shows 🎯 on correct option at reveal", async () => {
+    vi.useFakeTimers();
     const pred = makePrediction({
       choice: "red",
       locked: true,
       result: { winner: "red", correct: true },
     });
     render(<PredictionPanel prediction={pred} onPredict={vi.fn()} />);
+    await act(async () => { vi.advanceTimersByTime(4000); });
     expect(screen.getByTestId("predict-red").textContent).toContain("🎯");
+    vi.useRealTimers();
   });
 
   it("shows 'Result' heading when game is over", () => {
@@ -622,24 +633,30 @@ describe("useWatchParty hook behavior", () => {
     expect(redBar.style.width).toBe("67%");
   });
 
-  it("PredictionPanel shows correct locked state for game-over without user prediction", () => {
+  it("PredictionPanel shows correct locked state for game-over without user prediction", async () => {
+    vi.useFakeTimers();
     const pred = makePrediction({
       choice: null,
       locked: true,
       result: { winner: "red", correct: false },
     });
     render(<PredictionPanel prediction={pred} onPredict={vi.fn()} />);
+    await act(async () => { vi.advanceTimersByTime(4000); });
     expect(screen.getByTestId("prediction-result").textContent).toContain("Red wins!");
+    vi.useRealTimers();
   });
 
-  it("PredictionPanel draw result text", () => {
+  it("PredictionPanel draw result text", async () => {
+    vi.useFakeTimers();
     const pred = makePrediction({
       choice: null,
       locked: true,
       result: { winner: "draw", correct: false },
     });
     render(<PredictionPanel prediction={pred} onPredict={vi.fn()} />);
+    await act(async () => { vi.advanceTimersByTime(4000); });
     expect(screen.getByTestId("prediction-result").textContent).toContain("Game drawn");
+    vi.useRealTimers();
   });
 
   it("ChatPanel truncates input at CHAT_MAX_LENGTH", () => {

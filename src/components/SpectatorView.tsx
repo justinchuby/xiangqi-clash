@@ -7,7 +7,7 @@
  * JoinContextBanner, AdvantageBar, move history.
  */
 
-import { useState, useCallback, useMemo, useRef } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useWatchParty } from "../hooks/useWatchParty";
 import { RoomBar } from "./RoomBar";
 import { ChatPanel } from "./ChatPanel";
@@ -16,17 +16,18 @@ import { JoinContextBanner } from "./JoinContextBanner";
 import { XiangqiBoard } from "./XiangqiBoard";
 import { AdvantageBar } from "./AdvantageBar";
 import { ChineseSeal } from "./ChineseSeal";
-import { getArchetype, type ArchetypeId } from "../archetypes";
+import { getArchetype } from "../archetypes";
+import type { SoundEvent } from "../hooks/useSoundEngine";
 
 export interface SpectatorViewProps {
   roomCode: string;
   onBack: () => void;
   displayName?: string;
-  playSound?: (event: string) => void;
+  playSound?: (event: SoundEvent) => void;
 }
 
 export function SpectatorView({ roomCode, onBack, displayName, playSound }: SpectatorViewProps) {
-  const [showBanner, setShowBanner] = useState(true);
+  const [showBanner] = useState(true);
   const prevMoveCountRef = useRef(0);
 
   const party = useWatchParty({
@@ -89,13 +90,6 @@ export function SpectatorView({ roomCode, onBack, displayName, playSound }: Spec
 
   const redArch = getArchetype(gameState.redArchetype);
   const blackArch = getArchetype(gameState.blackArchetype);
-  const evalMoves = gameState.moveHistory.map(m => ({
-    move: m.move,
-    player: m.player,
-    evaluation: m.evaluation,
-    commentary: m.commentary,
-    quality: undefined,
-  }));
 
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] flex flex-col" data-testid="spectator-view">

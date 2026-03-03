@@ -83,6 +83,17 @@ export interface RecentGame {
   brilliantCount?: number;
 }
 
+// === Per-Difficulty Breakdown ===
+
+export interface DifficultyBreakdownEntry {
+  difficulty: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  games: number;
+  winRate: number;
+}
+
 // === Hook State ===
 
 export interface LeaderboardState {

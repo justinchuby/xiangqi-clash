@@ -56,6 +56,10 @@ export interface MottoEditorProps {
   onOpenLeaderboard?: () => void;
   /** Open the motto gallery (Phase 13) */
   onOpenGallery?: () => void;
+  /** Share motto to gallery (Phase 14 deferral SC #31) */
+  onShareMotto?: (text: string, archetype: ArchetypeId) => Promise<boolean>;
+  /** Join a Watch Party room as spectator (Phase 14) */
+  onJoinRoom?: (roomCode: string) => void;
 }
 
 const DEFAULT_MOTTO = "Play with honor and strategy";
@@ -89,6 +93,8 @@ export function MottoEditor({
   onOpenStats,
   onOpenLeaderboard,
   onOpenGallery,
+  onShareMotto,
+  onJoinRoom,
 }: MottoEditorProps) {
   const [screen, setScreen] = useState<ConfigScreen>(initialMotto ? "configure" : "landing");
   const [userSide, setUserSide] = useState<Side>(initialSide ?? "red");
@@ -106,6 +112,8 @@ export function MottoEditor({
   const [playerName, setPlayerName] = useState("You");
   const [gameMode, setGameMode] = useState<"watch" | "play">(initialMode ?? "watch");
   const [importedFromGallery, setImportedFromGallery] = useState(false);
+  const [shareStatus, setShareStatus] = useState<"idle" | "sharing" | "done" | "error">("idle");
+  const [roomCodeInput, setRoomCodeInput] = useState("");
   const mottoInputRef = useRef<HTMLTextAreaElement>(null);
 
   const rivalSide: Side = userSide === "red" ? "black" : "red";
@@ -347,6 +355,29 @@ export function MottoEditor({
             >
               📜 Gallery
             </button>
+          )}
+
+          {/* Watch Party room join (Phase 14) */}
+          {onJoinRoom && (
+            <div className="mt-4 flex items-center justify-center gap-2" data-testid="room-join-input">
+              <input
+                type="text"
+                value={roomCodeInput}
+                onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8))}
+                placeholder="Room code"
+                className="w-24 px-2 py-1 text-xs font-mono rounded bg-[var(--bg-tertiary)] border border-[var(--border-subtle)] text-[var(--text-primary)] outline-none text-center"
+                maxLength={8}
+                data-testid="room-code-input"
+              />
+              <button
+                onClick={() => { if (roomCodeInput.length >= 4) onJoinRoom(roomCodeInput); }}
+                disabled={roomCodeInput.length < 4}
+                className="px-3 py-1 text-xs rounded bg-[var(--bg-tertiary)] border border-[var(--border-subtle)] text-[var(--text-secondary)] cursor-pointer hover:text-[var(--text-primary)] disabled:opacity-50 disabled:cursor-default"
+                data-testid="room-join-btn"
+              >
+                👥 Join Room
+              </button>
+            </div>
           )}
 
           <div className="mt-6 flex justify-center gap-2">
@@ -597,6 +628,27 @@ export function MottoEditor({
               data-testid="imported-indicator"
             >
               📜 Imported from gallery
+            </p>
+          )}
+
+          {/* Share to Gallery inline button (SC #31) */}
+          {onShareMotto && userMotto.trim().length >= 5 && shareStatus !== "done" && (
+            <button
+              onClick={async () => {
+                setShareStatus("sharing");
+                const ok = await onShareMotto(userMotto.trim(), userArchetype);
+                setShareStatus(ok ? "done" : "error");
+              }}
+              disabled={shareStatus === "sharing"}
+              className="text-xs text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] cursor-pointer disabled:opacity-50 mb-2"
+              data-testid="editor-share-btn"
+            >
+              {shareStatus === "sharing" ? "Sharing…" : shareStatus === "error" ? "❌ Retry share" : "📤 Share to Gallery"}
+            </button>
+          )}
+          {shareStatus === "done" && (
+            <p className="text-xs text-[#34D399] mb-2" data-testid="editor-share-done">
+              ✅ Shared to gallery!
             </p>
           )}
 

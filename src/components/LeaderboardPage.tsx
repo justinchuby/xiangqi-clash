@@ -10,7 +10,7 @@
  * Phase 12 — Archetype Leaderboard.
  */
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { useLeaderboard } from "../hooks/useLeaderboard";
 import { formatTimeAgo } from "../hooks/useLeaderboard";
 import { RecentGamesFeed } from "./RecentGamesFeed";
@@ -22,6 +22,8 @@ import { ARCHETYPE_IDS, getArchetype } from "../archetypes";
 import { ChineseSeal } from "./ChineseSeal";
 import type { MatchEntry } from "../hooks/useMatchHistory";
 import type { DifficultyLevel } from "../difficulty";
+import type { DifficultyBreakdownEntry } from "../data/leaderboard-types";
+import { API_BASE } from "../data/leaderboard-types";
 import { DIFFICULTY_LEVELS } from "../difficulty";
 
 export interface LeaderboardPageProps {
@@ -109,6 +111,16 @@ export function LeaderboardPage({
   }, []);
 
   const selectedEntry = rankings.find((r) => r.id === selectedArchetype);
+
+  // Fetch per-difficulty breakdown when archetype expanded
+  const [diffBreakdown, setDiffBreakdown] = useState<DifficultyBreakdownEntry[]>([]);
+  useEffect(() => {
+    if (!selectedArchetype) { setDiffBreakdown([]); return; }
+    fetch(`${API_BASE}/leaderboard/${selectedArchetype}/difficulties`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data?.breakdown) setDiffBreakdown(data.breakdown); })
+      .catch(() => setDiffBreakdown([]));
+  }, [selectedArchetype]);
 
   // === Error state ===
   if (error && rankings.length === 0) {
@@ -300,7 +312,7 @@ export function LeaderboardPage({
 
       {/* Archetype detail accordion */}
       {selectedEntry && (
-        <ArchetypeDetail entry={selectedEntry} matchups={matchups} />
+        <ArchetypeDetail entry={selectedEntry} matchups={matchups} difficultyBreakdown={diffBreakdown} />
       )}
 
       {/* Matchup grid */}
@@ -414,7 +426,7 @@ export function LeaderboardPage({
               selectedArchetype={selectedArchetype}
               onSelectArchetype={handleSelectArchetype}
             />
-            {selectedEntry && <ArchetypeDetail entry={selectedEntry} matchups={matchups} />}
+            {selectedEntry && <ArchetypeDetail entry={selectedEntry} matchups={matchups} difficultyBreakdown={diffBreakdown} />}
           </div>
         )}
         {mobileTab === "grid" && <LeaderboardMatchupGrid matchups={matchups} />}
