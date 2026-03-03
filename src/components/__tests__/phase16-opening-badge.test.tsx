@@ -12,6 +12,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, act } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
+import "../../i18n";
 
 import { OpeningBadge, type OpeningBadgeProps } from "../OpeningBadge";
 import { TournamentHeader } from "../TournamentHeader";

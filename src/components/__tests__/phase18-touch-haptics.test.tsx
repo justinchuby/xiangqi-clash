@@ -13,6 +13,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, fireEvent, cleanup } from "@testing-library/react";
+import "../../i18n";
 import { GameControls } from "../GameControls";
 import { XiangqiBoard } from "../XiangqiBoard";
 import { HAPTIC_PATTERNS } from "../../hooks/useHapticEngine";

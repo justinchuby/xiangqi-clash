@@ -10,6 +10,7 @@
 
 import type { ReactNode } from "react";
 import { MobileTabBar } from "./MobileTabBar";
+import { SkipToContent } from "./SkipToContent";
 import type { Breakpoint } from "../hooks/useBoardSize";
 
 export interface LayoutProps {
@@ -43,6 +44,9 @@ export function Layout({
 
   return (
     <div className="flex flex-col h-screen overflow-hidden">
+      {/* Skip-to-content link for keyboard users (Phase 19) */}
+      <SkipToContent />
+
       {/* Header */}
       <header className="flex-shrink-0">{header}</header>
 

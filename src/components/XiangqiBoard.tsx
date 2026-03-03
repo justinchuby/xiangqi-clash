@@ -16,6 +16,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BoardLines } from "./BoardLines";
 import { XiangqiPiece } from "./XiangqiPiece";
 import { ParticleCanvas, type ParticleCanvasHandle } from "./ParticleCanvas";
+import { ScreenReaderAnnouncer } from "./ScreenReaderAnnouncer";
+import { useBoardCursor } from "../hooks/useBoardCursor";
 import { FEN_TO_PIECE, STARTING_FEN } from "../types";
 import type { Side, BoardSquare } from "../types";
 import { parseFen, parseUcciMove } from "../engine/uci-protocol";
@@ -223,6 +225,15 @@ export function XiangqiBoard({
     }
   }, [isInteractive, selectedSquare]);
 
+  // --- Keyboard cursor for accessibility (Phase 19) ---
+  const boardCursor = useBoardCursor(
+    fen,
+    isInteractive,
+    flipped,
+    handleSquareClick,
+    () => setSelectedSquare(null),
+  );
+
   // --- Particle system ref ---
   const particleRef = useRef<ParticleCanvasHandle>(null);
 
@@ -342,8 +353,16 @@ export function XiangqiBoard({
   return (
     <div
       className="relative inline-block"
+      id="main-board"
       data-atmosphere={atmosphere}
+      data-testid="xiangqi-board"
+      role={isInteractive ? "application" : undefined}
+      aria-label={isInteractive ? "Xiangqi board — use arrow keys to navigate, Enter to select" : "Xiangqi board"}
+      tabIndex={isInteractive ? 0 : undefined}
       onContextMenu={handleContextMenu}
+      onKeyDown={boardCursor.handleKeyDown}
+      onMouseDown={boardCursor.handlePointerDown}
+      onTouchStart={boardCursor.handlePointerDown}
       style={{
         width,
         height,
@@ -669,10 +688,34 @@ export function XiangqiBoard({
             );
           },
         )}
+
+        {/* Keyboard cursor ring — pulsing circle at cursor position (Phase 19) */}
+        {boardCursor.isKeyboardActive && boardCursor.cursor && (() => {
+          const cursorDisplayFile = displayFile(boardCursor.cursor.file);
+          const cursorDisplayRank = 9 - boardCursor.cursor.rank;
+          const cx = cursorDisplayFile * cellW;
+          const cy = cursorDisplayRank * cellH;
+          const r = Math.min(cellW, cellH) * 0.4 + 5;
+          return (
+            <circle
+              cx={cx}
+              cy={cy}
+              r={r}
+              fill="none"
+              stroke="var(--player-red-primary)"
+              strokeWidth={2}
+              style={{ animation: "cursor-pulse 1.5s ease-in-out infinite" }}
+              data-testid="board-cursor"
+            />
+          );
+        })()}
       </svg>
 
       {/* Particle canvas overlay */}
       <ParticleCanvas ref={particleRef} width={width} height={height} />
+
+      {/* Screen reader announcements for board navigation */}
+      <ScreenReaderAnnouncer message={boardCursor.announcement} />
     </div>
   );
 }
