@@ -130,7 +130,7 @@ export function GameOverlay({
     const winnerSide = result.winner !== "draw" ? result.winner : null;
 
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-black/70 backdrop-blur-sm z-30 rounded-xl">
+      <div className="absolute inset-0 flex items-center justify-center bg-black/40 z-30 rounded-xl">
         {/* Victory aura — winning archetype color consumes the board */}
         {winnerAuraColor && (
           <div

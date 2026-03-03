@@ -181,6 +181,8 @@ export function useXiangqiGame(
   const bookDepartureMoveRef = useRef<number | null>(null);
   /** Retry counter for failed move requests (reset on success) */
   const moveRetryCountRef = useRef(0);
+  /** Ref to capture accumulated deliberation text for storing in MoveRecord */
+  const deliberationRef = useRef("");
 
   fenRef.current = fen;
   statusRef.current = status;
@@ -193,6 +195,7 @@ export function useXiangqiGame(
   evalHistoryRef.current = evalHistory;
   gameModeRef.current = gameMode;
   humanSideRef.current = humanSide;
+  deliberationRef.current = deliberation;
 
   // === Request Move Helper ===
 
@@ -425,7 +428,7 @@ export function useXiangqiGame(
                 msg.move,
                 msg.player,
                 msg.commentary,
-                null, // reasoning was streamed via PRE_MOVE_COMMENTARY
+                deliberationRef.current || null, // Store reasoning from deliberation stream
                 msg.confidence,
                 msg.thinkingTime,
               );

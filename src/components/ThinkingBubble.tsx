@@ -46,7 +46,7 @@ export function ThinkingBubble({ text, isStreaming, player, auraColor }: Thinkin
 
   return (
     <div
-      className="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full max-w-[240px] px-3 py-2 rounded-lg text-sm z-10"
+      className="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full max-w-[320px] px-3 py-2 rounded-lg text-sm z-10"
       style={{
         background: "var(--bg-tertiary)",
         border: isStreaming
@@ -63,7 +63,7 @@ export function ThinkingBubble({ text, isStreaming, player, auraColor }: Thinkin
         <ThinkingDots color={dotColor} />
       ) : (
         <p
-          className="italic line-clamp-3"
+          className="italic max-h-[100px] overflow-y-auto"
           style={{
             color: playerColor,
             animation: showDots ? undefined : "fade-in 200ms ease-out",
