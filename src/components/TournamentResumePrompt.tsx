@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { ARCHETYPES } from "../archetypes";
 import { ChineseSeal } from "./ChineseSeal";
 import type { TournamentState, MatchId } from "../data/tournament-types";
-import { TOURNAMENT_STATE_KEY } from "../data/tournament-types";
+import { loadTournamentState, clearTournamentState } from "../engine/tournament-engine";
 
 export interface TournamentResumePromptProps {
   onResume: (state: TournamentState) => void;
@@ -18,33 +18,8 @@ export interface TournamentResumePromptProps {
   onDismiss: () => void;
 }
 
-/** Load saved tournament state from localStorage */
-export function loadTournamentState(): TournamentState | null {
-  try {
-    const raw = localStorage.getItem(TOURNAMENT_STATE_KEY);
-    if (!raw) return null;
-    const state = JSON.parse(raw) as TournamentState;
-    // Only resumable if in playing or between_matches phase
-    if (state.phase === "config" || state.phase === "champion") return null;
-    return state;
-  } catch {
-    return null;
-  }
-}
-
-/** Save tournament state to localStorage */
-export function saveTournamentState(state: TournamentState): void {
-  try {
-    localStorage.setItem(TOURNAMENT_STATE_KEY, JSON.stringify(state));
-  } catch { /* localStorage unavailable */ }
-}
-
-/** Clear saved tournament state */
-export function clearTournamentState(): void {
-  try {
-    localStorage.removeItem(TOURNAMENT_STATE_KEY);
-  } catch { /* ignore */ }
-}
+// Re-export for backward compatibility with tests
+export { loadTournamentState, saveTournamentState, clearTournamentState } from "../engine/tournament-engine";
 
 const MATCH_LABELS: Record<MatchId, string> = {
   semi1: "Semi-Final 1",

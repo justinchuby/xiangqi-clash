@@ -194,7 +194,7 @@ describe("tournament localStorage helpers", () => {
   });
 
   it("loadTournamentState returns state for playing phase", () => {
-    const state = { phase: "playing", currentMatch: "semi1" };
+    const state = { phase: "playing", currentMatch: "semi1", config: { archetypes: [] }, matches: {} };
     (localStorage.getItem as ReturnType<typeof vi.fn>).mockReturnValue(JSON.stringify(state));
     expect(loadTournamentState()).toEqual(state);
   });

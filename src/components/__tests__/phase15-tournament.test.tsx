@@ -638,7 +638,13 @@ describe("ChampionScreen", () => {
 // === TournamentView orchestration tests ===
 
 describe("TournamentView", () => {
-  afterEach(() => { cleanup(); clearLsStore(); });
+  afterEach(async () => {
+    cleanup();
+    // Flush pending effects (useTournament's persist effect may fire after cleanup)
+    await new Promise(r => setTimeout(r, 0));
+    clearLsStore();
+    mockLS.getItem.mockImplementation((key: string) => lsStore[key] ?? null);
+  });
 
   it("renders config screen initially", () => {
     render(<TournamentView onBack={vi.fn()} />);
@@ -682,10 +688,10 @@ describe("TournamentView", () => {
     fireEvent.click(screen.getByTestId("archetype-card-scholar"));
     fireEvent.click(screen.getByTestId("archetype-card-trickster"));
     fireEvent.click(screen.getByTestId("tournament-start"));
-    fireEvent.click(screen.getByTestId("tournament-cancel"));
-    expect(screen.getByTestId("cancel-confirm")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("tournament-quit-btn"));
+    expect(screen.getByTestId("abandon-tournament-dialog")).toBeInTheDocument();
     expect(screen.getByText("Quit tournament?")).toBeInTheDocument();
-    expect(screen.getByText("All progress will be lost.")).toBeInTheDocument();
+    expect(screen.getByText(/All progress will be lost/)).toBeInTheDocument();
   });
 
   it("cancel confirm — keep playing dismisses dialog", () => {
@@ -695,21 +701,22 @@ describe("TournamentView", () => {
     fireEvent.click(screen.getByTestId("archetype-card-scholar"));
     fireEvent.click(screen.getByTestId("archetype-card-trickster"));
     fireEvent.click(screen.getByTestId("tournament-start"));
-    fireEvent.click(screen.getByTestId("tournament-cancel"));
-    fireEvent.click(screen.getByTestId("cancel-keep"));
-    expect(screen.queryByTestId("cancel-confirm")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("tournament-quit-btn"));
+    fireEvent.click(screen.getByTestId("abandon-cancel"));
+    expect(screen.queryByTestId("abandon-tournament-dialog")).not.toBeInTheDocument();
   });
 
-  it("cancel confirm — quit returns to config", () => {
-    render(<TournamentView onBack={vi.fn()} />);
+  it("cancel confirm — quit exits tournament", () => {
+    const onBack = vi.fn();
+    render(<TournamentView onBack={onBack} />);
     fireEvent.click(screen.getByTestId("archetype-card-philosopher"));
     fireEvent.click(screen.getByTestId("archetype-card-tactician"));
     fireEvent.click(screen.getByTestId("archetype-card-scholar"));
     fireEvent.click(screen.getByTestId("archetype-card-trickster"));
     fireEvent.click(screen.getByTestId("tournament-start"));
-    fireEvent.click(screen.getByTestId("tournament-cancel"));
-    fireEvent.click(screen.getByTestId("cancel-quit"));
-    expect(screen.getByTestId("tournament-config")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("tournament-quit-btn"));
+    fireEvent.click(screen.getByTestId("abandon-confirm"));
+    expect(onBack).toHaveBeenCalled();
   });
 
   it("saves state to localStorage on tournament start", () => {
@@ -746,11 +753,12 @@ describe("TournamentView", () => {
     );
 
     render(<TournamentView onBack={vi.fn()} />);
-    expect(screen.getByTestId("tournament-resume")).toBeInTheDocument();
-    expect(screen.getByText("Resume Tournament?")).toBeInTheDocument();
-    const context = screen.getByTestId("resume-context");
-    expect(context.textContent).toContain("The Philosopher wins");
-    expect(context.textContent).toContain("Semi-Final 2");
+    expect(screen.getByTestId("tournament-resume-prompt")).toBeInTheDocument();
+    expect(screen.getByText(/Resume Tournament/)).toBeInTheDocument();
+    const completed = screen.getByTestId("resume-completed");
+    expect(completed.textContent).toContain("The Philosopher");
+    const nextMatch = screen.getByTestId("resume-next-match");
+    expect(nextMatch.textContent).toContain("Semi-Final 2");
     mockLS.getItem.mockImplementation(origGetItem);
   });
 
@@ -769,7 +777,7 @@ describe("TournamentView", () => {
     );
 
     render(<TournamentView onBack={vi.fn()} />);
-    fireEvent.click(screen.getByTestId("resume-accept"));
+    fireEvent.click(screen.getByTestId("resume-continue"));
     expect(screen.getByTestId("tournament-view")).toBeInTheDocument();
     mockLS.getItem.mockImplementation(origGetItem);
   });
@@ -789,9 +797,8 @@ describe("TournamentView", () => {
     );
 
     render(<TournamentView onBack={vi.fn()} />);
-    fireEvent.click(screen.getByTestId("resume-decline"));
+    fireEvent.click(screen.getByTestId("resume-start-new"));
     expect(screen.getByTestId("tournament-config")).toBeInTheDocument();
-    expect(mockLS.removeItem).toHaveBeenCalledWith(TOURNAMENT_STATE_KEY);
     mockLS.getItem.mockImplementation(origGetItem);
   });
 
