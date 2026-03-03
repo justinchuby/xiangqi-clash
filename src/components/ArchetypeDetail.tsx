@@ -7,7 +7,7 @@
  * Phase 12 — Archetype Leaderboard.
  */
 
-import { getArchetype, ARCHETYPE_IDS, type ArchetypeId } from "../archetypes";
+import { getArchetype, ARCHETYPE_IDS } from "../archetypes";
 import type { LeaderboardEntry, MatchupGridResponse } from "../data/leaderboard-types";
 import { ChineseSeal } from "./ChineseSeal";
 

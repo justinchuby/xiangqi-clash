@@ -9,8 +9,8 @@
  * @vitest-environment jsdom
  */
 
-import { describe, it, expect, afterEach, vi, beforeEach, beforeAll } from "vitest";
-import { render, screen, fireEvent, cleanup, act, within } from "@testing-library/react";
+import { describe, it, expect, afterEach, vi, beforeAll } from "vitest";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 import { LeaderboardRankings } from "../LeaderboardRankings";
@@ -433,7 +433,7 @@ describe("RecentGamesFeed", () => {
   });
 
   it("shows data while loading new results", () => {
-    const { container } = render(
+    render(
       <RecentGamesFeed games={makeRecentGames()} isLoading={true} />
     );
     // Should still show feed (not skeleton) when we have data

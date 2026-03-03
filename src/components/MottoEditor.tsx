@@ -52,6 +52,8 @@ export interface MottoEditorProps {
   initialMode?: import("../types").GameMode;
   /** Open the stats dashboard overlay */
   onOpenStats?: () => void;
+  /** Open the leaderboard page (Phase 12) */
+  onOpenLeaderboard?: () => void;
 }
 
 const DEFAULT_MOTTO = "Play with honor and strategy";
@@ -83,6 +85,7 @@ export function MottoEditor({
   getArchetypeRecord,
   initialMode,
   onOpenStats,
+  onOpenLeaderboard,
 }: MottoEditorProps) {
   const [screen, setScreen] = useState<ConfigScreen>(initialMotto ? "configure" : "landing");
   const [userSide, setUserSide] = useState<Side>(initialSide ?? "red");
@@ -305,6 +308,16 @@ export function MottoEditor({
               className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer ml-4"
             >
               📊 Battle Stats
+            </button>
+          )}
+
+          {onOpenLeaderboard && (
+            <button
+              onClick={onOpenLeaderboard}
+              className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline cursor-pointer ml-4"
+              data-testid="leaderboard-link"
+            >
+              🏆 Leaderboard
             </button>
           )}
 

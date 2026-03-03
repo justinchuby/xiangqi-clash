@@ -21,13 +21,14 @@ import { AdvantageChart } from "./AdvantageChart";
 import { MaterialDisplay } from "./MaterialDisplay";
 import { ReplayError } from "./ReplayError";
 import { ARCHETYPES, type ArchetypeId } from "../archetypes";
+import type { SoundEvent } from "../hooks/useSoundEngine";
 
 interface ReplayViewerProps {
   replay: GameReplay | null;
   error?: boolean;
   onBack: () => void;
   /** Optional sound callback for replay move/capture/check sounds */
-  playSound?: (event: string) => void;
+  playSound?: (event: SoundEvent) => void;
 }
 
 /** Reconstruct FEN at a given move index (0 = starting position) */
