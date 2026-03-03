@@ -801,3 +801,68 @@ describe("Edge cases", () => {
     expect(screen.queryByTestId("advantage-chart")).not.toBeInTheDocument();
   });
 });
+
+// ═══════════════════════════════════════════════════════════════
+// Replay sounds
+// ═══════════════════════════════════════════════════════════════
+
+describe("Replay sounds", () => {
+  it("plays 'move' sound on step forward", () => {
+    const playSound = vi.fn();
+    const replay = makeReplay(5);
+    render(<ReplayViewer replay={replay} onBack={vi.fn()} playSound={playSound} />);
+    fireEvent.click(screen.getByTestId("btn-step-forward"));
+    expect(playSound).toHaveBeenCalledWith("move");
+  });
+
+  it("plays 'capture' sound for capture moves", () => {
+    const playSound = vi.fn();
+    const replay: GameReplay = {
+      ...makeReplay(3),
+      moves: [
+        { ucci: "h2e2", eval: 10, isCapture: true },
+        { ucci: "b9c7", eval: -5 },
+        { ucci: "h0g2", eval: 15 },
+      ],
+    };
+    render(<ReplayViewer replay={replay} onBack={vi.fn()} playSound={playSound} />);
+    fireEvent.click(screen.getByTestId("btn-step-forward"));
+    expect(playSound).toHaveBeenCalledWith("capture");
+  });
+
+  it("plays 'check' sound for check moves (overrides capture)", () => {
+    const playSound = vi.fn();
+    const replay: GameReplay = {
+      ...makeReplay(3),
+      moves: [
+        { ucci: "h2e2", eval: 10, isCheck: true, isCapture: true },
+        { ucci: "b9c7", eval: -5 },
+        { ucci: "h0g2", eval: 15 },
+      ],
+    };
+    render(<ReplayViewer replay={replay} onBack={vi.fn()} playSound={playSound} />);
+    fireEvent.click(screen.getByTestId("btn-step-forward"));
+    expect(playSound).toHaveBeenCalledWith("check");
+  });
+
+  it("does not play sound on step back", () => {
+    const playSound = vi.fn();
+    const replay = makeReplay(5);
+    render(<ReplayViewer replay={replay} onBack={vi.fn()} playSound={playSound} />);
+    // Step forward first
+    fireEvent.click(screen.getByTestId("btn-step-forward"));
+    fireEvent.click(screen.getByTestId("btn-step-forward"));
+    playSound.mockClear();
+    // Step back
+    fireEvent.click(screen.getByTestId("btn-step-back"));
+    expect(playSound).not.toHaveBeenCalled();
+  });
+
+  it("does not play sound when playSound not provided", () => {
+    const replay = makeReplay(5);
+    // No playSound prop — should not throw
+    render(<ReplayViewer replay={replay} onBack={vi.fn()} />);
+    fireEvent.click(screen.getByTestId("btn-step-forward"));
+    expect(screen.getByTestId("move-counter")).toHaveTextContent("Move 1 / 5");
+  });
+});

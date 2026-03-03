@@ -65,7 +65,7 @@ function App() {
   const archetypeStats = useArchetypeStats();
 
   // === Sound engine ===
-  const sound = useSoundEngine(gameMode);
+  const sound = useSoundEngine(replayMode ? "watch" : gameMode);
 
   // === Match history + player profile ===
   const matchHistory = useMatchHistory();
@@ -668,6 +668,7 @@ function App() {
         replay={gameReplay}
         error={replayError}
         onBack={handleReplayBack}
+        playSound={sound.playSound}
       />
     );
   }

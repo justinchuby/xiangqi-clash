@@ -26,6 +26,8 @@ interface ReplayViewerProps {
   replay: GameReplay | null;
   error?: boolean;
   onBack: () => void;
+  /** Optional sound callback for replay move/capture/check sounds */
+  playSound?: (event: string) => void;
 }
 
 /** Reconstruct FEN at a given move index (0 = starting position) */
@@ -89,12 +91,13 @@ function getArchetypeName(id: ArchetypeId): string {
   return ARCHETYPES[id]?.name ?? id;
 }
 
-export function ReplayViewer({ replay, error, onBack }: ReplayViewerProps) {
+export function ReplayViewer({ replay, error, onBack, playSound }: ReplayViewerProps) {
   const [currentMove, setCurrentMove] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(DEFAULT_PLAYBACK_SPEED);
   const containerRef = useRef<HTMLDivElement>(null);
   const autoPlayRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const prevMoveRef = useRef(0);
 
   // Error state
   if (error || !replay) {
@@ -108,6 +111,21 @@ export function ReplayViewer({ replay, error, onBack }: ReplayViewerProps) {
 
   // Last move for highlighting
   const lastMove = currentMove > 0 ? replay.moves[currentMove - 1]?.ucci ?? null : null;
+
+  // Play sounds on forward move steps
+  useEffect(() => {
+    if (!playSound || currentMove <= prevMoveRef.current || currentMove === 0) {
+      prevMoveRef.current = currentMove;
+      return;
+    }
+    const move = replay.moves[currentMove - 1];
+    if (move) {
+      if (move.isCheck) playSound("check");
+      else if (move.isCapture) playSound("capture");
+      else playSound("move");
+    }
+    prevMoveRef.current = currentMove;
+  }, [currentMove, playSound, replay.moves]);
 
   // Navigation handlers
   const stepForward = useCallback(() => {
