@@ -22,3 +22,14 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Multi-agent build artifacts
+.flightdeck/
+
+# Docs build cache
+docs/.vitepress/cache
+docs/.vitepress/dist
+
+# SQLite WAL files
+*.db-shm
+*.db-wal
