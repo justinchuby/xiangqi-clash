@@ -28,6 +28,7 @@ import { MoveHistory } from "./components/MoveHistory";
 import { useSoundEngine } from "./hooks/useSoundEngine";
 import { useVoiceEngine } from "./hooks/useVoiceEngine";
 import { useHapticEngine } from "./hooks/useHapticEngine";
+import { useGameAnnouncer } from "./hooks/useGameAnnouncer";
 import { useChessClock, TIME_PRESETS as CLOCK_PRESETS } from "./hooks/useChessClock";
 import type { TimeControlConfig } from "./hooks/useChessClock";
 import { loadDifficulty, getDifficultyInfo, type DifficultyLevel } from "./difficulty";
@@ -38,6 +39,7 @@ import { WatchPartyPanel } from "./components/WatchPartyPanel";
 import { OpeningBadge } from "./components/OpeningBadge";
 import { InstallPrompt } from "./components/InstallPrompt";
 import { OfflineIndicator } from "./components/OfflineIndicator";
+import { ScreenReaderAnnouncer } from "./components/ScreenReaderAnnouncer";
 import { useHostRoom } from "./hooks/useHostRoom";
 import { submitGameResult } from "./hooks/useLeaderboard";
 import type { GameSubmission } from "./data/leaderboard-types";
@@ -274,6 +276,14 @@ function App() {
       }
     }
   }, [showStats, clockSnapshot.state, clockActions, game.status, game.isPaused]);
+
+  // === Screen reader game announcer (Phase 19) ===
+  const gameAnnouncer = useGameAnnouncer(
+    game.moveHistory,
+    game.status,
+    game.gameResult ?? null,
+    game.moveCount,
+  );
 
   // === Derived state ===
   const capturedPieces = useMemo(() => {
@@ -1098,6 +1108,7 @@ function App() {
   return (
     <>
     <OfflineIndicator />
+    <a href="#main-board" className="skip-link">Skip to board</a>
     <Layout
       header={
         <Header
@@ -1202,7 +1213,7 @@ function App() {
                 : undefined
             }
           />
-          <div className="relative">
+          <div id="main-board" className="relative">
           <XiangqiBoard
             fen={game.fen}
             lastMove={game.lastMove}
@@ -1367,6 +1378,7 @@ function App() {
     />
     <MilestoneToast queue={toastQueue.queue} onDismiss={toastQueue.dismiss} />
     <InstallPrompt isPlaying={game.status === "playing" || game.status === "paused"} />
+    <ScreenReaderAnnouncer message={gameAnnouncer.announcement} politeness="polite" />
     </>
   );
 }

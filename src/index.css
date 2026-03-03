@@ -9,7 +9,7 @@
   /* Text */
   --text-primary: #E4E4E7;
   --text-secondary: #9499B3;
-  --text-tertiary: #6B7194;
+  --text-tertiary: #7B82A4;
 
   /* Border */
   --border-subtle: #2A2D3A;
@@ -19,7 +19,7 @@
   --xq-board-line: #C8A96E;
   --xq-board-line-glow: #C8A96E40;
   --xq-river-bg: #0C1A2E;
-  --xq-river-text: #4A7FAA;
+  --xq-river-text: #5A8FBA;
   --xq-palace-line: #C8A96E80;
   --xq-board-border: #2A2D3A;
 
@@ -248,5 +248,158 @@ body {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* === Accessibility (Phase 19) === */
+
+/* Skip-to-content link — visible on Tab focus */
+.skip-link {
+  position: absolute;
+  top: -100%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  padding: 8px 16px;
+  border-radius: 0 0 8px 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid var(--border-subtle);
+  border-top: none;
+  text-decoration: none;
+  transition: top 200ms ease-out;
+}
+.skip-link:focus {
+  top: 0;
+}
+
+/* Focus-visible ring — box-shadow based (respects border-radius) */
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--player-red-primary);
+}
+
+/* Board keyboard cursor — pulsing ring at grid intersection */
+@keyframes cursor-pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0.9; }
+}
+
+/* Screen-reader only — visually hidden but available to assistive tech */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* === High-Contrast Theme (Phase 19) === */
+
+/* Auto-detect: OS-level high contrast preference */
+@media (prefers-contrast: more) {
+  :root {
+    --bg-primary: #000000;
+    --bg-secondary: #111111;
+    --bg-tertiary: #1A1A1A;
+    --text-primary: #FFFFFF;
+    --text-secondary: #E0E0E0;
+    --text-tertiary: #C0C0C0;
+    --border-subtle: #555555;
+    --xq-board-bg: #0A0A0A;
+    --xq-board-line: #FFD700;
+    --xq-board-line-glow: #FFD70060;
+    --xq-river-bg: #001133;
+    --xq-river-text: #88BBEE;
+    --xq-palace-line: #FFD700AA;
+    --xq-board-border: #555555;
+    --xq-red-fill: #FF3333;
+    --xq-red-text: #FFFFFF;
+    --xq-red-border: #CC0000;
+    --xq-red-glow: #FF333360;
+    --xq-black-fill: #111133;
+    --xq-black-text: #FFFFFF;
+    --xq-black-border: #8888AA;
+    --xq-black-glow: #8888AA60;
+    --player-red-primary: #FF4444;
+    --player-red-glow: #FF444455;
+    --player-black-primary: #CCAAFF;
+    --player-black-glow: #CCAAFF55;
+  }
+}
+
+/* Manual toggle: data attribute on <html> */
+[data-theme="high-contrast"] {
+  --bg-primary: #000000;
+  --bg-secondary: #111111;
+  --bg-tertiary: #1A1A1A;
+  --text-primary: #FFFFFF;
+  --text-secondary: #E0E0E0;
+  --text-tertiary: #C0C0C0;
+  --border-subtle: #555555;
+  --xq-board-bg: #0A0A0A;
+  --xq-board-line: #FFD700;
+  --xq-board-line-glow: #FFD70060;
+  --xq-river-bg: #001133;
+  --xq-river-text: #88BBEE;
+  --xq-palace-line: #FFD700AA;
+  --xq-board-border: #555555;
+  --xq-red-fill: #FF3333;
+  --xq-red-text: #FFFFFF;
+  --xq-red-border: #CC0000;
+  --xq-red-glow: #FF333360;
+  --xq-black-fill: #111133;
+  --xq-black-text: #FFFFFF;
+  --xq-black-border: #8888AA;
+  --xq-black-glow: #8888AA60;
+  --player-red-primary: #FF4444;
+  --player-red-glow: #FF444455;
+  --player-black-primary: #CCAAFF;
+  --player-black-glow: #CCAAFF55;
+}
+
+/* === Color-Blind Piece Shapes (Phase 19) === */
+
+/* When color-blind mode is active, pieces get geometric shape indicators */
+[data-color-blind="true"] .xq-piece-red::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  border-radius: 50%;
+  pointer-events: none;
+}
+[data-color-blind="true"] .xq-piece-black::after {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* === Phase 18 Follow-ups === */
+
+/* Touch-action: prevent browser gestures on board */
+.xq-board-container {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Safe-area insets for notched devices */
+@supports (padding: env(safe-area-inset-top)) {
+  .app-root {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
 }
