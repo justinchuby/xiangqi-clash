@@ -6,7 +6,7 @@
  */
 
 import { useCallback } from "react";
-import { PLAYBACK_SPEEDS } from "../replay-types";
+import { PLAYBACK_SPEEDS } from "../data/replay-types";
 
 interface PlaybackControlsProps {
   currentMove: number;

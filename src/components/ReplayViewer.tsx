@@ -10,8 +10,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { GameReplay } from "../replay-types";
-import { DEFAULT_PLAYBACK_SPEED } from "../replay-types";
+import type { GameReplay } from "../data/replay-types";
+import { DEFAULT_PLAYBACK_SPEED } from "../data/replay-types";
 import { STARTING_FEN } from "../types";
 import { parseFen } from "../engine/uci-protocol";
 import { XiangqiBoard } from "./XiangqiBoard";

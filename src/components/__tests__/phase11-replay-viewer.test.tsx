@@ -19,8 +19,8 @@ import { AdvantageChart } from "../AdvantageChart";
 import { MaterialDisplay } from "../MaterialDisplay";
 import { ReplayError } from "../ReplayError";
 import { ReplayViewer } from "../ReplayViewer";
-import type { GameReplay, ReplayMove } from "../../replay-types";
-import { PLAYBACK_SPEEDS, DEFAULT_PLAYBACK_SPEED } from "../../replay-types";
+import type { GameReplay, ReplayMove } from "../../data/replay-types";
+import { PLAYBACK_SPEEDS, DEFAULT_PLAYBACK_SPEED } from "../../data/replay-types";
 import { STARTING_FEN } from "../../types";
 
 // ─── Test Fixtures ─────────────────────────────────────────────

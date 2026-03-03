@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useRef } from "react";
-import type { ReplayMove } from "../replay-types";
+import type { ReplayMove } from "../data/replay-types";
 import { QUALITY_BADGE } from "../engine/move-quality-display";
 
 interface MoveListPanelProps {

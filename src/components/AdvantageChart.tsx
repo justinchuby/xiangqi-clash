@@ -9,7 +9,7 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import type { ReplayMove } from "../replay-types";
+import type { ReplayMove } from "../data/replay-types";
 import type { MoveQuality } from "../engine/heuristic-eval";
 
 interface AdvantageChartProps {
