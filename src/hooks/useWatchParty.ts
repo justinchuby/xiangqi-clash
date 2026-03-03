@@ -300,7 +300,7 @@ export function useWatchParty(options: UseWatchPartyOptions): UseWatchPartyResul
         }));
         break;
       }
-      case "EMOJI_REACTION": {
+      case WP_SERVER.EMOJI_REACTION: {
         const emoji = msg as unknown as { emoji: EmojiReaction; sender: string };
         const floating: FloatingEmoji = {
           id: `emoji-${Date.now()}-${Math.random()}`,
@@ -375,7 +375,7 @@ export function useWatchParty(options: UseWatchPartyOptions): UseWatchPartyResul
   }, [prediction.locked, prediction.choice]);
 
   const sendEmoji = useCallback((emoji: EmojiReaction) => {
-    wsRef.current?.send(JSON.stringify({ type: "EMOJI", emoji }));
+    wsRef.current?.send(JSON.stringify({ type: WP_CLIENT.EMOJI_REACTION, emoji }));
   }, []);
 
   const leaveRoom = useCallback(() => {

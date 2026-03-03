@@ -13,6 +13,7 @@ import { type RoomManager } from "./room-manager.js";
 import { isChatAllowed } from "./chat-moderation.js";
 
 const VALID_PREDICTIONS = new Set(["red", "black", "draw"]);
+const VALID_EMOJIS = new Set(["🔥", "👏", "😲", "😂", "💀"]);
 
 function sendJSON(ws: WebSocket, data: Record<string, unknown>): void {
   try {
@@ -129,6 +130,15 @@ export function registerSpectatorWS(
               }
 
               rm.setPrediction(roomId, clientId || "", prediction as "red" | "black" | "draw");
+              break;
+            }
+
+            case "EMOJI_REACTION": {
+              if (!joined) break;
+              const emoji = msg.emoji as string;
+              if (!emoji || !VALID_EMOJIS.has(emoji)) break;
+              const spectator = rm.getRoom(roomId)?.spectators.get(socket);
+              rm.broadcastEmoji(roomId, emoji, spectator?.displayName ?? "Spectator");
               break;
             }
 

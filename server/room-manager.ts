@@ -308,6 +308,19 @@ export class RoomManager {
     });
   }
 
+  /** Broadcast an emoji reaction to all spectators in a room */
+  broadcastEmoji(roomId: string, emoji: string, sender: string): void {
+    const room = this.rooms.get(roomId);
+    if (!room) return;
+
+    room.lastActivityAt = Date.now();
+    this.broadcastToSpectators(room, {
+      type: "EMOJI_REACTION",
+      emoji,
+      sender,
+    });
+  }
+
   /** Update game state and broadcast to spectators */
   updateGameState(roomId: string, state: Partial<RoomGameState>): void {
     const room = this.rooms.get(roomId);

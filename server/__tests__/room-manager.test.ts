@@ -645,3 +645,32 @@ describe("getRoomSnapshot", () => {
     expect(snapshot?.room.currentFen).toBe("fen2");
   });
 });
+
+// === Emoji Broadcast ===
+
+describe("broadcastEmoji", () => {
+  it("broadcasts EMOJI_REACTION to all spectators", () => {
+    const hostWs = createMockWs();
+    const roomId = rm.createRoom(hostWs)!;
+    const spec1 = createMockWs();
+    const spec2 = createMockWs();
+    rm.joinRoom(roomId, spec1, { clientId: "c1" });
+    rm.joinRoom(roomId, spec2, { clientId: "c2" });
+
+    spec1._messages.length = 0;
+    spec2._messages.length = 0;
+    rm.broadcastEmoji(roomId, "🔥", "Spectator 1");
+
+    const msgs1 = getMessages(spec1);
+    const msgs2 = getMessages(spec2);
+    expect(msgs1.some((m) => m.type === "EMOJI_REACTION")).toBe(true);
+    expect(msgs2.some((m) => m.type === "EMOJI_REACTION")).toBe(true);
+    const emojiMsg = msgs1.find((m) => m.type === "EMOJI_REACTION");
+    expect(emojiMsg?.emoji).toBe("🔥");
+    expect(emojiMsg?.sender).toBe("Spectator 1");
+  });
+
+  it("is no-op for non-existent room", () => {
+    expect(() => rm.broadcastEmoji("FAKE1234", "🔥", "test")).not.toThrow();
+  });
+});

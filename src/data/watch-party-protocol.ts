@@ -14,6 +14,7 @@ export const WP_CLIENT = {
   JOIN_ROOM: "JOIN_ROOM",
   CHAT_MESSAGE: "CHAT_MESSAGE",
   SET_PREDICTION: "SET_PREDICTION",
+  EMOJI_REACTION: "EMOJI_REACTION",
 } as const;
 
 // === Server → Client Message Types ===
@@ -39,6 +40,8 @@ export const WP_SERVER = {
   ROOM_ERROR: "ROOM_ERROR",
   /** Chat blocked by moderation (sent to sender only) */
   CHAT_BLOCKED: "CHAT_BLOCKED",
+  /** Emoji reaction broadcast to all spectators */
+  EMOJI_REACTION: "EMOJI_REACTION",
 } as const;
 
 // === Wire Shapes (as defined by server) ===
