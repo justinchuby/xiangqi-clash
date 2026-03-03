@@ -2,8 +2,8 @@
  * ACP bridge — communicates with Copilot CLI via child process.
  *
  * Spawns `copilot --acp --stdio`, sends structured prompts,
- * parses JSON responses. Handles retry logic for illegal moves
- * and provides random legal move fallback.
+ * parses JSON responses. Handles retry logic for illegal moves.
+ * Throws on failure — no random fallback (all moves must come from the LLM).
  *
  * This module is the sole interface between the server and the LLM.
  */
@@ -391,7 +391,7 @@ export function isACPAvailable(): boolean {
  * Request a move from the LLM with retry logic.
  *
  * Flow: send FEN + legal moves → LLM picks move → validate against legal moves
- * → if illegal, retry with error feedback → after maxRetries, random fallback.
+ * → if illegal, retry with error feedback → after maxRetries, throw error.
  *
  * @param onReasoning - Callback for streaming reasoning tokens (deliberation phase)
  */

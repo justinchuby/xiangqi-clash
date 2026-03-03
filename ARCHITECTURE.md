@@ -201,7 +201,7 @@ Server ──spawn──▶ copilot --acp --stdio
 - Spawns one long-lived child process
 - Sends structured prompts with board state, legal moves, archetype personality
 - Receives streaming JSON chunks (deliberation) + final move decision
-- Falls back to engine-only mode (random legal move + template commentary) if unavailable
+- Throws error if ACP is unavailable — all moves must come from the LLM (no random fallback)
 
 ## Data Flow: Game Loop
 
@@ -270,7 +270,7 @@ npm run build
 ```
 
 Produces:
-- `dist/` — Static SPA bundle (~444KB main chunk, gzipped ~130KB)
+- `dist/` — Static SPA bundle (~377KB main chunk, gzipped ~119KB)
 - Code-split chunks: `vendor-xiangqi`, `feature-tournament`, `feature-gallery`, `feature-replay`, `feature-spectator`
 - PWA assets: `sw.js` (Workbox service worker), `manifest.json`, seal SVG icons
 - Server runs standalone via `npm start` (Fastify on configured port)

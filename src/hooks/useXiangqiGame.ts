@@ -3,7 +3,7 @@
  *
  * Orchestrates the game between two AI players via WebSocket:
  * 1. Send REQUEST_MOVE to server with FEN + legal moves
- * 2. Server (LLM or random fallback) returns MOVE_RESULT
+ * 2. Server (LLM via Copilot CLI) returns MOVE_RESULT
  * 3. Apply move to board, update state, schedule next turn
  *
  * Handles: turn management, move application, game-over detection,
@@ -45,6 +45,14 @@ const SPEED_DELAY: Record<SpeedSetting, number> = {
 /** Maximum moves before declaring a draw */
 const MAX_MOVES = 200;
 
+/** Max retries when server fails to generate a move */
+const MAX_MOVE_RETRIES = 3;
+
+/** Exponential backoff delays for retries (ms): 1s, 2s, 4s */
+function getRetryDelay(attempt: number): number {
+  return Math.min(1000 * Math.pow(2, attempt), 4000);
+}
+
 interface UseXiangqiGameOptions {
   speed?: SpeedSetting;
   /** Game mode: spectator (AI vs AI) or play (Human vs AI) */
@@ -84,6 +92,8 @@ interface UseXiangqiGameReturn {
   awaitingHumanMove: boolean;
   /** Legal moves for the current position (exposed for board interaction) */
   currentLegalMoves: string[];
+  /** Error message when AI engine is unavailable after max retries (null = no error) */
+  moveError: string | null;
   startGame: () => void;
   pauseGame: () => void;
   resumeGame: () => void;
@@ -141,6 +151,8 @@ export function useXiangqiGame(
   const [recognizedOpening, setRecognizedOpening] = useState<RecognizedOpening | null>(null);
   /** Move number where game left the opening book */
   const [bookDepartureMove, setBookDepartureMove] = useState<number | null>(null);
+  /** Error message when AI engine is unavailable after retries */
+  const [moveError, setMoveError] = useState<string | null>(null);
 
   // Refs for latest state in callbacks
   const fenRef = useRef(fen);
@@ -167,6 +179,8 @@ export function useXiangqiGame(
   const humanTurnStartRef = useRef<number>(0);
   /** Tracks the first move where game leaves opening book */
   const bookDepartureMoveRef = useRef<number | null>(null);
+  /** Retry counter for failed move requests (reset on success) */
+  const moveRetryCountRef = useRef(0);
 
   fenRef.current = fen;
   statusRef.current = status;
@@ -392,6 +406,10 @@ export function useXiangqiGame(
           break;
 
         case "MOVE_RESULT": {
+          // Reset retry counter on successful move
+          moveRetryCountRef.current = 0;
+          setMoveError(null);
+
           // Phase 2a: Decision glow (300ms) — mood-colored glow on PlayerCard
           setThinking({ player: msg.player, phase: "decision_glow" });
 
@@ -418,14 +436,27 @@ export function useXiangqiGame(
 
         case "ERROR":
           console.error("Server error:", msg.message);
-          // Server failed to generate a move — retry after a delay
-          // Never fall back to random/client-side moves
+          // Retry with exponential backoff up to MAX_MOVE_RETRIES
           if (statusRef.current === "playing" && !isPausedRef.current) {
-            setDeliberation("");
-            const delay = SPEED_DELAY[speedRef.current];
-            gameLoopTimerRef.current = setTimeout(() => {
-              triggerMoveRequestRef.current();
-            }, delay);
+            const retryCount = moveRetryCountRef.current;
+            if (retryCount < MAX_MOVE_RETRIES) {
+              moveRetryCountRef.current = retryCount + 1;
+              setDeliberation("");
+              const delay = getRetryDelay(retryCount);
+              console.warn(`Move request retry ${retryCount + 1}/${MAX_MOVE_RETRIES} in ${delay}ms`);
+              gameLoopTimerRef.current = setTimeout(() => {
+                triggerMoveRequestRef.current();
+              }, delay);
+            } else {
+              // Max retries exhausted — stop spinning and show error
+              console.error(`Move generation failed after ${MAX_MOVE_RETRIES} retries`);
+              setThinking(null);
+              setDeliberation("");
+              setMoveError(
+                "AI engine unavailable — please ensure Copilot CLI is running. " +
+                "Pause and resume the game to retry.",
+              );
+            }
           }
           break;
       }
@@ -490,6 +521,8 @@ export function useXiangqiGame(
     setBookDepartureMove(null);
     bookDepartureMoveRef.current = null;
     isSubmittingRef.current = false;
+    moveRetryCountRef.current = 0;
+    setMoveError(null);
     if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
     setStatus("playing");
     // First move request is triggered by the useEffect watching status
@@ -505,6 +538,9 @@ export function useXiangqiGame(
 
   const resumeGame = useCallback(() => {
     setIsPaused(false);
+    // Reset retry counter — user manually retrying by resuming
+    moveRetryCountRef.current = 0;
+    setMoveError(null);
     // Re-trigger move request if we're not currently thinking
     if (!thinking) {
       const delay = SPEED_DELAY[speedRef.current];
@@ -530,6 +566,8 @@ export function useXiangqiGame(
     bookDepartureMoveRef.current = null;
     isSubmittingRef.current = false;
     currentLegalMovesRef.current = [];
+    moveRetryCountRef.current = 0;
+    setMoveError(null);
     if (alertTimerRef.current) { clearTimeout(alertTimerRef.current); alertTimerRef.current = null; }
     if (gameLoopTimerRef.current) {
       clearTimeout(gameLoopTimerRef.current);
@@ -596,6 +634,7 @@ export function useXiangqiGame(
     momentumAlert,
     awaitingHumanMove,
     currentLegalMoves: currentLegalMovesRef.current,
+    moveError,
     startGame,
     pauseGame,
     resumeGame,

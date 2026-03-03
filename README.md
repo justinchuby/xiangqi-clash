@@ -31,7 +31,7 @@ tournaments, and explore an opening book — all with full i18n, keyboard access
 - **Live deliberation streaming** — watch the AI "think" in real-time via ACP bridge to Copilot CLI
 - **Post-move commentary** — personality-driven analysis after each move
 - **Opening preferences** — archetype-specific opening book affinities injected into LLM prompts
-- **Fallback commentary** — template-based commentary when LLM is unavailable (engine-only mode)
+- **Fallback commentary** — template-based commentary for post-move analysis when LLM response is delayed
 
 ### Opening Book
 - **40 recognized Xiangqi openings** — Central Cannon, Screen Horse, Angel's Pawn, Same Direction Cannon, and more
@@ -107,7 +107,7 @@ tournaments, and explore an opening book — all with full i18n, keyboard access
 
 - **Node.js** 18+ (20+ recommended)
 - **npm** 9+
-- **GitHub Copilot CLI** (optional — for LLM commentary; app works in engine-only mode without it)
+- **GitHub Copilot CLI** (**required** — powers all AI move generation and commentary)
 
 ### Install & Run
 
@@ -150,8 +150,9 @@ npm run test:watch  # Watch mode
 | `DB_PATH` | `./server/` | SQLite database directory |
 
 The LLM integration uses the **ACP bridge** which spawns `copilot --acp --stdio` as a child
-process. If Copilot CLI is not installed or not authenticated, the app runs in **engine-only mode**
-with template-based commentary (no LLM required).
+process. **Copilot CLI is required for gameplay** — all move generation and commentary comes
+from the LLM. If Copilot CLI is not installed or not authenticated, the app will display an
+error after 3 retry attempts with a message to check the connection.
 
 ---
 
