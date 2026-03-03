@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "npm run dev",
-    "dev": "concurrently \"npm run server\" \"vite\"",
+    "dev": "concurrently --kill-others-on-fail \"npm run server\" \"vite\"",
     "dev:client": "vite",
     "server": "tsx server/index.ts",
     "build": "tsc -b && vite build",
@@ -38,6 +38,7 @@
     "@types/pako": "^2.0.4",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
+    "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "^5.1.1",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",

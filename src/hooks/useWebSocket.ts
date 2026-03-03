@@ -57,7 +57,7 @@ export interface UseWebSocketReturn {
 }
 
 function getDefaultWsUrl(): string {
-  if (typeof window === "undefined") return "ws://localhost:3001/ws";
+  if (typeof window === "undefined") return "ws://localhost:3456/ws";
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${protocol}//${window.location.host}/ws`;
 }

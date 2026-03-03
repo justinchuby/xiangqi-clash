@@ -7,6 +7,7 @@
 
 import Fastify from "fastify";
 import websocketPlugin from "@fastify/websocket";
+import { createConnection } from "net";
 import { initACPBridge, shutdownACPBridge } from "./acp-bridge.js";
 import { handleWSMessage } from "./websocket.js";
 import { registerLeaderboardRoutes, stopCleanupTimer } from "./leaderboard-routes.js";
@@ -15,7 +16,7 @@ import { closeDb } from "./database.js";
 import { roomManager } from "./room-manager.js";
 import { registerSpectatorWS } from "./spectator-ws.js";
 
-const PORT = parseInt(process.env.PORT || "3001", 10);  // default 3001, override with PORT env var
+const PORT = parseInt(process.env.PORT || "3456", 10);  // default 3456, override with PORT env var
 
 const app = Fastify({ logger: false });
 
@@ -62,6 +63,23 @@ registerMottoRoutes(app);
 
 // Initialize ACP bridge and start server
 try {
+  // Check if port is already in use before attempting to listen
+  await new Promise<void>((resolve, reject) => {
+    const probe = createConnection({ port: PORT, host: "127.0.0.1" });
+    probe.on("connect", () => {
+      probe.destroy();
+      reject(new Error(
+        `Port ${PORT} is already in use by another process. ` +
+        `Set PORT env var to use a different port (e.g., PORT=3457 npm run dev).`
+      ));
+    });
+    probe.on("error", () => {
+      // Connection refused = port is free — this is what we want
+      probe.destroy();
+      resolve();
+    });
+  });
+
   const acpAvailable = await initACPBridge();
   console.log(
     acpAvailable
