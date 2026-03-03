@@ -6,6 +6,10 @@
  * - REQUEST_MOVE: LLM move selection with deliberation streaming
  * - REQUEST_COMMENTARY: post-move commentary from LLM
  * - GENERATE_RIVAL: rival motto generation with token streaming
+ * - CREATE_ROOM: Watch Party room creation (Phase 14)
+ * - MOVE_BROADCAST: Fan-out move to spectators (Phase 14)
+ * - GAME_STATE_UPDATE: Update room game state (Phase 14)
+ * - CLOSE_ROOM: Destroy Watch Party room (Phase 14)
  *
  * Stateless — all game state lives in the React client.
  */
@@ -23,6 +27,7 @@ import { isValidArchetypeId, type ArchetypeId } from "./archetype-roster.js";
 import { isValidDifficulty } from "./difficulty.js";
 import type { MoveRequest, CommentaryRequest, GameConfig } from "./types.js";
 import { VALID_QUALITIES } from "./constants.js";
+import { roomManager, type BroadcastMove, type RoomGameState } from "./room-manager.js";
 
 /** Player mottos keyed by connection — set during HELLO or config */
 const connectionMottos = new WeakMap<WebSocket, { red: string; black: string }>();
@@ -107,6 +112,24 @@ export async function handleWSMessage(
 
     case "GENERATE_RIVAL":
       await handleGenerateRival(socket, message);
+      break;
+
+    // === Watch Party (Phase 14) ===
+
+    case "CREATE_ROOM":
+      handleCreateRoom(socket);
+      break;
+
+    case "MOVE_BROADCAST":
+      handleMoveBroadcast(socket, message);
+      break;
+
+    case "GAME_STATE_UPDATE":
+      handleGameStateUpdate(socket, message);
+      break;
+
+    case "CLOSE_ROOM":
+      handleCloseRoom(socket, message);
       break;
 
     default:
@@ -521,6 +544,68 @@ async function handleGenerateRival(
     rivalName: result.name,
     done: true,
   });
+}
+
+// === Watch Party Handlers (Phase 14) ===
+
+function handleCreateRoom(socket: WebSocket): void {
+  const roomId = roomManager.createRoom(socket);
+  if (!roomId) {
+    sendJSON(socket, {
+      type: "ERROR",
+      message: "Cannot create room. Max rooms reached or you already host one.",
+    });
+    return;
+  }
+  sendJSON(socket, {
+    type: "ROOM_CREATED",
+    roomId,
+  });
+}
+
+function handleMoveBroadcast(
+  socket: WebSocket,
+  message: Record<string, unknown>,
+): void {
+  const roomId = message.roomId as string;
+  if (!roomId) return;
+
+  const room = roomManager.getRoom(roomId);
+  if (!room || room.hostWs !== socket) return;
+
+  const move = message.move as BroadcastMove;
+  if (!move || typeof move.ucci !== "string") return;
+
+  roomManager.broadcastMove(roomId, move);
+}
+
+function handleGameStateUpdate(
+  socket: WebSocket,
+  message: Record<string, unknown>,
+): void {
+  const roomId = message.roomId as string;
+  if (!roomId) return;
+
+  const room = roomManager.getRoom(roomId);
+  if (!room || room.hostWs !== socket) return;
+
+  const state = message.state as Partial<RoomGameState>;
+  if (!state) return;
+
+  roomManager.updateGameState(roomId, state);
+}
+
+function handleCloseRoom(
+  socket: WebSocket,
+  message: Record<string, unknown>,
+): void {
+  const roomId = message.roomId as string;
+  if (!roomId) return;
+
+  const room = roomManager.getRoom(roomId);
+  if (!room || room.hostWs !== socket) return;
+
+  roomManager.destroyRoom(roomId, "Host closed the room");
 }
 
 // === Utilities ===

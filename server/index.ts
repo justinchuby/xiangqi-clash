@@ -12,6 +12,8 @@ import { handleWSMessage } from "./websocket.js";
 import { registerLeaderboardRoutes, stopCleanupTimer } from "./leaderboard-routes.js";
 import { registerMottoRoutes, stopMottoCleanupTimer } from "./motto-routes.js";
 import { closeDb } from "./database.js";
+import { roomManager } from "./room-manager.js";
+import { registerSpectatorWS } from "./spectator-ws.js";
 
 const PORT = parseInt(process.env.PORT || "3001", 10);  // default 3001, override with PORT env var
 
@@ -38,8 +40,19 @@ app.register(async (fastify) => {
         }
       });
     });
+
+    // Watch Party: handle host disconnect (Phase 14)
+    socket.on("close", () => {
+      roomManager.handleHostDisconnect(socket);
+    });
   });
 });
+
+// Register spectator WebSocket route (Phase 14 — Watch Party)
+registerSpectatorWS(app, roomManager);
+
+// Start room cleanup interval (Phase 14)
+roomManager.startCleanup();
 
 // Register leaderboard REST API routes (Phase 12)
 registerLeaderboardRoutes(app);
@@ -69,6 +82,8 @@ process.on("SIGINT", () => {
   shutdownACPBridge();
   stopCleanupTimer();
   stopMottoCleanupTimer();
+  roomManager.stopCleanup();
+  roomManager.reset();
   closeDb();
   process.exit(0);
 });
@@ -77,6 +92,8 @@ process.on("SIGTERM", () => {
   shutdownACPBridge();
   stopCleanupTimer();
   stopMottoCleanupTimer();
+  roomManager.stopCleanup();
+  roomManager.reset();
   closeDb();
   process.exit(0);
 });

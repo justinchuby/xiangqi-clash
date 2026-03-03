@@ -128,6 +128,15 @@ export function isMottoAllowed(text: string): ModerationResult {
 }
 
 /**
+ * Check text against keyword blocklist only (no length check).
+ * Used by chat moderation for messages up to 200 chars.
+ */
+export function containsBlockedContent(text: string): boolean {
+  const normalized = normalizeChars(text.toLowerCase());
+  return BLOCKED_PATTERNS.some((pattern) => pattern.test(normalized));
+}
+
+/**
  * Check if a display name passes moderation.
  * Display names are optional (0-30 chars) but still checked for blocked terms.
  */
