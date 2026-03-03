@@ -1,9 +1,41 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      workbox: {
+        // Cache static assets (JS, CSS, fonts, icons, SVGs)
+        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
+        // Network-first for API calls — never cache LLM responses
+        navigateFallback: '/index.html',
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-fonts',
+              expiration: { maxEntries: 10, maxAgeSeconds: 365 * 24 * 60 * 60 },
+            },
+          },
+          {
+            // Never cache API or WebSocket calls
+            urlPattern: /\/(api|ws|health)\/.*/i,
+            handler: 'NetworkOnly',
+          },
+        ],
+      },
+      manifest: false, // Using static public/manifest.json
+      devOptions: {
+        enabled: false, // Don't run SW in dev mode
+      },
+    }),
+  ],
   build: {
     rollupOptions: {
       output: {

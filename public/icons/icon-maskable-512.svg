@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Maskable: safe zone = 80% circle (r=204.8), content inside -->
+  <rect width="512" height="512" fill="#0F1117"/>
+  <!-- Red accent ring at safe zone boundary -->
+  <circle cx="256" cy="256" r="200" fill="none" stroke="#DC2626" stroke-width="4" opacity="0.6"/>
+  <circle cx="256" cy="256" r="160" fill="none" stroke="#FBBF24" stroke-width="5"/>
+  <circle cx="256" cy="256" r="148" fill="none" stroke="#FBBF24" stroke-width="2.5" opacity="0.5"/>
+  <text x="256" y="286" text-anchor="middle" font-family="'Noto Serif SC', serif" font-weight="700" font-size="160" fill="#FBBF24">將</text>
+</svg>

@@ -6,6 +6,7 @@ import { useDeliberation } from "./hooks/useDeliberation";
 import { useArchetypeStats } from "./hooks/useArchetypeStats";
 import { useMatchHistory } from "./hooks/useMatchHistory";
 import { usePlayerProfile } from "./hooks/usePlayerProfile";
+import { useBoardSize } from "./hooks/useBoardSize";
 import { getArchetype } from "./archetypes";
 import type { ArchetypeId } from "./archetypes";
 import { getNextChallenge } from "./engine/next-challenge";
@@ -26,6 +27,7 @@ import { Commentary, type CommentaryEntry } from "./components/Commentary";
 import { MoveHistory } from "./components/MoveHistory";
 import { useSoundEngine } from "./hooks/useSoundEngine";
 import { useVoiceEngine } from "./hooks/useVoiceEngine";
+import { useHapticEngine } from "./hooks/useHapticEngine";
 import { useChessClock, TIME_PRESETS as CLOCK_PRESETS } from "./hooks/useChessClock";
 import type { TimeControlConfig } from "./hooks/useChessClock";
 import { loadDifficulty, getDifficultyInfo, type DifficultyLevel } from "./difficulty";
@@ -100,6 +102,12 @@ function App() {
   // === Voice engine (Phase 17) ===
   const voice = useVoiceEngine();
 
+  // === Haptic engine (Phase 18) ===
+  const haptic = useHapticEngine();
+
+  // === Board size (Phase 18 — responsive) ===
+  const { boardWidth, breakpoint } = useBoardSize();
+
   // === Match history + player profile ===
   const matchHistory = useMatchHistory();
   const playerProfile = usePlayerProfile(matchHistory.entries);
@@ -110,6 +118,15 @@ function App() {
   // === Milestone toast system ===
   const toastQueue = useMilestoneToastQueue();
   const achievedMilestonesRef = useRef<Set<string>>(new Set());
+
+  // === Voice first-enable toast (Phase 17 follow-up N1) ===
+  const handleVoiceFirstEnable = useCallback(() => {
+    toastQueue.enqueue({
+      emoji: "🗣️",
+      name: "Voice Narration",
+      description: "AI commentators will now narrate the battle aloud.",
+    });
+  }, [toastQueue.enqueue]);
 
   // Initialize achieved set from existing match history
   useEffect(() => {
@@ -408,20 +425,23 @@ function App() {
     // 1. Base sound: capture REPLACES move (not additive)
     if (lastMove.isCapture) {
       sound.playSound("capture");
+      haptic.vibrate("capture");
     } else {
       sound.playSound("move");
+      haptic.vibrate("move");
     }
 
     // 2. Quality sound fires ALONGSIDE move/capture (concurrent)
-    if (lastMove.quality === "brilliant") sound.playSound("brilliant");
-    else if (lastMove.quality === "blunder") sound.playSound("blunder");
+    if (lastMove.quality === "brilliant") { sound.playSound("brilliant"); haptic.vibrate("brilliant"); }
+    else if (lastMove.quality === "blunder") { sound.playSound("blunder"); haptic.vibrate("blunder"); }
     else if (lastMove.quality === "great") sound.playSound("great");
 
     // 3. Check fires AFTER move (but we schedule concurrently — browser handles timing)
     if (lastMove.isCheck) {
       sound.playSound("check");
+      haptic.vibrate("check");
     }
-  }, [game.moveHistory, sound]);
+  }, [game.moveHistory, sound, haptic]);
 
   // === Per-move milestone detection (Play mode only, not Watch) ===
   useEffect(() => {
@@ -460,6 +480,7 @@ function App() {
   useEffect(() => {
     if (game.status === "playing" && prevStatusRef.current !== "playing") {
       sound.playSound("gameStart");
+      haptic.vibrate("gameStart");
     }
     // Play checkmate sound when game ends with checkmate, draw sound for draws, timeout buzzer for time forfeit
     if (game.status === "game_over" && prevStatusRef.current !== "game_over") {
@@ -467,12 +488,13 @@ function App() {
         sound.playSound("timeout");
       } else if (game.gameResult?.reason === "checkmate") {
         sound.playSound("checkmate");
+        haptic.vibrate("checkmate");
       } else if (game.gameResult?.winner === "draw") {
         sound.playSound("draw");
       }
     }
     prevStatusRef.current = game.status;
-  }, [game.status, game.gameResult, sound]);
+  }, [game.status, game.gameResult, sound, haptic]);
 
   // === Tick sound: plays every second when human clock ≤ 10s ===
   const lastTickSecondRef = useRef<number>(-1);
@@ -933,7 +955,7 @@ function App() {
           roomCode={spectatorRoomCode}
           onBack={handleSpectatorBack}
           playSound={sound.playSound}
-          speakCommentary={(text) => voice.speak(text, "scholar")}
+          speakCommentary={(text, archetypeId) => voice.speak(text, archetypeId as import("./archetypes").ArchetypeId)}
         />
       </Suspense>
     );
@@ -1090,7 +1112,9 @@ function App() {
           isVoiceSpeaking={voice.isSpeaking}
           isVoiceAvailable={voice.availability === "available"}
           onToggleVoice={voice.toggleVoice}
+          onVoiceFirstEnable={handleVoiceFirstEnable}
           difficultyBadge={difficulty !== "standard" ? getDifficultyInfo(difficulty).emoji + " " + getDifficultyInfo(difficulty).label : undefined}
+          breakpoint={breakpoint}
         />
       }
       leftPanel={
@@ -1179,7 +1203,7 @@ function App() {
           <XiangqiBoard
             fen={game.fen}
             lastMove={game.lastMove}
-            width={450}
+            width={boardWidth}
             isCheck={game.isCheck}
             isCheckmate={game.gameResult?.reason === "checkmate"}
             loser={
@@ -1323,6 +1347,7 @@ function App() {
           gameResult={game.gameResult}
         />
       }
+      breakpoint={breakpoint}
     />
     <StatsOverlay
       isOpen={showStats}

@@ -232,6 +232,18 @@ body {
   50% { transform: scaleY(1); }
 }
 
+/* PWA install prompt slide-up (Phase 18) */
+@keyframes install-slide-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+/* Offline indicator slide-down (Phase 18) */
+@keyframes install-slide-down {
+  from { transform: translateY(-100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

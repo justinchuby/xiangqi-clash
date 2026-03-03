@@ -1,10 +1,16 @@
 /**
  * Header — app title + game controls + sound toggle + voice toggle.
+ *
+ * Responsive: desktop shows full title + text labels, mobile shows abbreviated
+ * title "⚔ Xiangqi" with icon-only controls and larger touch targets.
+ *
+ * Phase 18: mobile compact mode.
  */
 
 import { GameControls } from "./GameControls";
 import { VoiceToggle } from "./VoiceToggle";
 import type { SpeedSetting } from "../types";
+import type { Breakpoint } from "../hooks/useBoardSize";
 
 export interface HeaderProps {
   isPlaying: boolean;
@@ -32,6 +38,8 @@ export interface HeaderProps {
   onToggleVoice?: () => void;
   /** Called on first voice enable (for toast) */
   onVoiceFirstEnable?: () => void;
+  /** Current breakpoint for responsive rendering */
+  breakpoint?: Breakpoint;
 }
 
 export function Header({
@@ -51,7 +59,10 @@ export function Header({
   isVoiceAvailable = true,
   onToggleVoice,
   onVoiceFirstEnable,
+  breakpoint = "desktop",
 }: HeaderProps) {
+  const isMobile = breakpoint === "mobile";
+
   return (
     <div
       className="flex items-center justify-between px-4 py-2"
@@ -61,15 +72,15 @@ export function Header({
       }}
     >
       <div className="flex items-center gap-3">
-        <h1 className="text-lg font-bold text-[var(--text-primary)]">
-          ⚔ Xiangqi Clash
+        <h1 className={`font-bold text-[var(--text-primary)] ${isMobile ? "text-sm" : "text-lg"}`}>
+          {isMobile ? "⚔ Xiangqi" : "⚔ Xiangqi Clash"}
         </h1>
-        {!acpAvailable && (
+        {!isMobile && !acpAvailable && (
           <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-tertiary)]">
             ⚡ Engine-only mode
           </span>
         )}
-        {difficultyBadge && (
+        {!isMobile && difficultyBadge && (
           <span
             className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)]"
             style={{ opacity: 0.6 }}
@@ -81,17 +92,25 @@ export function Header({
         {onOpenStats && (
           <button
             onClick={onOpenStats}
-            className="text-sm px-2 py-1 rounded cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-colors"
+            className={`rounded cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-colors ${
+              isMobile
+                ? "text-base min-w-[44px] min-h-[44px] flex items-center justify-center"
+                : "text-sm px-2 py-1"
+            }`}
             aria-label="View battle stats"
             title="Battle Stats"
           >
-            📊 Stats
+            {isMobile ? "📊" : "📊 Stats"}
           </button>
         )}
         {onToggleMute && (
           <button
             onClick={onToggleMute}
-            className="text-sm px-2 py-1 rounded cursor-pointer transition-colors hover:bg-[var(--bg-tertiary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-secondary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-secondary)]"
+            className={`rounded cursor-pointer transition-colors hover:bg-[var(--bg-tertiary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-secondary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-secondary)] ${
+              isMobile
+                ? "min-w-[44px] min-h-[44px] flex items-center justify-center"
+                : "text-sm px-2 py-1"
+            }`}
             style={{ opacity: isMuted ? 0.5 : 1 }}
             aria-label="Toggle sound"
             aria-pressed={!isMuted}
@@ -107,6 +126,7 @@ export function Header({
             isAvailable={isVoiceAvailable}
             onToggle={onToggleVoice}
             onFirstEnable={onVoiceFirstEnable}
+            compact={isMobile}
           />
         )}
       </div>

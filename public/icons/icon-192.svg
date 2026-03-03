@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <rect width="192" height="192" fill="#0F1117"/>
+  <circle cx="96" cy="96" r="72" fill="none" stroke="#FBBF24" stroke-width="4"/>
+  <circle cx="96" cy="96" r="64" fill="none" stroke="#FBBF24" stroke-width="2" opacity="0.5"/>
+  <text x="96" y="110" text-anchor="middle" font-family="'Noto Serif SC', serif" font-weight="700" font-size="72" fill="#FBBF24">將</text>
+</svg>

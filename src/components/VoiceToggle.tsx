@@ -33,6 +33,8 @@ export interface VoiceToggleProps {
   onToggle: () => void;
   /** Callback when voice is enabled for the first time (for toast) */
   onFirstEnable?: () => void;
+  /** Mobile compact mode: larger touch target */
+  compact?: boolean;
 }
 
 // === Helpers ===
@@ -114,6 +116,7 @@ export function VoiceToggle({
   isAvailable,
   onToggle,
   onFirstEnable,
+  compact = false,
 }: VoiceToggleProps) {
   const state = getVoiceState(isEnabled, isSpeaking, isAvailable);
   const isDisabled = state === "unavailable";
@@ -131,7 +134,11 @@ export function VoiceToggle({
   return (
     <button
       onClick={handleClick}
-      className="text-sm px-2 py-1 rounded cursor-pointer transition-colors hover:bg-[var(--bg-tertiary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-secondary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-secondary)]"
+      className={`rounded cursor-pointer transition-colors hover:bg-[var(--bg-tertiary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-secondary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-secondary)] ${
+        compact
+          ? "min-w-[44px] min-h-[44px] flex items-center justify-center"
+          : "text-sm px-2 py-1"
+      }`}
       style={{
         opacity: getOpacity(state),
         cursor: isDisabled ? "not-allowed" : "pointer",
