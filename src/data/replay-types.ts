@@ -176,3 +176,75 @@ export const PLAYBACK_SPEEDS = [
 ] as const;
 
 export const DEFAULT_PLAYBACK_SPEED = 1000;
+
+/**
+ * Build a GameReplay (UI model) from live game state at game end.
+ * This is used by App.tsx to construct the replay for immediate viewing
+ * and for storing alongside the match entry.
+ */
+export function buildGameReplay(params: {
+  redArchetype: ArchetypeId;
+  blackArchetype: ArchetypeId;
+  redMotto: string;
+  blackMotto: string;
+  winner: Side | "draw";
+  reason: string;
+  moves: Array<{
+    ucci: string;
+    evaluation: number;
+    quality?: MoveQuality;
+    evalDelta?: number;
+    isCapture: boolean;
+    isCheck: boolean;
+    capturedPiece?: PieceType;
+  }>;
+  startTime: number;
+  mode: GameMode;
+  humanSide?: Side;
+  difficulty?: DifficultyLevel;
+  timeControl?: { preset: string; initialMs: number; incrementMs: number };
+}): GameReplay {
+  return {
+    version: 1,
+    timestamp: params.startTime,
+    players: {
+      red: { archetype: params.redArchetype, motto: params.redMotto, difficulty: params.difficulty },
+      black: { archetype: params.blackArchetype, motto: params.blackMotto, difficulty: params.difficulty },
+    },
+    mode: params.mode,
+    humanSide: params.humanSide,
+    timeControl: params.timeControl,
+    moves: params.moves.map((m) => {
+      const move: ReplayMove = { ucci: m.ucci, eval: m.evaluation };
+      if (m.quality && m.quality !== "neutral") move.quality = m.quality;
+      if (m.evalDelta !== undefined && m.evalDelta !== 0) move.evalDelta = m.evalDelta;
+      if (m.isCapture) move.isCapture = true;
+      if (m.isCheck) move.isCheck = true;
+      if (m.capturedPiece) move.capturedPiece = m.capturedPiece;
+      return move;
+    }),
+    result: { winner: params.winner, reason: params.reason },
+  };
+}
+
+/**
+ * Convert wire format (ReplayData from URL) to UI model (GameReplay).
+ * Used when loading a replay from a shared URL.
+ */
+export function replayDataToGameReplay(data: ReplayData): GameReplay {
+  return {
+    version: 1,
+    timestamp: data.startTime,
+    players: {
+      red: { archetype: data.redArchetype, motto: "" },
+      black: { archetype: data.blackArchetype, motto: "" },
+    },
+    mode: data.humanSide ? "play" : "watch",
+    humanSide: data.humanSide,
+    timeControl: data.timePreset
+      ? { preset: data.timePreset, initialMs: (data.timeInitial ?? 0) * 1000, incrementMs: (data.timeIncrement ?? 0) * 1000 }
+      : undefined,
+    moves: data.moves,
+    result: { winner: data.winner, reason: data.reason },
+  };
+}

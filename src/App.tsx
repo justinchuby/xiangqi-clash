@@ -28,6 +28,9 @@ import { useSoundEngine } from "./hooks/useSoundEngine";
 import { useChessClock, TIME_PRESETS as CLOCK_PRESETS } from "./hooks/useChessClock";
 import type { TimeControlConfig } from "./hooks/useChessClock";
 import { loadDifficulty, getDifficultyInfo, type DifficultyLevel } from "./difficulty";
+import { buildReplayData, type ReplayData, replayDataToGameReplay } from "./data/replay-types";
+import { buildReplayUrl, encodeReplay, parseReplayFromHash } from "./data/replay-codec";
+import { ReplayViewer } from "./components/ReplayViewer";
 import type { PlayerConfig, Side, SpeedSetting, WSServerMessage, GameMode } from "./types";
 
 const DEFAULT_PLAYERS: { red: PlayerConfig; black: PlayerConfig } = {
@@ -46,6 +49,12 @@ function App() {
   const [humanSide, setHumanSide] = useState<Side>("red");
   const [timeControl, setTimeControl] = useState<TimeControlConfig>(CLOCK_PRESETS.none);
   const [difficulty, setDifficulty] = useState<DifficultyLevel>(loadDifficulty);
+
+  // === Replay state (Phase 11) ===
+  const [replayMode, setReplayMode] = useState(false);
+  const [replayData, setReplayData] = useState<ReplayData | null>(null);
+  const [replayError, setReplayError] = useState(false);
+  const lastReplayDataRef = useRef<ReplayData | null>(null);
 
   const gameHandlerRef = useRef<((msg: WSServerMessage) => void) | null>(null);
   const lastUserSideRef = useRef<Side>("red");
@@ -74,6 +83,22 @@ function App() {
     const { achieved } = computeMilestones(matchHistory.entries);
     achievedMilestonesRef.current = new Set(achieved.map((m) => m.id));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- init only
+
+  // === Hash-based replay routing (Phase 11) ===
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash.startsWith("#/replay/")) {
+      const data = parseReplayFromHash(hash);
+      if (data) {
+        setReplayData(data);
+        setReplayMode(true);
+        setReplayError(false);
+      } else {
+        setReplayMode(true);
+        setReplayError(true);
+      }
+    }
+  }, []);
 
   // === WebSocket ===
   const ws = useWebSocket({
@@ -417,6 +442,44 @@ function App() {
           } : {}),
           // Phase 10: difficulty level
           difficulty,
+          // Phase 11: replay data
+          hasReplay: true,
+          replayData: (() => {
+            try {
+              const rd = buildReplayData({
+                redArchetype: redArch,
+                blackArchetype: blackArch,
+                winner: game.gameResult!.winner,
+                reason: game.gameResult!.reason,
+                moves: game.moveHistory.map((m) => ({
+                  ucci: m.ucci,
+                  evaluation: m.evaluation,
+                  quality: m.quality,
+                  evalDelta: m.evalDelta,
+                  isCapture: m.isCapture,
+                  isCheck: m.isCheck,
+                  capturedPiece: m.capturedPiece,
+                })),
+                startTime: gameStartTimeRef.current,
+                endTime: Date.now(),
+                difficulty,
+                ...(clockSnapshot.isEnabled ? {
+                  timePreset: timeControl.initialTime === 180 && timeControl.increment === 2 ? "blitz"
+                    : timeControl.initialTime === 600 && timeControl.increment === 5 ? "rapid"
+                    : timeControl.initialTime === 1800 && timeControl.increment === 0 ? "classical"
+                    : "custom",
+                  timeInitial: timeControl.initialTime,
+                  timeIncrement: timeControl.increment,
+                } : {}),
+                humanSide: humanPlayer?.side,
+                humanTimeRemainingMs: clockSnapshot.isEnabled ? clockSnapshot.humanTimeMs : undefined,
+              });
+              lastReplayDataRef.current = rd;
+              return encodeReplay(rd);
+            } catch {
+              return undefined;
+            }
+          })(),
         });
 
         // Per-game milestone toast detection (Play mode only)
@@ -552,6 +615,63 @@ function App() {
     game.resetGame();
   }, [game.resetGame, clockActions]);
 
+  // === Replay helpers (Phase 11) ===
+
+  /** Build replayUrl from the current game's last recorded ReplayData */
+  const currentReplayUrl = useMemo(() => {
+    if (!lastReplayDataRef.current) return undefined;
+    try { return buildReplayUrl(lastReplayDataRef.current); } catch { return undefined; }
+  }, [game.status, lastReplayDataRef.current]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Get replay URL for a match history entry (for StatsOverlay share icons) */
+  const getReplayUrl = useCallback((entry: import("./hooks/useMatchHistory").MatchEntry): string | null => {
+    if (!entry.hasReplay || !entry.replayData) return null;
+    try {
+      return `${window.location.origin}${window.location.pathname}#/replay/${entry.replayData}`;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  /** Watch replay from a match history entry (StatsOverlay → ReplayViewer) */
+  const handleWatchReplay = useCallback((entry: import("./hooks/useMatchHistory").MatchEntry) => {
+    if (!entry.hasReplay || !entry.replayData) return;
+    try {
+      const data = parseReplayFromHash(`#/replay/${entry.replayData}`);
+      if (data) {
+        setReplayData(data);
+        setReplayMode(true);
+        setReplayError(false);
+        setShowStats(false);
+      }
+    } catch {
+      // Corrupted replay data — silently ignore
+    }
+  }, []);
+
+  /** Exit replay mode */
+  const handleReplayBack = useCallback(() => {
+    setReplayMode(false);
+    setReplayData(null);
+    setReplayError(false);
+    // Clear hash from URL
+    if (window.location.hash.startsWith("#/replay/")) {
+      history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
+
+  // === Replay mode (Phase 11) ===
+  if (replayMode) {
+    const gameReplay = replayData ? replayDataToGameReplay(replayData) : null;
+    return (
+      <ReplayViewer
+        replay={gameReplay}
+        error={replayError}
+        onBack={handleReplayBack}
+      />
+    );
+  }
+
   // === Motto config screen ===
   if (game.status === "landing") {
     return (
@@ -580,6 +700,8 @@ function App() {
           favoriteRival={playerProfile.favoriteRival}
           totalGames={playerProfile.totalGames}
           archetypeStats={archetypeStats.stats}
+          getReplayUrl={getReplayUrl}
+          onWatchReplay={handleWatchReplay}
         />
       </>
     );
@@ -765,6 +887,7 @@ function App() {
               clockAiElapsedMs={clockSnapshot.aiElapsedMs}
               clockIsEnabled={clockSnapshot.isEnabled}
               difficulty={difficulty}
+              replayUrl={currentReplayUrl}
             />
           )}
           </div>
@@ -808,6 +931,8 @@ function App() {
       favoriteRival={playerProfile.favoriteRival}
       totalGames={playerProfile.totalGames}
       archetypeStats={archetypeStats.stats}
+      getReplayUrl={getReplayUrl}
+      onWatchReplay={handleWatchReplay}
     />
     <MilestoneToast queue={toastQueue.queue} onDismiss={toastQueue.dismiss} />
     </>
