@@ -62,6 +62,8 @@ export interface MottoEditorProps {
   onShareMotto?: (text: string, archetype: ArchetypeId) => Promise<boolean>;
   /** Join a Watch Party room as spectator (Phase 14) */
   onJoinRoom?: (roomCode: string) => void;
+  /** Called when hovering archetype card (for voice preview, Phase 17) */
+  onArchetypeHover?: (id: ArchetypeId | null) => void;
 }
 
 const DEFAULT_MOTTO = "Play with honor and strategy";
@@ -98,6 +100,7 @@ export function MottoEditor({
   onOpenTournament,
   onShareMotto,
   onJoinRoom,
+  onArchetypeHover,
 }: MottoEditorProps) {
   const [screen, setScreen] = useState<ConfigScreen>(initialMotto ? "configure" : "landing");
   const [userSide, setUserSide] = useState<Side>(initialSide ?? "red");
@@ -498,6 +501,7 @@ export function MottoEditor({
               setRivalArchetypeId(getContrastingArchetype(id));
             }}
             getRecord={getArchetypeRecord}
+            onArchetypeHover={onArchetypeHover}
           />
 
           {/* Opponent */}
@@ -508,6 +512,7 @@ export function MottoEditor({
             selected={opponentArchetype}
             onSelect={setRivalArchetypeId}
             getRecord={getArchetypeRecord}
+            onArchetypeHover={onArchetypeHover}
           />
 
           {/* Time Control */}
@@ -604,6 +609,7 @@ export function MottoEditor({
             selected={userArchetype}
             onSelect={setUserArchetype}
             getRecord={getArchetypeRecord}
+            onArchetypeHover={onArchetypeHover}
           />
 
           {/* Motto Input */}

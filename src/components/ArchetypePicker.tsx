@@ -14,9 +14,11 @@ export interface ArchetypePickerProps {
   selected: ArchetypeId;
   onSelect: (id: ArchetypeId) => void;
   getRecord: (id: ArchetypeId) => ArchetypeWLD;
+  /** Called when hovering an archetype card (for voice preview). null on leave. */
+  onArchetypeHover?: (id: ArchetypeId | null) => void;
 }
 
-export function ArchetypePicker({ selected, onSelect, getRecord }: ArchetypePickerProps) {
+export function ArchetypePicker({ selected, onSelect, getRecord, onArchetypeHover }: ArchetypePickerProps) {
   const archetype = ARCHETYPES[selected];
   const record = getRecord(selected);
 
@@ -58,6 +60,8 @@ export function ArchetypePicker({ selected, onSelect, getRecord }: ArchetypePick
               aria-label={arch.name}
               tabIndex={isSelected ? 0 : -1}
               onClick={() => onSelect(id)}
+              onMouseEnter={() => onArchetypeHover?.(id)}
+              onMouseLeave={() => onArchetypeHover?.(null)}
               className="flex flex-col items-center justify-center rounded-lg cursor-pointer transition-all duration-200"
               style={{
                 width: 48,

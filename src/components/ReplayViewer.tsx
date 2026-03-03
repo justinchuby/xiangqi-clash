@@ -34,6 +34,8 @@ interface ReplayViewerProps {
   onBack: () => void;
   /** Optional sound callback for replay move/capture/check sounds */
   playSound?: (event: SoundEvent) => void;
+  /** Speak commentary text (voice narration, Phase 17) */
+  speakCommentary?: (text: string) => void;
 }
 
 /** Reconstruct FEN at a given move index (0 = starting position) */
@@ -97,7 +99,7 @@ function getArchetypeName(id: ArchetypeId): string {
   return ARCHETYPES[id]?.name ?? id;
 }
 
-export function ReplayViewer({ replay, error, onBack, playSound }: ReplayViewerProps) {
+export function ReplayViewer({ replay, error, onBack, playSound, speakCommentary }: ReplayViewerProps) {
   const [currentMove, setCurrentMove] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(DEFAULT_PLAYBACK_SPEED);
@@ -132,6 +134,15 @@ export function ReplayViewer({ replay, error, onBack, playSound }: ReplayViewerP
     }
     prevMoveRef.current = currentMove;
   }, [currentMove, playSound, replay.moves]);
+
+  // Voice narration on move change (Phase 17)
+  useEffect(() => {
+    if (!speakCommentary || currentMove === 0) return;
+    const move = replay.moves[currentMove - 1];
+    if (move?.commentary) {
+      speakCommentary(move.commentary);
+    }
+  }, [currentMove, speakCommentary, replay.moves]);
 
   // Navigation handlers
   const stepForward = useCallback(() => {

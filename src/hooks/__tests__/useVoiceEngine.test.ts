@@ -17,7 +17,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
-import { useVoiceEngine, isSpeechSynthesisAvailable } from "../useVoiceEngine";
+import { useVoiceEngine, PREVIEW_PHRASES, SIDE_PITCH_OFFSET } from "../useVoiceEngine";
 
 // === Mock SpeechSynthesis ===
 
@@ -40,19 +40,25 @@ class MockSpeechSynthesisUtterance {
   }
 }
 
-function setupSpeechMock() {
+function setupSpeechMock(opts?: { emptyVoices?: boolean }) {
   mockSpeak = vi.fn();
   mockCancel = vi.fn();
   lastUtterance = null;
+
+  const voices = opts?.emptyVoices
+    ? []
+    : [{ lang: "en-US", name: "Test Voice", default: true, localService: true, voiceURI: "test" }];
 
   Object.defineProperty(window, "speechSynthesis", {
     value: {
       speak: mockSpeak,
       cancel: mockCancel,
-      getVoices: () => [],
+      getVoices: () => voices,
       speaking: false,
       pending: false,
       paused: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
     },
     writable: true,
     configurable: true,
@@ -88,16 +94,29 @@ Object.defineProperty(globalThis, "localStorage", {
 
 // === Tests ===
 
-describe("isSpeechSynthesisAvailable", () => {
-  it("returns true when speechSynthesis and SpeechSynthesisUtterance exist", () => {
+describe("VoiceAvailability detection", () => {
+  it("returns 'available' when speechSynthesis has voices", () => {
     setupSpeechMock();
-    expect(isSpeechSynthesisAvailable()).toBe(true);
+    const { result } = renderHook(() => useVoiceEngine());
+    expect(result.current.availability).toBe("available");
     teardownSpeechMock();
   });
 
-  it("returns false when SpeechSynthesisUtterance is missing", () => {
+  it("returns 'unavailable' when SpeechSynthesisUtterance is missing", () => {
     teardownSpeechMock();
-    expect(isSpeechSynthesisAvailable()).toBe(false);
+    const { result } = renderHook(() => useVoiceEngine());
+    expect(result.current.availability).toBe("unavailable");
+  });
+
+  it("starts as 'loading' when voices empty, resolves after timeout", () => {
+    setupSpeechMock({ emptyVoices: true });
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useVoiceEngine());
+    expect(result.current.availability).toBe("loading");
+    act(() => vi.advanceTimersByTime(3500));
+    expect(result.current.availability).toBe("unavailable");
+    vi.useRealTimers();
+    teardownSpeechMock();
   });
 });
 
@@ -118,7 +137,7 @@ describe("useVoiceEngine — basic state", () => {
     const { result } = renderHook(() => useVoiceEngine());
     expect(result.current.isVoiceEnabled).toBe(false);
     expect(result.current.isSpeaking).toBe(false);
-    expect(result.current.isAvailable).toBe(true);
+    expect(result.current.availability).toBe("available");
   });
 
   it("reads 'on' from localStorage", () => {
@@ -199,7 +218,7 @@ describe("useVoiceEngine — speak", () => {
 
   it("applies tactician voice profile", () => {
     const { result } = renderHook(() => useVoiceEngine());
-    act(() => result.current.speak("Attack!", "tactician", "neutral"));
+    act(() => result.current.speak("Attack!", "tactician", { mood: "neutral" }));
     expect(lastUtterance?.pitch).toBe(1.1);
     expect(lastUtterance?.rate).toBe(1.15);
     expect(lastUtterance?.volume).toBe(1.0);
@@ -207,7 +226,7 @@ describe("useVoiceEngine — speak", () => {
 
   it("applies philosopher voice profile", () => {
     const { result } = renderHook(() => useVoiceEngine());
-    act(() => result.current.speak("Patience.", "philosopher", "neutral"));
+    act(() => result.current.speak("Patience.", "philosopher", { mood: "neutral" }));
     expect(lastUtterance?.pitch).toBe(0.9);
     expect(lastUtterance?.rate).toBe(0.85);
     expect(lastUtterance?.volume).toBe(0.9);
@@ -215,7 +234,7 @@ describe("useVoiceEngine — speak", () => {
 
   it("applies mood modifier to profile", () => {
     const { result } = renderHook(() => useVoiceEngine());
-    act(() => result.current.speak("Oh no!", "tactician", "desperate"));
+    act(() => result.current.speak("Oh no!", "tactician", { mood: "desperate" }));
     // Desperate: pitch -0.05, rate -0.08
     expect(lastUtterance?.pitch).toBeCloseTo(1.1 - 0.05, 2);
     expect(lastUtterance?.rate).toBeCloseTo(1.15 - 0.08, 2);
@@ -384,9 +403,9 @@ describe("useVoiceEngine — unavailable browser", () => {
     cleanup();
   });
 
-  it("isAvailable is false", () => {
+  it("availability is 'unavailable'", () => {
     const { result } = renderHook(() => useVoiceEngine());
-    expect(result.current.isAvailable).toBe(false);
+    expect(result.current.availability).toBe("unavailable");
   });
 
   it("speak is no-op", () => {
@@ -400,5 +419,122 @@ describe("useVoiceEngine — unavailable browser", () => {
     act(() => result.current.toggleVoice());
     // toggleVoice should flip the enabled state even if unavailable
     expect(result.current.isVoiceEnabled).toBe(false);
+  });
+});
+
+describe("useVoiceEngine — speakPreview", () => {
+  beforeEach(() => {
+    store = {};
+    setupSpeechMock();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+    teardownSpeechMock();
+  });
+
+  it("speaks archetype preview phrase even when voice is OFF", () => {
+    // Voice is OFF by default — preview should still work
+    const { result } = renderHook(() => useVoiceEngine());
+    expect(result.current.isVoiceEnabled).toBe(false);
+    act(() => result.current.speakPreview("philosopher"));
+    expect(mockSpeak).toHaveBeenCalled();
+    expect(lastUtterance?.text).toBe(PREVIEW_PHRASES.philosopher);
+  });
+
+  it("uses archetype-specific voice profile", () => {
+    const { result } = renderHook(() => useVoiceEngine());
+    act(() => result.current.speakPreview("general"));
+    expect(lastUtterance?.pitch).toBe(0.85);
+    expect(lastUtterance?.rate).toBe(1.0);
+  });
+
+  it("cancels current speech before preview", () => {
+    store["xiangqi-clash-voice"] = "on";
+    const { result } = renderHook(() => useVoiceEngine());
+    act(() => result.current.speak("Long commentary.", "tactician"));
+    act(() => result.current.speakPreview("scholar"));
+    expect(mockCancel).toHaveBeenCalled();
+    expect(lastUtterance?.text).toBe(PREVIEW_PHRASES.scholar);
+  });
+
+  it("each archetype has a distinct preview phrase", () => {
+    const phrases = new Set(Object.values(PREVIEW_PHRASES));
+    expect(phrases.size).toBe(5);
+  });
+});
+
+describe("useVoiceEngine — same-archetype differentiation (SC#40)", () => {
+  beforeEach(() => {
+    store = { "xiangqi-clash-voice": "on" };
+    setupSpeechMock();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+    teardownSpeechMock();
+  });
+
+  it("applies positive pitch offset for red side", () => {
+    const { result } = renderHook(() => useVoiceEngine());
+    act(() => result.current.speak("Red move.", "tactician", { sideOffset: "red" }));
+    expect(lastUtterance?.pitch).toBeCloseTo(1.1 + SIDE_PITCH_OFFSET.red, 2);
+  });
+
+  it("applies negative pitch offset for black side", () => {
+    const { result } = renderHook(() => useVoiceEngine());
+    act(() => result.current.speak("Black move.", "tactician", { sideOffset: "black" }));
+    expect(lastUtterance?.pitch).toBeCloseTo(1.1 + SIDE_PITCH_OFFSET.black, 2);
+  });
+
+  it("no offset when sideOffset is null", () => {
+    const { result } = renderHook(() => useVoiceEngine());
+    act(() => result.current.speak("Normal.", "tactician"));
+    expect(lastUtterance?.pitch).toBe(1.1);
+  });
+
+  it("red and black offsets differ for same archetype", () => {
+    expect(SIDE_PITCH_OFFSET.red).not.toBe(SIDE_PITCH_OFFSET.black);
+  });
+});
+
+describe("useVoiceEngine — speak with dramaticEvent option", () => {
+  beforeEach(() => {
+    store = { "xiangqi-clash-voice": "on" };
+    setupSpeechMock();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+    teardownSpeechMock();
+  });
+
+  it("delays speech when dramaticEvent is provided via speak options", () => {
+    const { result } = renderHook(() => useVoiceEngine());
+    act(() => result.current.speak("Brilliant!", "tactician", { dramaticEvent: "brilliant" }));
+    // Should not speak immediately
+    expect(mockSpeak).not.toHaveBeenCalled();
+    expect(result.current.isSpeaking).toBe(true);
+    // Advance past dramatic silence
+    act(() => vi.advanceTimersByTime(2000));
+    expect(mockSpeak).toHaveBeenCalled();
+  });
+
+  it("combines sideOffset with dramaticEvent", () => {
+    const { result } = renderHook(() => useVoiceEngine());
+    act(() => result.current.speak("Check!", "general", {
+      mood: "confident",
+      dramaticEvent: "check",
+      sideOffset: "red",
+    }));
+    act(() => vi.advanceTimersByTime(2000));
+    // General base pitch 0.85 + confident +0.03 + red offset +0.04 = 0.92
+    expect(lastUtterance?.pitch).toBeCloseTo(0.85 + 0.03 + SIDE_PITCH_OFFSET.red, 2);
   });
 });

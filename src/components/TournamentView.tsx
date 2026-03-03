@@ -33,9 +33,11 @@ import { useState } from "react";
 interface TournamentViewProps {
   onBack: () => void;
   playSound?: (event: SoundEvent) => void;
+  /** Called when hovering an archetype in config (voice preview) */
+  onArchetypeHover?: (id: import("../types").ArchetypeId | null) => void;
 }
 
-export function TournamentView({ onBack, playSound }: TournamentViewProps) {
+export function TournamentView({ onBack, playSound, onArchetypeHover }: TournamentViewProps) {
   // === Tournament orchestration (useTournament is the single source of truth) ===
   const tournament = useTournament();
   const {
@@ -194,7 +196,7 @@ export function TournamentView({ onBack, playSound }: TournamentViewProps) {
 
   // === Config phase ===
   if (!state) {
-    return <TournamentConfigComponent onStart={handleStart} onBack={onBack} />;
+    return <TournamentConfigComponent onStart={handleStart} onBack={onBack} onArchetypeHover={onArchetypeHover} />;
   }
 
   // === Champion phase ===

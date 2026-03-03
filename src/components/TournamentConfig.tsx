@@ -26,6 +26,8 @@ const SPEED_OPTIONS: { value: SpeedSetting; label: string; emoji: string }[] = [
 interface TournamentConfigProps {
   onStart: (config: TConfig) => void;
   onBack: () => void;
+  /** Called when hovering an archetype card (for voice preview, Phase 17) */
+  onArchetypeHover?: (id: ArchetypeId | null) => void;
 }
 
 function loadSavedPrefs(): { difficulty: DifficultyLevel; speed: SpeedSetting } {
@@ -42,7 +44,7 @@ function loadSavedPrefs(): { difficulty: DifficultyLevel; speed: SpeedSetting } 
   return { difficulty: "standard", speed: "medium" };
 }
 
-export function TournamentConfig({ onStart, onBack }: TournamentConfigProps) {
+export function TournamentConfig({ onStart, onBack, onArchetypeHover }: TournamentConfigProps) {
   const savedPrefs = loadSavedPrefs();
   const [selected, setSelected] = useState<Set<ArchetypeId>>(new Set());
   const [difficulty, setDifficulty] = useState<DifficultyLevel>(savedPrefs.difficulty);
@@ -107,6 +109,8 @@ export function TournamentConfig({ onStart, onBack }: TournamentConfigProps) {
             <button
               key={id}
               onClick={() => toggleArchetype(id)}
+              onMouseEnter={() => onArchetypeHover?.(id)}
+              onMouseLeave={() => onArchetypeHover?.(null)}
               disabled={isFull}
               className={`
                 flex flex-col items-center gap-1 p-3 rounded-lg border-2 cursor-pointer

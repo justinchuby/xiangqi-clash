@@ -28,9 +28,11 @@ export interface SpectatorViewProps {
   onBack: () => void;
   displayName?: string;
   playSound?: (event: SoundEvent) => void;
+  /** Speak commentary text (voice narration, Phase 17) */
+  speakCommentary?: (text: string) => void;
 }
 
-export function SpectatorView({ roomCode, onBack, displayName, playSound }: SpectatorViewProps) {
+export function SpectatorView({ roomCode, onBack, displayName, playSound, speakCommentary }: SpectatorViewProps) {
   const [showBanner] = useState(true);
   const [mobileTab, setMobileTab] = useState<MobileTab>("moves");
   const prevMoveCountRef = useRef(0);
@@ -55,6 +57,15 @@ export function SpectatorView({ roomCode, onBack, displayName, playSound }: Spec
     }
     prevMoveCountRef.current = lastMoveCount;
   }, [gameState?.moveCount, gameState?.isCheck, gameState?.moveHistory, playSound]);
+
+  // Voice narration for spectator commentary (Phase 17)
+  useEffect(() => {
+    if (!speakCommentary || !gameState?.moveHistory.length) return;
+    const lastMove = gameState.moveHistory[gameState.moveHistory.length - 1];
+    if (lastMove?.commentary) {
+      speakCommentary(lastMove.commentary);
+    }
+  }, [gameState?.moveHistory.length, speakCommentary]);
 
   // Auto-scroll move list on new moves (SC #19b)
   useEffect(() => {

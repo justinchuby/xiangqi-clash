@@ -85,17 +85,6 @@ export const PREVIEW_PHRASES: Record<ArchetypeId, string> = {
   general: "Hold the line. Advance.",
 };
 
-// === Availability Detection ===
-
-/** Check if Web Speech API is available in this browser */
-export function isSpeechSynthesisAvailable(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    "speechSynthesis" in window &&
-    typeof SpeechSynthesisUtterance !== "undefined"
-  );
-}
-
 // === Hook ===
 
 export function useVoiceEngine(): UseVoiceEngineReturn {
@@ -209,7 +198,7 @@ export function useVoiceEngine(): UseVoiceEngineReturn {
   );
 
   /** Process the segment queue: speak segments with inter-segment pauses */
-  const processQueue = useCallback(() => {
+  const processQueue = useCallback((sideOffset: "red" | "black" | null = null) => {
     const queue = segmentQueueRef.current;
     const profile = currentProfileRef.current;
     if (queue.length === 0 || !profile) {
@@ -220,8 +209,8 @@ export function useVoiceEngine(): UseVoiceEngineReturn {
     const segment = queue.shift()!;
 
     const doSpeak = () => {
-      speakSegment(segment.text, profile, () => {
-        processQueue();
+      speakSegment(segment.text, profile, sideOffset, () => {
+        processQueue(sideOffset);
       });
     };
 
@@ -232,10 +221,14 @@ export function useVoiceEngine(): UseVoiceEngineReturn {
     }
   }, [speakSegment]);
 
-  /** Main speak function — cancel-on-new, cadence injection */
+  /** Main speak function — cancel-on-new, cadence injection, side offset (SC#40) */
   const speak = useCallback(
-    (text: string, archetypeId: ArchetypeId, mood: Mood = "neutral") => {
-      if (!isVoiceEnabledRef.current || !isAvailable) return;
+    (text: string, archetypeId: ArchetypeId, options?: SpeakOptions) => {
+      if (!isVoiceEnabledRef.current || availabilityRef.current !== "available") return;
+
+      const mood = options?.mood ?? "neutral";
+      const sideOffset = options?.sideOffset ?? null;
+      const dramaticEvent = options?.dramaticEvent;
 
       // Cancel any current speech
       cancelAll();
@@ -249,42 +242,32 @@ export function useVoiceEngine(): UseVoiceEngineReturn {
 
       segmentQueueRef.current = segments;
       setIsSpeaking(true);
-      processQueue();
+
+      if (dramaticEvent) {
+        const silenceMs = getDramaticSilence(archetypeId, dramaticEvent);
+        silenceTimerRef.current = setTimeout(() => {
+          silenceTimerRef.current = null;
+          processQueue(sideOffset);
+        }, silenceMs);
+      } else {
+        processQueue(sideOffset);
+      }
     },
-    [isAvailable, cancelAll, processQueue],
+    [cancelAll, processQueue],
   );
 
-  /** Speak with dramatic silence before the announcement */
+  /** Speak with dramatic silence before the announcement (convenience wrapper) */
   const speakDramatic = useCallback(
     (text: string, archetypeId: ArchetypeId, event: DramaticEvent, mood: Mood = "neutral") => {
-      if (!isVoiceEnabledRef.current || !isAvailable) return;
-
-      cancelAll();
-
-      const silenceMs = getDramaticSilence(archetypeId, event);
-      setIsSpeaking(true);
-
-      silenceTimerRef.current = setTimeout(() => {
-        silenceTimerRef.current = null;
-        // Now speak the actual text
-        const profile = getEffectiveProfile(archetypeId, mood);
-        currentProfileRef.current = profile;
-        const segments = injectCadence(text, archetypeId);
-        if (segments.length === 0) {
-          setIsSpeaking(false);
-          return;
-        }
-        segmentQueueRef.current = segments;
-        processQueue();
-      }, silenceMs);
+      speak(text, archetypeId, { mood, dramaticEvent: event });
     },
-    [isAvailable, cancelAll, processQueue],
+    [speak],
   );
 
   /** Announce a detected opening (English name + classification) */
   const speakOpening = useCallback(
     (name: string, classification: OpeningClassification, archetypeId: ArchetypeId) => {
-      if (!isVoiceEnabledRef.current || !isAvailable) return;
+      if (!isVoiceEnabledRef.current || availabilityRef.current !== "available") return;
 
       cancelAll();
 
@@ -297,7 +280,25 @@ export function useVoiceEngine(): UseVoiceEngineReturn {
       setIsSpeaking(true);
       processQueue();
     },
-    [isAvailable, cancelAll, processQueue],
+    [cancelAll, processQueue],
+  );
+
+  /** Play brief archetype voice preview (for picker hover). Works even if voice is OFF. */
+  const speakPreview = useCallback(
+    (archetypeId: ArchetypeId) => {
+      if (availabilityRef.current !== "available") return;
+
+      cancelAll();
+
+      const text = PREVIEW_PHRASES[archetypeId];
+      const profile = getEffectiveProfile(archetypeId, "neutral");
+      currentProfileRef.current = profile;
+
+      segmentQueueRef.current = [{ text, preDelayMs: 0 }];
+      setIsSpeaking(true);
+      processQueue();
+    },
+    [cancelAll, processQueue],
   );
 
   /** Toggle voice on/off */
@@ -322,9 +323,10 @@ export function useVoiceEngine(): UseVoiceEngineReturn {
     speak,
     speakDramatic,
     speakOpening,
+    speakPreview,
     isSpeaking,
     isVoiceEnabled,
-    isAvailable,
+    availability,
     toggleVoice,
     cancel: cancelAll,
   };

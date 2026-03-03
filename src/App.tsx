@@ -25,6 +25,7 @@ import { AdvantageBar } from "./components/AdvantageBar";
 import { Commentary, type CommentaryEntry } from "./components/Commentary";
 import { MoveHistory } from "./components/MoveHistory";
 import { useSoundEngine } from "./hooks/useSoundEngine";
+import { useVoiceEngine } from "./hooks/useVoiceEngine";
 import { useChessClock, TIME_PRESETS as CLOCK_PRESETS } from "./hooks/useChessClock";
 import type { TimeControlConfig } from "./hooks/useChessClock";
 import { loadDifficulty, getDifficultyInfo, type DifficultyLevel } from "./difficulty";
@@ -95,6 +96,9 @@ function App() {
 
   // === Sound engine ===
   const sound = useSoundEngine(replayMode ? "watch" : gameMode);
+
+  // === Voice engine (Phase 17) ===
+  const voice = useVoiceEngine();
 
   // === Match history + player profile ===
   const matchHistory = useMatchHistory();
@@ -339,6 +343,51 @@ function App() {
     }
     return entries;
   }, [game.moveHistory]);
+
+  // === Voice narration — speak new commentary (Phase 17) ===
+  const prevCommentaryCountRef = useRef(0);
+  const prevOpeningRef = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    // Speak new (non-deliberation) commentary entries
+    const nonDelib = commentaryEntries.filter((e) => !e.isDeliberation);
+    if (nonDelib.length > prevCommentaryCountRef.current) {
+      const latest = nonDelib[nonDelib.length - 1];
+      if (latest && latest.text) {
+        const archetypeId = players[latest.player]?.archetypeId as ArchetypeId | undefined;
+        if (archetypeId) {
+          const mood = latest.player === "red" ? redMood.name : blackMood.name;
+          const sameArchetype = players.red?.archetypeId === players.black?.archetypeId;
+          voice.speak(latest.text, archetypeId, {
+            mood,
+            sideOffset: sameArchetype ? latest.player : null,
+            dramaticEvent: latest.text.toLowerCase().includes("checkmate") ? "checkmate"
+              : latest.text.toLowerCase().includes("blunder") ? "blunder"
+              : latest.text.toLowerCase().includes("brilliant") ? "brilliant"
+              : undefined,
+          });
+        }
+      }
+    }
+    prevCommentaryCountRef.current = nonDelib.length;
+  }, [commentaryEntries, players, redMood.name, blackMood.name, voice]);
+
+  // Speak opening announcement when detected
+  useEffect(() => {
+    const opening = game.recognizedOpening;
+    if (opening && opening.entry.name !== prevOpeningRef.current) {
+      prevOpeningRef.current = opening.entry.name;
+      const archetypeId = players[game.currentTurn === "red" ? "red" : "black"]?.archetypeId as ArchetypeId | undefined;
+      if (archetypeId && opening.entry.name) {
+        const classification = (opening as { entry: { classification?: string } }).entry.classification ?? "positional";
+        voice.speakOpening(
+          opening.entry.name,
+          classification as import("./data/opening-types").OpeningClassification,
+          archetypeId,
+        );
+      }
+    }
+  }, [game.recognizedOpening, game.currentTurn, players, voice]);
 
   // === Sound effects — react to game events ===
   const prevMoveCountRef = useRef(0);
@@ -705,6 +754,7 @@ function App() {
   }, [ws.setMottos, ws.setGameConfig, players, game.startGame, clockActions]);
 
   const handleNewChampions = useCallback(() => {
+    voice.cancel();
     setMottoShared(false);
     setSharePromptDismissed(false);
     setRivalMottoStream("");
@@ -714,7 +764,7 @@ function App() {
     clockActions.reset(CLOCK_PRESETS.none);
     clockStartedRef.current = false;
     game.resetGame();
-  }, [game.resetGame, clockActions]);
+  }, [game.resetGame, clockActions, voice]);
 
   // === Replay helpers (Phase 11) ===
 
@@ -883,6 +933,7 @@ function App() {
           roomCode={spectatorRoomCode}
           onBack={handleSpectatorBack}
           playSound={sound.playSound}
+          speakCommentary={(text) => voice.speak(text)}
         />
       </Suspense>
     );
@@ -895,6 +946,7 @@ function App() {
         <TournamentView
           onBack={handleTournamentBack}
           playSound={sound.playSound}
+          onArchetypeHover={(id) => id ? voice.speakPreview(id) : voice.cancel()}
         />
       </Suspense>
     );
@@ -939,6 +991,7 @@ function App() {
           error={replayError}
           onBack={handleReplayBack}
           playSound={sound.playSound}
+          speakCommentary={(text) => voice.speak(text)}
         />
       </Suspense>
     );
@@ -965,6 +1018,7 @@ function App() {
           onOpenGallery={handleOpenGallery}
           onShareMotto={handleShareMotto}
           onJoinRoom={handleJoinRoom}
+          onArchetypeHover={(id) => id ? voice.speakPreview(id) : voice.cancel()}
         />
         <StatsOverlay
           isOpen={showStats}
@@ -1033,6 +1087,10 @@ function App() {
           onOpenStats={handleOpenStats}
           isMuted={sound.isMuted}
           onToggleMute={sound.toggleMute}
+          isVoiceEnabled={voice.isVoiceEnabled}
+          isVoiceSpeaking={voice.isSpeaking}
+          isVoiceAvailable={voice.availability === "available"}
+          onToggleVoice={voice.toggleVoice}
           difficultyBadge={difficulty !== "standard" ? getDifficultyInfo(difficulty).emoji + " " + getDifficultyInfo(difficulty).label : undefined}
         />
       }
