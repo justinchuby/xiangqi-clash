@@ -18,6 +18,7 @@ import {
   RECENT_POLL_INTERVAL,
   RECENT_GAMES_LIMIT,
 } from "../data/leaderboard-types";
+import type { ArchetypeId } from "../archetypes";
 import type { DifficultyLevel } from "../difficulty";
 
 export interface UseLeaderboardOptions {
@@ -92,9 +93,26 @@ export function useLeaderboard(
         fetchJSON<MatchupGridResponse>(`${API_BASE}/leaderboard/matchups${diffParam}`),
       ]);
       if (!mountedRef.current) return;
-      setRankings(leaderboard.archetypes);
-      setLastUpdated(leaderboard.lastUpdated);
-      setTotalGames(leaderboard.totalGamesSubmitted);
+      // Map server response shape to client LeaderboardEntry type
+      // Server returns: { entries: [{archetype, wins, losses, draws, games, winRate}], total }
+      // Client expects: { archetypes: [{id, wins, losses, draws, totalGames, winRate, ...}] }
+      const raw = leaderboard as unknown as Record<string, unknown>;
+      const rawEntries = (raw.archetypes ?? raw.entries ?? []) as Array<Record<string, unknown>>;
+      const mappedRankings: LeaderboardEntry[] = rawEntries.map((e) => ({
+        id: (e.archetype ?? e.id) as ArchetypeId,
+        wins: (e.wins ?? 0) as number,
+        losses: (e.losses ?? 0) as number,
+        draws: (e.draws ?? 0) as number,
+        totalGames: (e.games ?? e.totalGames ?? 0) as number,
+        winRate: (e.winRate ?? 0) as number,
+        avgMoves: (e.avgMoves ?? 0) as number,
+        avgDurationS: (e.avgDurationS ?? 0) as number,
+        brilliantRate: (e.brilliantRate ?? 0) as number,
+        blunderRate: (e.blunderRate ?? 0) as number,
+      }));
+      setRankings(mappedRankings);
+      setLastUpdated((raw.lastUpdated as number) ?? Date.now());
+      setTotalGames((raw.totalGamesSubmitted as number) ?? (raw.total as number) ?? 0);
       setMatchups(matchupData);
     } catch (err) {
       if (!mountedRef.current) return;
