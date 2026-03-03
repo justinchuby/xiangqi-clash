@@ -51,6 +51,8 @@ export function TournamentView({ onBack, playSound }: TournamentViewProps) {
   const [state, setState] = useState<TournamentState | null>(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const cancelConfirmRef = useRef(false);
+  // CR-H1: coin flip winner determined ONCE, not per-render
+  const coinFlipWinnerRef = useRef<ArchetypeId | null>(null);
 
   // Simulated game state for the current match
   const [gameFen, setGameFen] = useState("rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR");
@@ -114,8 +116,9 @@ export function TournamentView({ onBack, playSound }: TournamentViewProps) {
       const matchId = prev.currentMatch;
       const match = prev.matches[matchId];
 
-      // Check for draw
-      if (result.reason === "stalemate" && match.drawCount === 0) {
+      // Check for draw (stalemate, repetition, or fifty-move rule)
+      const isDraw = result.reason === "stalemate" || result.reason === "repetition" || result.reason === "fifty_move";
+      if (isDraw && match.drawCount === 0) {
         // First draw — rematch
         return {
           ...prev,
@@ -126,8 +129,9 @@ export function TournamentView({ onBack, playSound }: TournamentViewProps) {
           phase: "between_matches" as const,
         };
       }
-      if (result.reason === "stalemate" && match.drawCount >= 1) {
-        // Double draw — coin flip
+      if (isDraw && match.drawCount >= 1) {
+        // Double draw — coin flip; determine winner ONCE
+        coinFlipWinnerRef.current = Math.random() < 0.5 ? match.red : match.black;
         return {
           ...prev,
           matches: {
@@ -443,15 +447,14 @@ export function TournamentView({ onBack, playSound }: TournamentViewProps) {
       )}
 
       {/* Coin flip overlay */}
-      {state.phase === "coin_flip" && currentMatch && (
+      {state.phase === "coin_flip" && currentMatch && coinFlipWinnerRef.current && (
         <CoinFlipAnimation
           red={currentMatch.red}
           black={currentMatch.black}
-          winner={Math.random() > 0.5 ? currentMatch.red : currentMatch.black}
+          winner={coinFlipWinnerRef.current}
           onComplete={() => {
-            // Pick random winner for coin flip
-            const winner = Math.random() > 0.5 ? currentMatch.red : currentMatch.black;
-            handleCoinFlipComplete(winner);
+            handleCoinFlipComplete(coinFlipWinnerRef.current!);
+            coinFlipWinnerRef.current = null;
           }}
         />
       )}

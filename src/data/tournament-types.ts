@@ -27,7 +27,7 @@ export type MatchStatus = "pending" | "playing" | "draw_rematch" | "coin_flip" |
 export interface MatchResult {
   winner: ArchetypeId;
   loser: ArchetypeId;
-  reason: "checkmate" | "stalemate" | "resignation" | "timeout" | "coin_flip";
+  reason: "checkmate" | "stalemate" | "resignation" | "timeout" | "coin_flip" | "repetition" | "fifty_move";
   moveCount: number;
   wasRematch: boolean;
 }
