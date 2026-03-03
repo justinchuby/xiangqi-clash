@@ -291,8 +291,22 @@ export function loadTournamentState(): TournamentState | null {
     const raw = localStorage.getItem(TOURNAMENT_STATE_KEY);
     if (!raw) return null;
     const state = JSON.parse(raw) as TournamentState;
-    // Validate basic shape
-    if (!state.config || !state.matches || !state.phase) return null;
+    // CR-M1: Validate key fields beyond shallow existence check
+    if (
+      !state.config ||
+      !state.matches ||
+      !state.phase ||
+      !Array.isArray(state.config.archetypes) ||
+      state.config.archetypes.length !== 4 ||
+      typeof state.phase !== "string" ||
+      !["config", "playing", "between_matches", "coin_flip", "champion"].includes(state.phase) ||
+      !state.matches.semi1 ||
+      !state.matches.semi2 ||
+      !state.matches.final ||
+      (state.currentMatch !== null && !["semi1", "semi2", "final"].includes(state.currentMatch))
+    ) {
+      return null;
+    }
     return state;
   } catch {
     return null;

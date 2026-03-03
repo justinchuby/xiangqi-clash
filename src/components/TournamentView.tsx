@@ -82,28 +82,33 @@ export function TournamentView({ onBack, playSound }: TournamentViewProps) {
 
   // === Bridge: game over → tournament result ===
   const reportedMatchRef = useRef<string | null>(null);
+  // CR-M3: ref for fresh state access inside setTimeout
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   useEffect(() => {
     if (
       game.status === "game_over" &&
       game.gameResult &&
-      state?.currentMatch &&
+      state?.phase === "playing" && // CR-B1: only report during playing phase
+      state.currentMatch &&
       reportedMatchRef.current !== state.currentMatch
     ) {
       reportedMatchRef.current = state.currentMatch;
+      const matchId = state.currentMatch;
+      const difficulty = state.config.difficulty;
       const { winner, reason } = game.gameResult;
       reportMatchResult(winner, reason, game.moveCount);
 
-      // Submit to leaderboard (H6)
-      const match = state.matches[state.currentMatch];
-      if (match.result || winner !== "draw") {
-        // Submit after a short delay to let tournament state update
+      // Submit to leaderboard (H6) — use ref for fresh state after tournament advances
+      if (winner !== "draw") {
         setTimeout(() => {
-          const updatedMatch = state.matches[state.currentMatch!];
+          const fresh = stateRef.current;
+          const updatedMatch = fresh?.matches[matchId];
           if (updatedMatch?.result) {
-            submitTournamentMatch(updatedMatch, state.config.difficulty);
+            submitTournamentMatch(updatedMatch, difficulty);
           }
-        }, 100);
+        }, 200);
       }
     }
   }, [game.status, game.gameResult, game.moveCount, state, reportMatchResult]);
