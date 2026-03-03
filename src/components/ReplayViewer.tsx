@@ -269,7 +269,7 @@ export function ReplayViewer({ replay, error, onBack, playSound }: ReplayViewerP
     replayOpening && currentMove >= replayOpening.detectedAtMove
       ? replayOpening
       : null;
-  void replayOpeningForBadge; // TODO: wire into JSX (Dev B WIP)
+  // Used in OpeningBadge below
 
   // Book departure move for MoveListPanel boundary marker
   const replayBookDeparture = (() => {
@@ -279,7 +279,7 @@ export function ReplayViewer({ replay, error, onBack, playSound }: ReplayViewerP
     }
     return null;
   })();
-  void replayBookDeparture; // TODO: wire into MoveListPanel (Dev B WIP)
+  // Used in MoveListPanel below
 
   return (
     <div

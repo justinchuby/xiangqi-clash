@@ -63,8 +63,8 @@ export function TournamentView({ onBack, playSound, onArchetypeHover }: Tourname
     onMessage: useCallback((msg: WSServerMessage) => {
       gameHandlerRef.current?.(msg);
     }, []),
-    onConnectionChange: useCallback((connected: boolean) => {
-      console.log(`Tournament WS ${connected ? "connected" : "disconnected"}`);
+    onConnectionChange: useCallback((_connected: boolean) => {
+      // Tournament WS connection state tracked via ws.isConnected
     }, []),
   });
 

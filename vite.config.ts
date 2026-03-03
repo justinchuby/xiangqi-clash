@@ -54,6 +54,8 @@ export default defineConfig({
           if (id.includes('GalleryPage')) return 'feature-gallery';
           if (id.includes('ReplayViewer') || id.includes('MoveListPanel')) return 'feature-replay';
           if (id.includes('SpectatorView')) return 'feature-spectator';
+          if (id.includes('StatsOverlay')) return 'feature-stats';
+          if (id.includes('MottoEditor') || id.includes('MottoPresets')) return 'feature-motto';
         },
       },
     },
