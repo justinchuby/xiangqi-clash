@@ -4,8 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "start": "concurrently \"npm run server\" \"npm run dev\"",
-    "dev": "vite",
+    "start": "npm run dev",
+    "dev": "concurrently \"npm run server\" \"vite\"",
+    "dev:client": "vite",
     "server": "tsx server/index.ts",
     "build": "tsc -b && vite build",
     "test": "vitest run",
