@@ -196,10 +196,10 @@ export const OPENINGS: OpeningEntry[] = [
     name: "Palace Corner Cannon",
     nameCN: "士角炮",
     classification: "unorthodox",
-    moves: ["h2f2"],
+    moves: ["h2f2", "h9g7", "f2d2"],
     affinities: { philosopher: 0.3, tactician: 0.3, scholar: 0.4, trickster: 0.7, general: 0.4 },
-    description: "Cannon positioned at the advisor's corner — a modern strategic concept.",
-    culturalNote: "士角炮 — Positions the cannon at the advisor's intersection, a flexible modern variation.",
+    description: "Cannon repositions from advisor's corner to the d-file — a flexible modern concept.",
+    culturalNote: "士角炮 — The cannon first occupies the advisor's intersection, then repositions. A strategic modern variation.",
     parentId: "side-cannon-right",
   },
 
@@ -222,9 +222,9 @@ export const OPENINGS: OpeningEntry[] = [
     nameCN: "顺手炮",
     classification: "aggressive",
     moves: ["h2e2", "b9e7"],
-    affinities: { philosopher: 0.3, tactician: 0.7, scholar: 0.4, trickster: 0.5, general: 0.6 },
-    description: "Both cannons face the same center — creates sharp tactical play.",
-    culturalNote: "顺手炮 — 'Following Hand Cannon.' Both sides aim cannons at the center, leading to sharp play.",
+    affinities: { philosopher: 0.3, tactician: 0.8, scholar: 0.3, trickster: 0.5, general: 0.6 },
+    description: "Both cannons face the same center — Black mirrors Red's central cannon. Sharp tactical play.",
+    culturalNote: "顺手炮 — 'Following Hand Cannon.' Also called 对中炮 (Counter Central Cannon). Both sides aim cannons at the center from the same flank.",
   },
   {
     id: "opposite-direction-cannon",
@@ -275,16 +275,6 @@ export const OPENINGS: OpeningEntry[] = [
   // ============================================================
   // BLACK DEFENSES — Specialized Responses
   // ============================================================
-  {
-    id: "counter-cannon",
-    name: "Counter Central Cannon",
-    nameCN: "对中炮",
-    classification: "aggressive",
-    moves: ["h2e2", "b9e7"],
-    affinities: { philosopher: 0.3, tactician: 0.8, scholar: 0.3, trickster: 0.5, general: 0.5 },
-    description: "Black mirrors the central cannon — fighting fire with fire.",
-    culturalNote: "The Counter Cannon is Black's most aggressive response, leading to sharp tactical play.",
-  },
   {
     id: "sandwiched-horse",
     name: "Sandwiched Horse",
@@ -457,10 +447,11 @@ export const OPENINGS: OpeningEntry[] = [
     name: "Central Cannon vs Screen Horse",
     nameCN: "中炮对屏风马",
     classification: "aggressive",
-    moves: ["h2e2", "h9g7", "b0c2", "b9c7"],
+    moves: ["h2e2", "h9g7", "b0c2", "b9c7", "a0b0"],
     affinities: { philosopher: 0.5, tactician: 0.7, scholar: 0.5, trickster: 0.4, general: 0.6 },
-    description: "The most studied opening complex in Xiangqi — cannon attacks, horses defend.",
+    description: "The most studied opening complex in Xiangqi — cannon attacks, horses defend, chariot develops.",
     culturalNote: "中炮对屏风马 is the main line of Xiangqi opening theory. Thousands of books have been written about this system.",
+    parentId: "screen-horse",
   },
   {
     id: "five-seven-cannon",

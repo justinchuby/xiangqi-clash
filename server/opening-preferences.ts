@@ -35,7 +35,7 @@ const ARCHETYPE_OPENINGS: Record<ArchetypeId, OpeningPreference[]> = {
   tactician: [
     { name: "Central Cannon", nameCN: "中炮", affinity: 0.9 },
     { name: "Central Cannon Chariot Patrol", nameCN: "中炮巡河车", affinity: 0.9 },
-    { name: "Counter Central Cannon", nameCN: "对中炮", affinity: 0.8 },
+    { name: "Same Direction Cannon", nameCN: "顺手炮", affinity: 0.8 },
     { name: "Central Cannon with Left Horse", nameCN: "中炮左马", affinity: 0.8 },
     { name: "Central Cannon with Ranked Chariot", nameCN: "中炮横车", affinity: 0.8 },
     { name: "Five-Seven Cannon", nameCN: "五七炮", affinity: 0.8 },

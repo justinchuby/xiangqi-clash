@@ -111,3 +111,48 @@ describe("system prompt integration", () => {
     expect(prompt).toContain("Screen Horse");
   });
 });
+
+// === CR-M2: Sync verification — server preferences must match client opening-book ===
+
+import {
+  OPENINGS,
+  getPreferredOpenings,
+} from "../../src/data/opening-book";
+import type { ArchetypeId } from "../../shared/archetype-constants";
+
+describe("server-client sync verification (CR-M2)", () => {
+  const archetypes: ArchetypeId[] = [
+    "philosopher", "tactician", "scholar", "trickster", "general",
+  ];
+
+  it("every server preference name exists in client opening book", () => {
+    for (const arch of archetypes) {
+      const serverNames = getOpeningPreferenceNames(arch, 100);
+      const clientNames = OPENINGS.map((o) => `${o.name} (${o.nameCN})`);
+      for (const name of serverNames) {
+        expect(clientNames).toContain(name);
+      }
+    }
+  });
+
+  it("server top-3 preferences match client opening book entries", () => {
+    for (const arch of archetypes) {
+      const serverTop3 = getOpeningPreferenceNames(arch, 3);
+      for (const name of serverTop3) {
+        const existsInClient = OPENINGS.some((o) => `${o.name} (${o.nameCN})` === name);
+        expect(existsInClient).toBe(true);
+      }
+    }
+  });
+
+  it("server affinities match client affinities (≥0.7)", () => {
+    for (const arch of archetypes) {
+      const serverNames = getOpeningPreferenceNames(arch, 100);
+      for (const name of serverNames) {
+        const clientEntry = OPENINGS.find((o) => `${o.name} (${o.nameCN})` === name);
+        expect(clientEntry).toBeDefined();
+        expect(clientEntry!.affinities[arch]).toBeGreaterThanOrEqual(0.7);
+      }
+    }
+  });
+});

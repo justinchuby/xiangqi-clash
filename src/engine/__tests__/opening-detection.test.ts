@@ -97,11 +97,10 @@ describe("detectOpening", () => {
     expect(result?.opening.id).toBe("screen-horse");
   });
 
-  it("detects Counter Central Cannon", () => {
+  it("detects Same Direction Cannon (merged counter-cannon)", () => {
     const result = detectOpening(["h2e2", "b9e7"]);
     expect(result).not.toBeNull();
-    // Both counter-cannon and same-direction-cannon share this sequence
-    expect(["counter-cannon", "same-direction-cannon"]).toContain(result?.opening.id);
+    expect(result?.opening.id).toBe("same-direction-cannon");
   });
 
   it("detects unorthodox openings (Trickster favorites)", () => {
@@ -185,5 +184,22 @@ describe("getBookMoves", () => {
   it("returns empty for position outside book", () => {
     const moves = getBookMoves(["a3a4", "a9a8", "z0z1"]);
     expect(moves).toHaveLength(0);
+  });
+});
+
+// === Trie Collision Prevention (CR-H1) ===
+
+describe("trie collision prevention (CR-H1)", () => {
+  it("no two openings share identical move sequences", () => {
+    const seenSequences = new Map<string, string>();
+    for (const entry of OPENINGS) {
+      const key = entry.moves.join(",");
+      const existing = seenSequences.get(key);
+      expect(
+        existing,
+        `Collision: "${entry.id}" and "${existing}" share moves [${key}]`,
+      ).toBeUndefined();
+      seenSequences.set(key, entry.id);
+    }
   });
 });

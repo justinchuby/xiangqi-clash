@@ -317,10 +317,13 @@ export function useXiangqiGame(
           return prev;
         });
       }
-      // Track book departure: first move where trie has no child
-      if (!detected && bookDepartureMoveRef.current === null && moveCountRef.current > 0) {
-        setBookDepartureMove(moveCountRef.current + 1);
-        bookDepartureMoveRef.current = moveCountRef.current + 1;
+      // Track book departure: first move where moves exceed matched depth
+      if (bookDepartureMoveRef.current === null && moveCountRef.current > 0) {
+        const isOutOfBook = !detected || detected.matchDepth < allMoves.length;
+        if (isOutOfBook) {
+          setBookDepartureMove(moveCountRef.current + 1);
+          bookDepartureMoveRef.current = moveCountRef.current + 1;
+        }
       }
 
       // === Momentum alert — fires for dramatic moves only ===
