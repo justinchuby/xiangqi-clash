@@ -1188,7 +1188,7 @@ function App() {
               clockIsEnabled={clockSnapshot.isEnabled}
               difficulty={difficulty}
               replayUrl={currentReplayUrl}
-              openingName={game.recognizedOpening?.name}
+              openingName={game.recognizedOpening?.entry.name}
             />
           )}
           {/* Share motto prompt (Phase 13) — shown at game-over when motto not yet shared */}
